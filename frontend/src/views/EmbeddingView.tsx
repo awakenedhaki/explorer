@@ -16,7 +16,7 @@ const VIEW = new OrthographicView({ id: 'embedding', flipY: false });
 /** A WebGL scatter of one stored embedding, fed binary attributes. */
 export function EmbeddingView() {
   const info = useDataset((s) => s.info);
-  const { embedding, coords, colours, pointSize, camera, setCamera } = useView();
+  const { embedding, coords, positions, order, colours, pointSize, camera, setCamera } = useView();
   const { setEmbedding, setHover, markFrame } = useView();
   const container = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
@@ -45,15 +45,15 @@ export function EmbeddingView() {
   }, [bounds, size, coords, setCamera]);
 
   const data = useMemo(() => {
-    if (!coords || !colours || coords.length / 2 !== colours.length / 4) return null;
+    if (!positions || !colours || positions.length / 2 !== colours.length / 4) return null;
     return {
-      length: coords.length / 2,
+      length: positions.length / 2,
       attributes: {
-        getPosition: { value: coords, size: 2 },
+        getPosition: { value: positions, size: 2 },
         getFillColor: { value: colours, size: 4 },
       },
     };
-  }, [coords, colours]);
+  }, [positions, colours]);
 
   const layers = data
     ? [
@@ -69,8 +69,17 @@ export function EmbeddingView() {
       ]
     : [];
 
+  // Points may be drawn in another order; picking returns the drawn position.
   const onHover = (picked: PickingInfo) =>
-    setHover(picked.index >= 0 ? { index: picked.index, x: picked.x, y: picked.y } : null);
+    setHover(
+      picked.index >= 0
+        ? {
+            index: order ? (order[picked.index] as number) : picked.index,
+            x: picked.x,
+            y: picked.y,
+          }
+        : null,
+    );
 
   return (
     <section className="view-pane" aria-label="Embedding view">

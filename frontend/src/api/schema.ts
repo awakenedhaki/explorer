@@ -173,7 +173,7 @@ export interface paths {
         };
         /**
          * Genes
-         * @description Up to 20 gene names matching ``query``.
+         * @description Up to 20 genes matching ``query``.
          */
         get: operations["genes_api_genes_get"];
         put?: never;
@@ -276,14 +276,24 @@ export interface components {
             layers: string[];
         };
         /**
+         * Gene
+         * @description A gene's symbol, which names it in other routes, and its identifier.
+         */
+        Gene: {
+            /** Name */
+            name: string;
+            /** Gene Id */
+            gene_id: string | null;
+        };
+        /**
          * GeneMatches
-         * @description Gene names matching a query: prefix matches first, then substrings.
+         * @description Genes matching a query: prefix matches first, then substrings.
          */
         GeneMatches: {
             /** Query */
             query: string;
             /** Genes */
-            genes: string[];
+            genes: components["schemas"]["Gene"][];
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -562,7 +572,7 @@ export interface operations {
     genes_api_genes_get: {
         parameters: {
             query?: {
-                /** @description Text to match against gene names. */
+                /** @description Text to match against gene symbols and identifiers. */
                 query?: string;
             };
             header?: never;

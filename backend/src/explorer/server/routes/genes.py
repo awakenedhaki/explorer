@@ -14,49 +14,75 @@ router = APIRouter()
 MAX_MATCHES = 20
 
 
+class Gene(BaseModel):
+    """A gene's symbol, which names it in other routes, and its identifier."""
+
+    name: str
+    gene_id: str | None
+
+
 class GeneMatches(BaseModel):
-    """Gene names matching a query: prefix matches first, then substrings."""
+    """Genes matching a query: prefix matches first, then substrings."""
 
     query: str
-    genes: list[str]
+    genes: list[Gene]
 
 
-def search_genes(names: list[str], query: str, limit: int = MAX_MATCHES) -> list[str]:
-    """Match gene names case-insensitively, prefixes before substrings.
+def search_genes(
+    names: list[str],
+    query: str,
+    ids: list[str] | None = None,
+    limit: int = MAX_MATCHES,
+) -> list[int]:
+    """Match genes case-insensitively, by symbol or identifier.
+
+    A gene whose symbol or identifier starts with the query comes before one
+    that only contains it.
 
     Args:
-        names: Gene names in dataset order.
+        names: Gene symbols in dataset order.
         query: Text to look for.
+        ids: Gene identifiers in dataset order, when the dataset has them.
         limit: Matches returned, at most.
 
     Returns:
-        Matching names; each group in dataset order.
+        Indices of matching genes; each group in dataset order.
     """
     needle = query.strip().lower()
     if not needle:
         return []
-    lowered = [n.lower() for n in names]
-    prefix = [
-        n for n, low in zip(names, lowered, strict=True) if low.startswith(needle)
-    ]
-    if len(prefix) >= limit:
-        return prefix[:limit]
-    inner = [
-        n
-        for n, low in zip(names, lowered, strict=True)
-        if needle in low and not low.startswith(needle)
-    ]
+    keys: list[tuple[str, ...]] = [(n.lower(),) for n in names]
+    if ids is not None:
+        keys = [(n, i.lower()) for (n,), i in zip(keys, ids, strict=True)]
+    prefix: list[int] = []
+    inner: list[int] = []
+    for index, key in enumerate(keys):
+        if any(k.startswith(needle) for k in key):
+            prefix.append(index)
+            if len(prefix) >= limit:
+                return prefix
+        elif any(needle in k for k in key):
+            inner.append(index)
     return (prefix + inner)[:limit]
 
 
 @router.get("/genes")
 async def genes(
     request: Request,
-    query: Annotated[str, Query(description="Text to match against gene names.")] = "",
+    query: Annotated[
+        str, Query(description="Text to match against gene symbols and identifiers.")
+    ] = "",
 ) -> GeneMatches:
-    """Up to 20 gene names matching ``query``."""
-    names = request.app.state.gene_names
-    return GeneMatches(query=query, genes=search_genes(names, query))
+    """Up to 20 genes matching ``query``."""
+    names: list[str] = request.app.state.gene_names
+    ids: list[str] | None = request.app.state.gene_ids
+    found = search_genes(names, query, ids)
+    return GeneMatches(
+        query=query,
+        genes=[
+            Gene(name=names[i], gene_id=None if ids is None else ids[i]) for i in found
+        ],
+    )
 
 
 @router.get("/expression/{gene}", response_class=Response, responses=BINARY_RESPONSE)

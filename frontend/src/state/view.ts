@@ -1,7 +1,11 @@
 import { create } from 'zustand';
 
 import { api, fetchArray } from '../api/client';
+import { lruCache } from '../lib/cache';
 import { computeColours } from '../lib/colourer';
+import type { ColourMap } from '../lib/colourmaps';
+import type { Range } from '../lib/continuous';
+import { useDataset } from './dataset';
 
 export interface Camera {
   target: [number, number, number];
@@ -14,11 +18,26 @@ export interface Hover {
   y: number;
 }
 
+/** What colours the cells: a cell column of either kind, or a gene. */
+export type ColourKind = 'categorical' | 'continuous' | 'gene';
+
 interface ViewState {
   embedding: string | null;
   coords: Float32Array | null;
+  /** A column name or a gene symbol, as `colourKind` says. */
   colourBy: string | null;
+  colourKind: ColourKind | null;
+  /** The expression layer genes are read from; null for the main matrix. */
+  layer: string | null;
   codes: Int32Array | null;
+  /** Per-cell values when colouring by a gene or a continuous column. */
+  values: Float32Array | null;
+  colourMap: ColourMap;
+  /** The range chosen by the user; null for the default. */
+  range: Range | null;
+  /** The range the colours were drawn with. */
+  shownRange: Range | null;
+  zerosGrey: boolean;
   categories: string[];
   counts: number[];
   missing: number;
@@ -26,7 +45,12 @@ interface ViewState {
   pointSize: number;
   opacity: number;
   dark: boolean;
+  /** RGBA per drawn point. */
   colours: Uint8Array | null;
+  /** x, y per drawn point: `coords`, reordered when `order` is set. */
+  positions: Float32Array | null;
+  /** The cell drawn in position k is `order[k]`; null when unordered. */
+  order: Uint32Array | null;
   /** `performance.now()` of the first frame drawn with data, for benchmark S1. */
   firstFrameAt: number | null;
   hover: Hover | null;
@@ -34,7 +58,13 @@ interface ViewState {
   camera: Camera | null;
   error: string | null;
   setEmbedding: (name: string) => Promise<void>;
+  /** Colour by a cell column, or by nothing when `name` is null. */
   setColourBy: (name: string | null) => Promise<void>;
+  setGene: (name: string) => Promise<void>;
+  setLayer: (layer: string | null) => Promise<void>;
+  setColourMap: (map: ColourMap) => void;
+  setRange: (range: Range | null) => void;
+  setZerosGrey: (on: boolean) => void;
   toggleCategory: (code: number) => void;
   setPointSize: (size: number) => void;
   setOpacity: (opacity: number) => void;
@@ -47,16 +77,65 @@ interface ViewState {
 /** Frames drawn so far; outside the store so counting does not re-render. */
 export const frameCounter = { count: 0 };
 
+/** The last 8 expression vectors, keyed by layer and gene. */
+const expressionCache = lruCache<Float32Array>(8);
+
 /** Latest-wins guard, so a slow earlier request cannot overwrite a newer one. */
 let recolourSeq = 0;
 
+const NO_COLOUR = {
+  codes: null,
+  values: null,
+  categories: [],
+  counts: [],
+  missing: 0,
+  hidden: [],
+  range: null,
+};
+
 export const useView = create<ViewState>((set, get) => {
   async function recolour() {
-    const { codes, coords, hidden, opacity, dark } = get();
+    const { codes, values, coords, hidden, opacity, dark } = get();
     if (coords === null) return;
     const seq = ++recolourSeq;
-    const colours = await computeColours(codes, coords.length / 2, { hidden, opacity, dark });
-    if (seq === recolourSeq) set({ colours });
+    const { colourMap: map, range, zerosGrey } = get();
+    const result =
+      values !== null && values.length === coords.length / 2
+        ? await computeColours({
+            kind: 'continuous',
+            values,
+            coords,
+            map,
+            range,
+            zerosGrey,
+            opacity,
+            dark,
+          })
+        : await computeColours({
+            kind: 'categorical',
+            codes,
+            n: coords.length / 2,
+            hidden,
+            opacity,
+            dark,
+          });
+    if (seq !== recolourSeq) return;
+    set({
+      colours: result.colours,
+      positions: result.positions ?? coords,
+      order: result.order,
+      shownRange: result.range,
+    });
+  }
+
+  async function expression(gene: string, layer: string | null): Promise<Float32Array> {
+    const key = `${layer ?? ''}\u0000${gene}`;
+    const cached = expressionCache.get(key);
+    if (cached !== undefined) return cached;
+    const query = layer === null ? {} : { layer };
+    const { data } = await fetchArray('/api/expression/{gene}', { path: { gene }, query });
+    expressionCache.set(key, data as Float32Array);
+    return data as Float32Array;
   }
 
   function fail(error: unknown) {
@@ -67,7 +146,14 @@ export const useView = create<ViewState>((set, get) => {
     embedding: null,
     coords: null,
     colourBy: null,
+    colourKind: null,
+    layer: null,
     codes: null,
+    values: null,
+    colourMap: 'viridis',
+    range: null,
+    shownRange: null,
+    zerosGrey: false,
     categories: [],
     counts: [],
     missing: 0,
@@ -76,6 +162,8 @@ export const useView = create<ViewState>((set, get) => {
     opacity: 0.8,
     dark: false,
     colours: null,
+    positions: null,
+    order: null,
     firstFrameAt: null,
     hover: null,
     camera: null,
@@ -94,30 +182,73 @@ export const useView = create<ViewState>((set, get) => {
     },
 
     setColourBy: async (name) => {
-      set({ colourBy: name, error: null });
-      if (name === null) {
-        set({ codes: null, categories: [], counts: [], missing: 0, hidden: [] });
-        await recolour();
+      const kind =
+        name === null
+          ? null
+          : useDataset.getState().info?.columns.find((c) => c.name === name)?.kind;
+      if (kind === 'unsupported' || kind === undefined) {
+        set({ colourBy: null, colourKind: null, error: `cannot colour by ${name}` });
         return;
       }
+      set({ colourBy: name, colourKind: kind, error: null });
       try {
-        const [codes, info] = await Promise.all([
-          fetchArray('/api/obs/{name}', { path: { name } }),
-          api.GET('/api/obs/{name}/categories', { params: { path: { name } } }),
-        ]);
-        if (get().colourBy !== name) return;
-        if (info.data === undefined) throw new Error(`no categories for ${name}`);
-        set({
-          codes: codes.data as Int32Array,
-          categories: info.data.categories,
-          counts: info.data.counts,
-          missing: info.data.missing,
-          hidden: info.data.categories.map(() => false),
-        });
+        if (name === null || kind === null) {
+          set(NO_COLOUR);
+        } else if (kind === 'continuous') {
+          const { data } = await fetchArray('/api/obs/{name}', { path: { name } });
+          if (get().colourBy !== name) return;
+          set({ ...NO_COLOUR, values: data as Float32Array, zerosGrey: false });
+        } else {
+          const [codes, info] = await Promise.all([
+            fetchArray('/api/obs/{name}', { path: { name } }),
+            api.GET('/api/obs/{name}/categories', { params: { path: { name } } }),
+          ]);
+          if (get().colourBy !== name) return;
+          if (info.data === undefined) throw new Error(`no categories for ${name}`);
+          set({
+            ...NO_COLOUR,
+            codes: codes.data as Int32Array,
+            categories: info.data.categories,
+            counts: info.data.counts,
+            missing: info.data.missing,
+            hidden: info.data.categories.map(() => false),
+          });
+        }
         await recolour();
       } catch (error) {
         fail(error);
       }
+    },
+
+    setGene: async (name) => {
+      set({ colourBy: name, colourKind: 'gene', error: null });
+      try {
+        const values = await expression(name, get().layer);
+        if (get().colourBy !== name || get().colourKind !== 'gene') return;
+        set({ ...NO_COLOUR, values, zerosGrey: true });
+        await recolour();
+      } catch (error) {
+        fail(error);
+      }
+    },
+
+    setLayer: async (layer) => {
+      set({ layer });
+      const { colourBy, colourKind } = get();
+      if (colourKind === 'gene' && colourBy !== null) await get().setGene(colourBy);
+    },
+
+    setColourMap: (colourMap) => {
+      set({ colourMap });
+      void recolour();
+    },
+    setRange: (range) => {
+      set({ range });
+      void recolour();
+    },
+    setZerosGrey: (zerosGrey) => {
+      set({ zerosGrey });
+      void recolour();
     },
 
     toggleCategory: (code) => {

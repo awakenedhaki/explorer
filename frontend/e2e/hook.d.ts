@@ -4,10 +4,16 @@ export {};
 interface TestView {
   coords: Float32Array | null;
   codes: Int32Array | null;
+  values: Float32Array | null;
+  order: Uint32Array | null;
+  positions: Float32Array | null;
+  shownRange: { min: number; max: number } | null;
+  colourBy: string | null;
   categories: string[];
   colours: Uint8Array | null;
   camera: { target: [number, number, number]; zoom: number } | null;
   firstFrameAt: number | null;
+  setGene: (name: string) => Promise<void>;
 }
 
 declare global {

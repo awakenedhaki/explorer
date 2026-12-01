@@ -168,21 +168,43 @@ def test_cell_names(client: TestClient, ds: Dataset) -> None:
     assert "no cell" in _error(client.get(f"/api/cells/{ds.n_obs}", headers=AUTH), 404)
 
 
-def test_gene_search(client: TestClient) -> None:
+def test_gene_search(client: TestClient, ds: Dataset) -> None:
     response = client.get("/api/genes", params={"query": "mt-c"}, headers=AUTH)
-    assert response.json() == {
-        "query": "mt-c",
-        "genes": ["MT-CO1", "MT-CO2", "MT-CO3", "MT-CYB"],
-    }
+    names = [g["name"] for g in response.json()["genes"]]
+    assert names == ["MT-CO1", "MT-CO2", "MT-CO3", "MT-CYB"]
+    ids = ds.gene_ids()
+    assert ids is not None
+    symbols = list(ds.var_names())
+    for gene in response.json()["genes"]:
+        assert gene["gene_id"] == ids[symbols.index(gene["name"])]
     many = client.get("/api/genes", params={"query": "gene"}, headers=AUTH).json()
     assert len(many["genes"]) == 20
     assert client.get("/api/genes", headers=AUTH).json()["genes"] == []
 
 
+def test_gene_search_matches_identifiers(client: TestClient, ds: Dataset) -> None:
+    ids = ds.gene_ids()
+    assert ids is not None
+    wanted = str(ids[123])
+    response = client.get("/api/genes", params={"query": wanted.lower()}, headers=AUTH)
+    assert response.json()["genes"][0] == {
+        "name": str(ds.var_names()[123]),
+        "gene_id": wanted,
+    }
+
+
 def test_search_puts_prefixes_first() -> None:
     names = ["ABCD", "XABC", "abce", "ZZZ"]
-    assert search_genes(names, "abc") == ["ABCD", "abce", "XABC"]
-    assert search_genes(names, "abc", limit=1) == ["ABCD"]
+    assert search_genes(names, "abc") == [0, 2, 1]
+    assert search_genes(names, "abc", limit=1) == [0]
+
+
+def test_search_ranks_identifier_prefixes_with_symbol_prefixes() -> None:
+    names = ["XABC", "ZZZ", "QQQ"]
+    ids = ["ENS1", "ABC9", "ENSABC"]
+    assert search_genes(names, "abc", ids) == [1, 0, 2]
+    assert search_genes(names, "ens", ids) == [0, 2]
+    assert search_genes(names, "abc", None) == [0]
 
 
 # Errors -----------------------------------------------------------------------

@@ -87,7 +87,7 @@ All routes sit under `/api` and require the header `Authorization: Bearer <token
 | `GET /api/embeddings/{name}` | Binary `float32` coordinates |
 | `GET /api/spatial/{sample}` | Binary `float32` coordinates; cell indices in `GET /api/spatial/{sample}/indices` (one array per response, P1-05) |
 | `GET /api/cells/{index}` | One cell's name, for tooltips (P1-07) |
-| `GET /api/genes?query=` | Up to 20 matching gene names |
+| `GET /api/genes?query=` | Up to 20 matching genes, each `{name, gene_id}` |
 | `GET /api/expression/{gene}` | Binary `float32` vector |
 | `POST /api/summaries/composition` | Counts per category for a selection |
 | `POST /api/summaries/expression` | Per-group statistics for a gene list |
@@ -268,12 +268,12 @@ Branch `p1/08-expression-colouring`. Depends on P1-07. Covers P1-F9 and P1-F10.
 
 **Build.**
 
-- Backend: `GET /api/genes?query=` matches symbols and, when `var` has a `gene_ids` column, identifiers too; case-insensitive; prefix matches first, then substring matches.
+- Backend: `GET /api/genes?query=` matches symbols and, when `var` has a `gene_ids` column, identifiers too; case-insensitive; prefix matches first, then substring matches. As built (P1-08): each match is `{name, gene_id}` (the identifier null when there is none), and a gene whose symbol or identifier starts with the query counts as a prefix match.
 - `components/GeneSearch.tsx`: Carbon `ComboBox` with a 150 ms debounce.
 - `lib/colourmaps.ts`: 256-entry lookup tables for viridis (default), cividis and magma.
-- Range: default minimum to 99th percentile, computed in the worker; editable minimum and maximum; values above the maximum are clamped and the legend shows "≥".
+- Range: default minimum to 99th percentile, computed in the worker; editable minimum and maximum; values above the maximum are clamped and the legend shows "≥". As built (P1-08): the percentile is numpy's default (linear interpolation) over non-missing values; when it is no larger than the minimum, as for a gene detected in under 1% of cells, the maximum is used. A layer picker appears when the dataset has layers, so the legend's layer can be chosen. The step is split over two pull requests because it passed 600 hand-written lines: colour logic and state, then controls and browser tests.
 - A "zeros in grey" toggle, on by default for genes.
-- Draw order: points are drawn in ascending value so high values are not hidden. The worker returns a permutation and gathers positions and colours into reordered buffers; picking maps back through the permutation.
+- Draw order: points are drawn in ascending value so high values are not hidden. The worker returns a permutation and gathers positions and colours into reordered buffers; picking maps back through the permutation. As built (P1-08): the order is a stable counting sort on the colour entry (missing, then grey zeros, then the 256 colours), linear in the number of cells. Cells sharing an entry share a colour, so the order among them cannot be seen.
 - Continuous legend: colour bar with minimum, maximum and the source (gene and layer, or column).
 - A front-end cache of the last 8 expression vectors.
 

@@ -358,7 +358,7 @@
     "/api/genes": {
       "get": {
         "summary": "Genes",
-        "description": "Up to 20 gene names matching ``query``.",
+        "description": "Up to 20 genes matching ``query``.",
         "operationId": "genes_api_genes_get",
         "parameters": [
           {
@@ -367,11 +367,11 @@
             "required": false,
             "schema": {
               "type": "string",
-              "description": "Text to match against gene names.",
+              "description": "Text to match against gene symbols and identifiers.",
               "default": "",
               "title": "Query"
             },
-            "description": "Text to match against gene names."
+            "description": "Text to match against gene symbols and identifiers."
           }
         ],
         "responses": {
@@ -643,6 +643,32 @@
         "title": "DatasetInfo",
         "description": "What the open dataset holds."
       },
+      "Gene": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "gene_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gene Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "gene_id"
+        ],
+        "title": "Gene",
+        "description": "A gene's symbol, which names it in other routes, and its identifier."
+      },
       "GeneMatches": {
         "properties": {
           "query": {
@@ -651,7 +677,7 @@
           },
           "genes": {
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/Gene"
             },
             "type": "array",
             "title": "Genes"
@@ -663,7 +689,7 @@
           "genes"
         ],
         "title": "GeneMatches",
-        "description": "Gene names matching a query: prefix matches first, then substrings."
+        "description": "Genes matching a query: prefix matches first, then substrings."
       },
       "HTTPValidationError": {
         "properties": {

@@ -1,10 +1,11 @@
-/** Promise wrapper around the colour worker; only the latest request is kept. */
-import type { ColourOptions } from './palettes';
+/** Promise wrapper around the colour worker. */
 import type { ColourRequest, ColourResponse } from '../workers/colour.worker';
+
+type Request = ColourRequest extends infer R ? (R extends unknown ? Omit<R, 'id'> : never) : never;
 
 let worker: Worker | null = null;
 let nextId = 0;
-const pending = new Map<number, (colours: Uint8Array) => void>();
+const pending = new Map<number, (response: ColourResponse) => void>();
 
 function getWorker(): Worker {
   if (worker === null) {
@@ -12,23 +13,18 @@ function getWorker(): Worker {
       type: 'module',
     });
     worker.onmessage = (event: MessageEvent<ColourResponse>) => {
-      pending.get(event.data.id)?.(event.data.colours);
+      pending.get(event.data.id)?.(event.data);
       pending.delete(event.data.id);
     };
   }
   return worker;
 }
 
-/** Compute an RGBA buffer for `n` cells in the worker. */
-export function computeColours(
-  codes: Int32Array | null,
-  n: number,
-  options: ColourOptions,
-): Promise<Uint8Array> {
+/** Compute colours, and for continuous values the draw order, in the worker. */
+export function computeColours(request: Request): Promise<ColourResponse> {
   const id = nextId++;
-  const request: ColourRequest = { id, codes, n, ...options };
   return new Promise((resolve) => {
     pending.set(id, resolve);
-    getWorker().postMessage(request);
+    getWorker().postMessage({ ...request, id } as ColourRequest);
   });
 }

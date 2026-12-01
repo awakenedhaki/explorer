@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 
 import { api } from '../api/client';
+import { formatValue } from '../lib/continuous';
 import { useView } from '../state/view';
 
 const names = new Map<number, string>();
 
 /** The hovered cell's name, index and the value it is coloured by. */
 export function Tooltip() {
-  const { hover, codes, categories, colourBy } = useView();
+  const { hover, codes, values, categories, colourBy } = useView();
   const [, setFetched] = useState(0); // re-render when a name arrives
 
   useEffect(() => {
@@ -25,7 +26,15 @@ export function Tooltip() {
 
   if (hover === null) return null;
   const code = codes?.[hover.index];
-  const value = code === undefined ? null : code < 0 ? 'missing' : categories[code];
+  const number = values?.[hover.index];
+  const value =
+    number !== undefined
+      ? formatValue(number)
+      : code === undefined
+        ? null
+        : code < 0
+          ? 'missing'
+          : categories[code];
   return (
     <div className="tooltip" role="status" style={{ left: hover.x + 12, top: hover.y + 12 }}>
       <div className="tooltip-name">{names.get(hover.index) ?? '…'}</div>
