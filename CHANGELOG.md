@@ -19,3 +19,6 @@ All notable changes to this project are recorded here. The format follows
 - `explorer prepare` writes a gene-major prepared store in bounded memory,
   never inside or over its input; `explorer info` describes any dataset;
   10x Visium, Visium HD and Xenium folders with the `readers` extra (P1-04).
+- HTTP API over one dataset, with a per-launch token, binary per-cell arrays
+  and a committed OpenAPI schema; `explorer launch` serves it on 127.0.0.1
+  (P1-05).

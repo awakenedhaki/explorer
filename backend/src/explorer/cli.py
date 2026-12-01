@@ -166,3 +166,34 @@ def info(
         )
     dataset.close()
     typer.echo("\n".join(lines))
+
+
+@app.command()
+def launch(
+    path: Annotated[Path, typer.Argument(help="Dataset or prepared store.")],
+    port: Annotated[
+        int | None, typer.Option(help="Port; a free one if omitted.")
+    ] = None,
+    no_browser: Annotated[
+        bool, typer.Option("--no-browser", help="Do not open a browser.")
+    ] = False,
+    table: Annotated[
+        str | None, typer.Option(help="SpatialData table, when there are several.")
+    ] = None,
+) -> None:
+    """Open a dataset in the browser, served on this machine only.
+
+    Raises:
+        typer.Exit: With status 1, and a message, when the path cannot be read.
+    """
+    from explorer.data.dataset import open_dataset
+    from explorer.server.launch import serve
+
+    try:
+        dataset = open_dataset(path, table=table)
+    except USER_ERRORS as error:
+        raise _fail(error) from error
+    try:
+        serve(dataset, port=port, open_browser=not no_browser)
+    finally:
+        dataset.close()

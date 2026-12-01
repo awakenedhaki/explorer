@@ -11,9 +11,9 @@ S4     Backend peak memory                         <= 4 GB    backend read now
 
 Until the front end exists, S1 and S2 write rows with ``status: "stub"`` and
 no value. S3 times only the backend part of a recolour, reading one gene's
-values through the data layer (``explorer.data.open_dataset``); S4 is the
-peak resident memory of a separate process that opens the dataset and reads
-20 genes. Later steps add the server and the browser.
+values from ``/api/expression`` in process; S4 is the peak resident memory
+of a separate process that opens the dataset and requests 20 genes. The
+browser's share of S1 to S3 arrives with the views (P1-07, P1-08).
 
 Each run appends one row per target to ``benchmarks/reports/<date>.json``.
 
@@ -136,7 +136,10 @@ def _gene_indices(n_vars: int, n_genes: int, seed: int) -> np.ndarray:
 
 
 def read_genes(path: Path, n_genes: int, seed: int = 0) -> list[float]:
-    """Read genes one at a time through the data layer and time each read.
+    """Request genes one at a time from the API and time each response.
+
+    The app runs in process behind FastAPI's test client, so each time covers
+    the route, the data layer read and the binary encoding, without network.
 
     Args:
         path: Dataset file or store.
@@ -144,16 +147,25 @@ def read_genes(path: Path, n_genes: int, seed: int = 0) -> list[float]:
         seed: Seed for choosing the genes.
 
     Returns:
-        Seconds per gene, from request to a dense ``float32`` vector.
+        Seconds per gene, from request to decoded ``float32`` vector.
     """
+    from fastapi.testclient import TestClient
+
     from explorer.data.dataset import open_dataset
+    from explorer.server.app import create_app
+    from explorer.server.binary import decode
 
     dataset = open_dataset(path)
+    client = TestClient(create_app(dataset, "bench"))
+    headers = {"Authorization": "Bearer bench"}
     names = dataset.var_names()
     times = []
     for gene in _gene_indices(dataset.n_vars, n_genes, seed):
         start = time.perf_counter()
-        values = dataset.expression(str(names[gene]))
+        response = client.get(f"/api/expression/{names[gene]}", headers=headers)
+        values = decode(
+            response.content, response.headers["x-dtype"], response.headers["x-shape"]
+        )
         times.append(time.perf_counter() - start)
         if values.shape != (dataset.n_obs,):
             raise AssertionError(f"gene read returned shape {values.shape}")
@@ -173,7 +185,7 @@ def s3_recolour(path: Path, n_genes: int) -> Row:
     """
     p95 = float(np.percentile(read_genes(path, n_genes), 95))
     scope = (
-        f"backend only: one gene through the data layer, p95 of {n_genes} "
+        f"backend only: GET /api/expression in process, p95 of {n_genes} "
         f"genes; colouring and drawing arrive in P1-08"
     )
     return _row("S3", "gene_recolour_p95", p95, "s", 1.0, "lower", scope)
@@ -210,7 +222,7 @@ def s4_backend_memory(path: Path, n_genes: int = 20) -> Row:
     peak = json.loads(output.strip().splitlines()[-1])["peak_rss_bytes"] / GIB
     scope = (
         f"separate process: import, open the dataset and read {n_genes} genes "
-        f"through the data layer; the server arrives in P1-05"
+        f"through the API in process"
     )
     return _row("S4", "backend_peak_memory", peak, "GiB", 4.0, "lower", scope)
 

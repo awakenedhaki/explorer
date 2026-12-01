@@ -40,6 +40,7 @@ explorer = "explorer.cli:app"
 
 [dependency-groups]
 dev = [
+    "httpx",
     "hypothesis",
     "mypy",
     "pandas-stubs",

@@ -77,6 +77,7 @@ class SpatialCoords:
 class Dataset(Protocol):
     """Read-only access to one dataset. No method writes."""
 
+    path: Path
     n_obs: int
     n_vars: int
 

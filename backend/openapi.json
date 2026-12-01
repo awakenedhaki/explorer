@@ -1,0 +1,671 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Explorer",
+    "version": "0.0.0"
+  },
+  "paths": {
+    "/api/health": {
+      "get": {
+        "summary": "Health",
+        "description": "Report that the server is up. Needs no token.",
+        "operationId": "health_api_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dataset": {
+      "get": {
+        "summary": "Dataset Info",
+        "description": "Describe the open dataset: counts, columns, embeddings, samples, layers.",
+        "operationId": "dataset_info_api_dataset_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatasetInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/obs/{name}": {
+      "get": {
+        "summary": "Obs Column",
+        "description": "One cell column: ``int32`` codes (-1 missing) or ``float32`` (NaN missing).",
+        "operationId": "obs_column_api_obs__name__get",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Little-endian array; see the X-Dtype and X-Shape headers.",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "headers": {
+              "X-Dtype": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "float32",
+                    "int32",
+                    "uint32"
+                  ]
+                }
+              },
+              "X-Shape": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/obs/{name}/categories": {
+      "get": {
+        "summary": "Obs Categories",
+        "description": "The labels of a categorical column, so codes can be named.",
+        "operationId": "obs_categories_api_obs__name__categories_get",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Categories"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/embeddings/{name}": {
+      "get": {
+        "summary": "Embedding",
+        "description": "An embedding as ``float32``, shape ``(n_obs, 2)``.",
+        "operationId": "embedding_api_embeddings__name__get",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Little-endian array; see the X-Dtype and X-Shape headers.",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "headers": {
+              "X-Dtype": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "float32",
+                    "int32",
+                    "uint32"
+                  ]
+                }
+              },
+              "X-Shape": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/spatial/{sample}": {
+      "get": {
+        "summary": "Spatial Coords",
+        "description": "A sample's positions as ``float32``, shape ``(n, 2)``, x then y.",
+        "operationId": "spatial_coords_api_spatial__sample__get",
+        "parameters": [
+          {
+            "name": "sample",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Sample"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Little-endian array; see the X-Dtype and X-Shape headers.",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "headers": {
+              "X-Dtype": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "float32",
+                    "int32",
+                    "uint32"
+                  ]
+                }
+              },
+              "X-Shape": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/spatial/{sample}/indices": {
+      "get": {
+        "summary": "Spatial Indices",
+        "description": "The cell each of a sample's positions belongs to, ``int32``, shape ``(n,)``.",
+        "operationId": "spatial_indices_api_spatial__sample__indices_get",
+        "parameters": [
+          {
+            "name": "sample",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Sample"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Little-endian array; see the X-Dtype and X-Shape headers.",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "headers": {
+              "X-Dtype": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "float32",
+                    "int32",
+                    "uint32"
+                  ]
+                }
+              },
+              "X-Shape": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/genes": {
+      "get": {
+        "summary": "Genes",
+        "description": "Up to 20 gene names matching ``query``.",
+        "operationId": "genes_api_genes_get",
+        "parameters": [
+          {
+            "name": "query",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Text to match against gene names.",
+              "default": "",
+              "title": "Query"
+            },
+            "description": "Text to match against gene names."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GeneMatches"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/expression/{gene}": {
+      "get": {
+        "summary": "Expression",
+        "description": "One gene's values for every cell, ``float32``, shape ``(n_obs,)``.",
+        "operationId": "expression_api_expression__gene__get",
+        "parameters": [
+          {
+            "name": "gene",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Gene"
+            }
+          },
+          {
+            "name": "layer",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Layer; the main matrix if omitted.",
+              "title": "Layer"
+            },
+            "description": "Layer; the main matrix if omitted."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Little-endian array; see the X-Dtype and X-Shape headers.",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "headers": {
+              "X-Dtype": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "float32",
+                    "int32",
+                    "uint32"
+                  ]
+                }
+              },
+              "X-Shape": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Categories": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "categories": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Categories"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "categories"
+        ],
+        "title": "Categories",
+        "description": "Labels of a categorical column, indexed by code; code -1 is missing."
+      },
+      "ColumnModel": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "categorical",
+              "continuous",
+              "unsupported"
+            ],
+            "title": "Kind"
+          },
+          "n_categories": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "N Categories"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "kind"
+        ],
+        "title": "ColumnModel",
+        "description": "One cell metadata column."
+      },
+      "DatasetInfo": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "n_obs": {
+            "type": "integer",
+            "title": "N Obs"
+          },
+          "n_vars": {
+            "type": "integer",
+            "title": "N Vars"
+          },
+          "checksum": {
+            "type": "string",
+            "title": "Checksum"
+          },
+          "prepared": {
+            "type": "boolean",
+            "title": "Prepared"
+          },
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/ColumnModel"
+            },
+            "type": "array",
+            "title": "Columns"
+          },
+          "embeddings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Embeddings"
+          },
+          "samples": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Samples"
+          },
+          "layers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Layers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "n_obs",
+          "n_vars",
+          "checksum",
+          "prepared",
+          "columns",
+          "embeddings",
+          "samples",
+          "layers"
+        ],
+        "title": "DatasetInfo",
+        "description": "What the open dataset holds."
+      },
+      "GeneMatches": {
+        "properties": {
+          "query": {
+            "type": "string",
+            "title": "Query"
+          },
+          "genes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Genes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "query",
+          "genes"
+        ],
+        "title": "GeneMatches",
+        "description": "Gene names matching a query: prefix matches first, then substrings."
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "Health": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "ok",
+            "title": "Status"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "version"
+        ],
+        "title": "Health",
+        "description": "Liveness."
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  }
+}

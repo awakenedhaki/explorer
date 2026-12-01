@@ -85,7 +85,7 @@ All routes sit under `/api` and require the header `Authorization: Bearer <token
 | `GET /api/dataset` | Counts, columns, embeddings, samples, layers, checksum |
 | `GET /api/obs/{name}` | Binary column; categories in `GET /api/obs/{name}/categories` |
 | `GET /api/embeddings/{name}` | Binary `float32` coordinates |
-| `GET /api/spatial/{sample}` | Binary coordinates and cell indices |
+| `GET /api/spatial/{sample}` | Binary `float32` coordinates; cell indices in `GET /api/spatial/{sample}/indices` (one array per response, P1-05) |
 | `GET /api/genes?query=` | Up to 20 matching gene names |
 | `GET /api/expression/{gene}` | Binary `float32` vector |
 | `POST /api/summaries/composition` | Counts per category for a selection |
