@@ -137,6 +137,8 @@ Branch `p1/02-fixtures-benchmarks`. Depends on P1-01.
 
 - `benchmarks/make_fixtures.py` with `make_single_cell(n_obs, n_vars, seed)` and `make_spatial(n_obs, n_samples, kind, seed)`, where `kind` is `spots`, `bins` or `cells`.
 - Counts drawn from a negative binomial with cluster structure, stored sparse. Metadata: `sample`, `condition`, `cluster` (categorical), `n_counts` (continuous). Embeddings `X_umap` and `X_pca`. Spatial coordinates per sample.
+- Every fixture feature a later step needs is built here, so no later branch reopens the generator (Phase 1 brief, WP1): clusters as separated discs in `X_umap` (P1-10); 6 samples in 2 conditions with planted differences in one cluster (P1B-11); an asymmetric L of spots (P1-09); spot images with a bright dot at every spot, one of them rotated (P1-12); a tissue microarray with its GeoJSON and core map (P1B-12); a non-integer `normalised` layer (P1B-04); mitochondrial and ribosomal genes and planted low-quality cells (P1B-04, P1B-05); Visium-like spots, Visium HD-like bins and imaging-like cells.
+- Sizes `medium` (100 thousand cells, for P1B-15) and `xlarge` (5 million, for P1-14) are also generated on demand.
 - Sizes: `small` (10 thousand cells, 2 thousand genes) committed to the repository; `large` (1 million cells, 20 thousand genes) generated on demand and never committed.
 - `benchmarks/run.py` with one function per target S1 to S4. Each returns a number and writes a row to `benchmarks/reports/<date>.json`. Front-end timings are stubs until P1-07.
 - A pytest fixture `small_dataset_path` in `backend/tests/conftest.py`.
@@ -312,7 +314,7 @@ Branch `p1/10-linked-selection`. Depends on P1-08 and P1-09. Covers P1-F11 and P
 - Category filters: legend toggles now filter through deck.gl's `DataFilterExtension` in both views; hidden cells are removed from selection results by intersecting with the visible mask.
 - A status line with the selection count and how many selected cells are visible in each view.
 
-**Tests.** Python: `select` against a brute-force ray-casting reference on random, concave and self-touching polygons with `hypothesis`. Vitest: mask set operations and path simplification. Playwright: the P1-02 fixture places each cluster as a separated blob, so a lasso around cluster 3's blob must select exactly cluster 3's cells; the spatial view's mask equals the embedding view's; subtract and intersect behave as specified. If the fixture blobs overlap, fix the generator in this branch.
+**Tests.** Python: `select` against a brute-force ray-casting reference on random, concave and self-touching polygons with `hypothesis`. Vitest: mask set operations and path simplification. Playwright: the P1-02 fixture places each cluster as a separated blob, so a lasso around cluster 3's blob must select exactly cluster 3's cells; the spatial view's mask equals the embedding view's; subtract and intersect behave as specified. The P1-02 fixture blobs are separated by construction and tested.
 
 **Done when.** The tests pass, and selecting 1 million cells returns within 1 s on the reference laptop.
 

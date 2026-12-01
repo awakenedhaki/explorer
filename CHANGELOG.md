@@ -10,3 +10,6 @@ All notable changes to this project are recorded here. The format follows
 
 - Repository scaffold: package layout, `explorer --version`, lint, type check,
   tests and continuous integration on Linux, macOS and Windows (P1-01).
+- Reproducible synthetic fixtures for single-cell, spots, bins, cells, an
+  orientation L, tissue images and a tissue microarray, with content
+  checksums; a benchmark harness for speed targets S1 to S4 (P1-02).

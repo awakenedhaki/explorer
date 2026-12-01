@@ -60,6 +60,10 @@ packages and overrides the specs where they disagree.
 - uv run pytest                backend tests
 - uv run ruff check . && uv run ruff format --check .
 - uv run mypy backend/src
+- uv run python benchmarks/make_fixtures.py          regenerate committed fixtures
+- uv run python benchmarks/make_fixtures.py --check  verify fixture checksums
+- uv run python benchmarks/make_fixtures.py --size large   1M-cell fixture (16 GB)
+- uv run python benchmarks/run.py --size small       speed targets S1 to S4
 - npm --prefix frontend ci     install front-end dependencies
 - npm --prefix frontend test   unit tests
 - npm --prefix frontend run e2e

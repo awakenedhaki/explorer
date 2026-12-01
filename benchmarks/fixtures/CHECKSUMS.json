@@ -1,0 +1,13 @@
+{
+  "generator_version": 1,
+  "files": {
+    "bins.h5ad": "bb6ed8364b7e6f69ca838733a265af989b9020c6d268a5d60013ae3f6763c1b2",
+    "cells.h5ad": "3e52730184e989097ed3d388de7e6e45ac182ec1c49260043111e300622dfe2b",
+    "l_shape.h5ad": "6d97bd6129c5dd3fc012880dbb4561e19baf8476faa361293747734d8a2df369",
+    "small.h5ad": "3192618956ef40ece161a176d05edb708315d920b7a6bb77176a7e2955b062a3",
+    "spots.h5ad": "c40c72bf4b23c7ccb1059a57eda4c3a30199145dd6a4e3dceab373e14244ac4d",
+    "tma.h5ad": "3bc531d1bb5306ffbef26740f2f2d899a6ae3dd0c0f19886b1fdf2d40b29e036",
+    "tma_core_map.csv": "f8dfa6359f134e10e9aa45c23b46fc34870fede1c2d7fef5610185cd5285aa2e",
+    "tma_cores.geojson": "6d96cf5c518a3f32536754c3bd7ccdd4850a7d293d8723fe1b27d84231bb3685"
+  }
+}

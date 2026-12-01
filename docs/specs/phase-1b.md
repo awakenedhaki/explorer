@@ -330,7 +330,7 @@ Branch `p1b/11-pseudobulk-de`. Depends on P1B-10. Covers WF-F10 to WF-F14.
 - Every flag message says what the shape can indicate and ends: "Investigate before relying on these results. A normal-looking histogram does not prove the design is valid."
 - Other diagnostics: cells per pseudobulk sample with the minimum-cell line, flagging samples below it; sample-level PCA of log2 counts per million plus 1 (top 500 variable genes), coloured by condition and covariate; PyDESeq2's gene-wise, fitted and final dispersions against mean; an MA plot.
 - Results per group as a table, downloadable as CSV, with the design formula and the sample list in a header comment.
-- The P1-02 fixture must have 6 samples across 2 conditions with planted differences in some genes; extend the generator in this branch if it does not.
+- The P1-02 fixture has 6 samples across 2 conditions with planted differences in some genes of one cluster, listed in `uns["fixture"]`.
 
 **Tests.** Aggregation equals a pandas group-by sum on a dense copy of the small fixture. Results equal a direct PyDESeq2 run on the same aggregated matrix. Replicate rules with 1, 2 and 3 samples. A confounded design is refused. Histogram checks on synthetic p-values: a good case (90% uniform, 10% from Beta(0.5, 10)) raises no flag; a rise toward 1 (20% of values in the last bin) and a hump (a Beta(3, 3) mixture) are flagged. Flag text contains the caveat sentence.
 
