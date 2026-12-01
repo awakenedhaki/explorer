@@ -1,6 +1,7 @@
 /**
- * Speed targets S1 (open to first frame, <= 10 s) and S2 (frames per second
- * while panning, >= 30). Run only with BENCH=1, usually on the large store:
+ * Speed targets S1 (open to first frame, <= 10 s), S2 (frames per second
+ * while panning, >= 30) and S3 (choosing a gene to the frame drawn with its
+ * colours, p95 < 1 s). Run only with BENCH=1, usually on the large store:
  *
  *   BENCH=1 EXPLORER_DATASET=../benchmarks/fixtures/large.explorer.zarr \
  *     npx playwright test bench.spec.ts
@@ -17,6 +18,7 @@ import { expect, test } from '@playwright/test';
 import { TOKEN } from '../playwright.config';
 
 const PAN_SECONDS = 5;
+const S3_GENES = 20;
 const REPORTS = path.resolve(import.meta.dirname, '../../benchmarks/reports');
 const dataset = process.env.EXPLORER_DATASET ?? '../benchmarks/fixtures/small.h5ad';
 
@@ -103,4 +105,55 @@ test('S1 first view and S2 pan frame rate', async ({ page }) => {
   });
   console.log(`S1 ${firstView.toFixed(2)} s, S2 ${fps.toFixed(1)} fps, ${scope}`);
   expect(frames).toBeGreaterThan(0);
+});
+
+test('S3 gene choice to drawn frame', async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/?token=${TOKEN}`);
+  await page.waitForFunction(() => window.__explorer?.view().firstFrameAt != null, null, {
+    timeout: 60_000,
+  });
+  const cells = await page.evaluate(() => window.__explorer!.view().coords!.length / 2);
+  // Genes spread through the matrix, each read once, so no cache helps.
+  const genes: string[] = [];
+  for (let k = 0; genes.length < S3_GENES; k++) {
+    const response = await page.request.get(`/api/genes?query=${k}5`, {
+      headers: { Authorization: `Bearer ${TOKEN}` },
+    });
+    const found = (await response.json()).genes.map((g: { name: string }) => g.name);
+    const fresh = found.find((name: string) => !genes.includes(name));
+    if (fresh) genes.push(fresh);
+  }
+  const times: number[] = [];
+  for (const gene of genes) {
+    times.push(
+      await page.evaluate(async (name) => {
+        const hook = window.__explorer!;
+        // An idle deck.gl canvas draws nothing, so the next frame is the new one.
+        const before = hook.frames();
+        const start = performance.now();
+        await hook.view().setGene(name);
+        await new Promise<void>((resolve) => {
+          const tick = () => (hook.frames() > before ? resolve() : requestAnimationFrame(tick));
+          tick();
+        });
+        return (performance.now() - start) / 1000;
+      }, gene),
+    );
+  }
+  const sorted = [...times].sort((a, b) => a - b);
+  const p95 = sorted[Math.ceil(0.95 * sorted.length) - 1]!;
+  appendRow({
+    target: 'S3',
+    metric: 'recolour_p95',
+    value: p95,
+    unit: 's',
+    threshold: 1,
+    better: 'lower',
+    met: p95 < 1,
+    scope: `p95 of ${genes.length} genes, choice to drawn frame in the browser; ${cells.toLocaleString('en')} cells`,
+  });
+  console.log(`S3 p95 ${p95.toFixed(3)} s; each: ${times.map((t) => t.toFixed(3)).join(', ')}`);
+  expect(times.length).toBe(S3_GENES);
 });

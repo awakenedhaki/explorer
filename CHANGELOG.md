@@ -28,3 +28,7 @@ All notable changes to this project are recorded here. The format follows
 - Embedding view: a WebGL scatter of any stored embedding with y up, coloured
   by a categorical column (Okabe–Ito first), a legend with counts that hides
   categories, point size and opacity, and hover tooltips (P1-07).
+- Expression colouring: find a gene by symbol or identifier, or choose a
+  numeric cell column; viridis, cividis or magma from the minimum to the
+  99th percentile, an editable range, zeros in grey, high values drawn on
+  top, and a colour bar with its source (P1-08).
