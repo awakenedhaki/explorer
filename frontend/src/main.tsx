@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { takeTokenFromUrl } from './api/token';
 import { App } from './App';
 import { useDataset } from './state/dataset';
+import { frameCounter, useView } from './state/view';
 import './styles.scss';
 
 takeTokenFromUrl();
@@ -11,7 +12,11 @@ takeTokenFromUrl();
 // End-to-end tests read app state through this hook. The condition is
 // replaced at build time, so release builds do not contain it.
 if (import.meta.env.MODE === 'e2e') {
-  window.__explorer = { dataset: () => useDataset.getState() };
+  window.__explorer = {
+    dataset: () => useDataset.getState(),
+    view: () => useView.getState(),
+    frames: () => frameCounter.count,
+  };
 }
 
 const root = document.getElementById('root');

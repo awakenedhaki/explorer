@@ -83,9 +83,10 @@ All routes sit under `/api` and require the header `Authorization: Bearer <token
 | --- | --- |
 | `GET /api/health` | Status and package version (no token needed) |
 | `GET /api/dataset` | Counts, columns, embeddings, samples, layers, checksum |
-| `GET /api/obs/{name}` | Binary column; categories in `GET /api/obs/{name}/categories` |
+| `GET /api/obs/{name}` | Binary column; categories, with cell counts per category and missing, in `GET /api/obs/{name}/categories` |
 | `GET /api/embeddings/{name}` | Binary `float32` coordinates |
 | `GET /api/spatial/{sample}` | Binary `float32` coordinates; cell indices in `GET /api/spatial/{sample}/indices` (one array per response, P1-05) |
+| `GET /api/cells/{index}` | One cell's name, for tooltips (P1-07) |
 | `GET /api/genes?query=` | Up to 20 matching gene names |
 | `GET /api/expression/{gene}` | Binary `float32` vector |
 | `POST /api/summaries/composition` | Counts per category for a selection |
@@ -249,7 +250,7 @@ Branch `p1/07-embedding-view`. Depends on P1-06. Covers P1-F7 and the categorica
 - `views/EmbeddingView.tsx`: deck.gl with an `OrthographicView` (`flipY: false`, so y points up as in scanpy plots) and one `ScatterplotLayer` fed binary attributes: `getPosition` from the coordinate `Float32Array`, `getFillColor` from an RGBA `Uint8Array`, `radiusUnits: 'pixels'`.
 - Embedding picker (Carbon `Dropdown`), fit to bounds on load, and a reset-view button.
 - Point size and opacity sliders.
-- `lib/palettes.ts`: categorical palette whose first 8 colours are Okabe–Ito, then a fixed list to 24, then repeating with a visible warning. Missing values (`-1`) are grey.
+- `lib/palettes.ts`: categorical palette whose first 8 colours are Okabe–Ito, then a fixed list to 24, then repeating with a visible warning. Missing values (`-1`) are grey. As built (P1-07): colours 9 to 24 are Paul Tol's muted and light schemes, and the dark theme draws Okabe–Ito's black as white, which is otherwise invisible on it (owner to confirm).
 - Colour buffers are computed in a Web Worker (`workers/colour.worker.ts`) and transferred, never copied.
 - `components/Legend.tsx`: each category with colour and count; clicking hides or shows it (alpha 0 for now; real filtering arrives in P1-10).
 - Hover tooltip through deck.gl picking: cell name, index and the coloured value.

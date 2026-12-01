@@ -1,0 +1,106 @@
+/**
+ * Speed targets S1 (open to first frame, <= 10 s) and S2 (frames per second
+ * while panning, >= 30). Run only with BENCH=1, usually on the large store:
+ *
+ *   BENCH=1 EXPLORER_DATASET=../benchmarks/fixtures/large.explorer.zarr \
+ *     npx playwright test bench.spec.ts
+ *
+ * Rows are appended to benchmarks/reports/<date>.json, as benchmarks/run.py does.
+ */
+import { execSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+import { expect, test } from '@playwright/test';
+
+import { TOKEN } from '../playwright.config';
+
+const PAN_SECONDS = 5;
+const REPORTS = path.resolve(import.meta.dirname, '../../benchmarks/reports');
+const dataset = process.env.EXPLORER_DATASET ?? '../benchmarks/fixtures/small.h5ad';
+
+function appendRow(row: Record<string, unknown>) {
+  mkdirSync(REPORTS, { recursive: true });
+  const file = path.join(REPORTS, `${new Date().toISOString().slice(0, 10)}.json`);
+  const report = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : { rows: [] };
+  let commit = '';
+  try {
+    commit = execSync('git rev-parse --short HEAD', { encoding: 'utf8' }).trim();
+  } catch {
+    // not a git checkout
+  }
+  report.rows.push({
+    ...row,
+    status: 'measured',
+    size: path.basename(dataset),
+    fixture: dataset.replace(/^\.\.\//, ''),
+    timestamp: new Date().toISOString().replace(/\.\d+Z$/, '+00:00'),
+    commit,
+    machine: {
+      platform: `${os.platform()}-${os.release()}-${os.arch()}`,
+      processor: os.arch(),
+      cpus: os.cpus().length,
+      memory_gib: Math.round((os.totalmem() / 1024 ** 3) * 10) / 10,
+      browser: 'chromium (Playwright)',
+    },
+  });
+  writeFileSync(file, JSON.stringify(report, null, 2) + '\n');
+}
+
+test('S1 first view and S2 pan frame rate', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/?token=${TOKEN}`);
+  await page.waitForFunction(() => window.__explorer?.view().firstFrameAt != null, null, {
+    timeout: 60_000,
+  });
+  const firstView = await page.evaluate(() => window.__explorer!.view().firstFrameAt! / 1000);
+  const cells = await page.evaluate(() => window.__explorer!.view().coords!.length / 2);
+  const renderer = await page.evaluate(() => {
+    const gl = document.createElement('canvas').getContext('webgl2');
+    const info = gl?.getExtension('WEBGL_debug_renderer_info');
+    return info ? String(gl!.getParameter(info.UNMASKED_RENDERER_WEBGL)) : 'unknown';
+  });
+
+  const box = (await page.getByTestId('embedding-canvas').boundingBox())!;
+  const cx = box.x + box.width / 2;
+  const cy = box.y + box.height / 2;
+  await page.mouse.move(cx, cy);
+  await page.mouse.down();
+  const before = await page.evaluate(() => window.__explorer!.frames());
+  const start = Date.now();
+  let step = 0;
+  while (Date.now() - start < PAN_SECONDS * 1000) {
+    const angle = step++ / 20;
+    await page.mouse.move(cx + 80 * Math.cos(angle), cy + 80 * Math.sin(angle));
+  }
+  const elapsed = (Date.now() - start) / 1000;
+  const frames = (await page.evaluate(() => window.__explorer!.frames())) - before;
+  await page.mouse.up();
+  const fps = frames / elapsed;
+
+  const scope = `${cells.toLocaleString('en')} cells; ${renderer}`;
+  appendRow({
+    target: 'S1',
+    metric: 'first_view',
+    value: firstView,
+    unit: 's',
+    threshold: 10,
+    better: 'lower',
+    met: firstView <= 10,
+    scope: `navigation to first drawn frame; ${scope}`,
+  });
+  appendRow({
+    target: 'S2',
+    metric: 'pan_fps',
+    value: fps,
+    unit: 'fps',
+    threshold: 30,
+    better: 'higher',
+    met: fps >= 30,
+    scope: `frames drawn during a scripted ${PAN_SECONDS} s pan; ${scope}`,
+  });
+  console.log(`S1 ${firstView.toFixed(2)} s, S2 ${fps.toFixed(1)} fps, ${scope}`);
+  expect(frames).toBeGreaterThan(0);
+});

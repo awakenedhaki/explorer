@@ -1,8 +1,13 @@
 import type { useDataset } from './state/dataset';
+import type { useView } from './state/view';
 
 declare global {
   interface Window {
     /** Test hook, present only in builds made with `--mode e2e`. */
-    __explorer?: { dataset: () => ReturnType<typeof useDataset.getState> };
+    __explorer?: {
+      dataset: () => ReturnType<typeof useDataset.getState>;
+      view: () => ReturnType<typeof useView.getState>;
+      frames: () => number;
+    };
   }
 }

@@ -84,6 +84,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/cells/{index}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cell
+         * @description The name of the cell at ``index``, for tooltips.
+         */
+        get: operations["cell_api_cells__index__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/embeddings/{name}": {
         parameters: {
             query?: never;
@@ -190,13 +210,29 @@ export interface components {
     schemas: {
         /**
          * Categories
-         * @description Labels of a categorical column, indexed by code; code -1 is missing.
+         * @description Labels of a categorical column, indexed by code, with cell counts.
+         *
+         *     ``missing`` counts cells with code -1.
          */
         Categories: {
             /** Name */
             name: string;
             /** Categories */
             categories: string[];
+            /** Counts */
+            counts: number[];
+            /** Missing */
+            missing: number;
+        };
+        /**
+         * Cell
+         * @description One cell's identity.
+         */
+        Cell: {
+            /** Index */
+            index: number;
+            /** Name */
+            name: string;
         };
         /**
          * ColumnModel
@@ -380,6 +416,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Categories"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cell_api_cells__index__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cell"];
                 };
             };
             /** @description Validation Error */

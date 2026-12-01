@@ -77,7 +77,7 @@ def test_health_needs_no_token(client: TestClient) -> None:
 
 def _secured_urls() -> list[str]:
     schema = json.loads((ROOT / "backend" / "openapi.json").read_text())
-    fill = {"name": "cluster", "sample": "s1", "gene": "MT-CO1"}
+    fill = {"name": "cluster", "sample": "s1", "gene": "MT-CO1", "index": "0"}
     urls = [
         re.sub(r"\{(\w+)\}", lambda m: fill[m.group(1)], path)
         for path in schema["paths"]
@@ -120,9 +120,13 @@ def test_obs_columns(client: TestClient, ds: Dataset) -> None:
     assert codes.dtype == np.int32
     np.testing.assert_array_equal(codes, ds.obs_column("cluster").codes)
     categories = client.get("/api/obs/cluster/categories", headers=AUTH).json()
+    column = ds.obs_column("cluster")
+    expected = [int((column.codes == i).sum()) for i in range(len(column.categories))]
     assert categories == {
         "name": "cluster",
-        "categories": ds.obs_column("cluster").categories,
+        "categories": column.categories,
+        "counts": expected,
+        "missing": int((column.codes == -1).sum()),
     }
     values = get_array(client, "/api/obs/n_counts")
     assert values.dtype == np.float32
@@ -154,6 +158,14 @@ def test_expression(client: TestClient, ds: Dataset) -> None:
             get_array(client, f"/api/expression/MT-CO1?layer={layer}"),
             ds.expression("MT-CO1", layer),
         )
+
+
+def test_cell_names(client: TestClient, ds: Dataset) -> None:
+    names = ds.obs_names()
+    for index in (0, 4321, ds.n_obs - 1):
+        response = client.get(f"/api/cells/{index}", headers=AUTH)
+        assert response.json() == {"index": index, "name": names[index]}
+    assert "no cell" in _error(client.get(f"/api/cells/{ds.n_obs}", headers=AUTH), 404)
 
 
 def test_gene_search(client: TestClient) -> None:

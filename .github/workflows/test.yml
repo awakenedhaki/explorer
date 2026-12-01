@@ -107,14 +107,54 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - name: Browser tests against the installed wheel
+      - name: Smoke test against the installed wheel
         working-directory: frontend
         env:
-          E2E_HOOK: "0"
+          E2E_HOOK: "0" # release builds carry no test hook
         run: |
           npm ci
           npx playwright install --with-deps chromium
-          npx playwright test
+          npx playwright test smoke.spec.ts
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report-wheel-${{ matrix.os }}
+          path: frontend/playwright-report
+
+  e2e:
+    name: browser tests on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+        working-directory: .
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Build with the test hook and run every browser test
+        run: npm run e2e
+      # Screenshot baselines are per platform. A missing one is written on the
+      # first run; download it from here, check it, and commit it.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots-${{ matrix.os }}
+          path: frontend/e2e/__screenshots__
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

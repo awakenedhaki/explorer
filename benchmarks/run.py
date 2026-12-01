@@ -3,14 +3,15 @@
 =====  ==========================================  =========  ================
 ID     Target                                      Threshold  Measured from
 =====  ==========================================  =========  ================
-S1     First view of a prepared dataset            <= 10 s    P1-07 (stub now)
-S2     Frames per second while panning             >= 30      P1-07 (stub now)
+S1     First view of a prepared dataset            <= 10 s    bench.spec.ts
+S2     Frames per second while panning             >= 30      bench.spec.ts
 S3     Recolour by a gene, 95th percentile         <= 1 s     backend read now
 S4     Backend peak memory                         <= 4 GB    backend read now
 =====  ==========================================  =========  ================
 
-Until the front end exists, S1 and S2 write rows with ``status: "stub"`` and
-no value. S3 times only the backend part of a recolour, reading one gene's
+S1 and S2 are measured in the browser by ``frontend/e2e/bench.spec.ts``,
+which appends to the same report; here they write ``status: "stub"`` rows.
+S3 times only the backend part of a recolour, reading one gene's
 values from ``/api/expression`` in process; S4 is the peak resident memory
 of a separate process that opens the dataset and requests 20 genes. The
 browser's share of S1 to S3 arrives with the views (P1-07, P1-08).
@@ -112,10 +113,16 @@ def s1_first_view(path: Path) -> Row:
         path: Fixture file.
 
     Returns:
-        A stub row until the embedding view exists (P1-07).
+        A stub row; the browser measures it (``frontend/e2e/bench.spec.ts``).
     """
     return _row(
-        "S1", "first_view", None, "s", 10.0, "lower", "stub until P1-07 (browser)"
+        "S1",
+        "first_view",
+        None,
+        "s",
+        10.0,
+        "lower",
+        "measured in the browser by frontend/e2e/bench.spec.ts",
     )
 
 
@@ -126,9 +133,17 @@ def s2_pan_fps(path: Path) -> Row:
         path: Fixture file.
 
     Returns:
-        A stub row until the embedding view exists (P1-07).
+        A stub row; the browser measures it (``frontend/e2e/bench.spec.ts``).
     """
-    return _row("S2", "pan_fps", None, "fps", 30.0, "higher", "stub until P1-07")
+    return _row(
+        "S2",
+        "pan_fps",
+        None,
+        "fps",
+        30.0,
+        "higher",
+        "measured by frontend/e2e/bench.spec.ts",
+    )
 
 
 def _gene_indices(n_vars: int, n_genes: int, seed: int) -> np.ndarray:

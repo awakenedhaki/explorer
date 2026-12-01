@@ -1,0 +1,136 @@
+{
+  "rows": [
+    {
+      "target": "S1",
+      "metric": "first_view",
+      "value": 1.537600000023842,
+      "unit": "s",
+      "threshold": 10,
+      "better": "lower",
+      "met": true,
+      "scope": "navigation to first drawn frame; 10,000 cells; ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Pro, Unspecified Version)",
+      "status": "measured",
+      "size": "small.h5ad",
+      "fixture": "benchmarks/fixtures/small.h5ad",
+      "timestamp": "2026-12-01T07:24:37+00:00",
+      "commit": "768f838",
+      "machine": {
+        "platform": "darwin-27.0.0-arm64",
+        "processor": "arm64",
+        "cpus": 8,
+        "memory_gib": 16,
+        "browser": "chromium (Playwright)"
+      }
+    },
+    {
+      "target": "S2",
+      "metric": "pan_fps",
+      "value": 59.364381371177295,
+      "unit": "fps",
+      "threshold": 30,
+      "better": "higher",
+      "met": true,
+      "scope": "frames drawn during a scripted 5 s pan; 10,000 cells; ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Pro, Unspecified Version)",
+      "status": "measured",
+      "size": "small.h5ad",
+      "fixture": "benchmarks/fixtures/small.h5ad",
+      "timestamp": "2026-12-01T07:24:37+00:00",
+      "commit": "768f838",
+      "machine": {
+        "platform": "darwin-27.0.0-arm64",
+        "processor": "arm64",
+        "cpus": 8,
+        "memory_gib": 16,
+        "browser": "chromium (Playwright)"
+      }
+    },
+    {
+      "target": "S1",
+      "metric": "first_view",
+      "value": 0.8475,
+      "unit": "s",
+      "threshold": 10,
+      "better": "lower",
+      "met": true,
+      "scope": "navigation to first drawn frame; 1,000,000 cells; ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Pro, Unspecified Version)",
+      "status": "measured",
+      "size": "large.explorer.zarr",
+      "fixture": "benchmarks/fixtures/large.explorer.zarr",
+      "timestamp": "2026-12-01T07:24:52+00:00",
+      "commit": "768f838",
+      "machine": {
+        "platform": "darwin-27.0.0-arm64",
+        "processor": "arm64",
+        "cpus": 8,
+        "memory_gib": 16,
+        "browser": "chromium (Playwright)"
+      }
+    },
+    {
+      "target": "S2",
+      "metric": "pan_fps",
+      "value": 54.578168732507,
+      "unit": "fps",
+      "threshold": 30,
+      "better": "higher",
+      "met": true,
+      "scope": "frames drawn during a scripted 5 s pan; 1,000,000 cells; ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Pro, Unspecified Version)",
+      "status": "measured",
+      "size": "large.explorer.zarr",
+      "fixture": "benchmarks/fixtures/large.explorer.zarr",
+      "timestamp": "2026-12-01T07:24:52+00:00",
+      "commit": "768f838",
+      "machine": {
+        "platform": "darwin-27.0.0-arm64",
+        "processor": "arm64",
+        "cpus": 8,
+        "memory_gib": 16,
+        "browser": "chromium (Playwright)"
+      }
+    },
+    {
+      "target": "S1",
+      "metric": "first_view",
+      "value": 0.815,
+      "unit": "s",
+      "threshold": 10,
+      "better": "lower",
+      "met": true,
+      "scope": "navigation to first drawn frame; 1,000,000 cells; ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Pro, Unspecified Version)",
+      "status": "measured",
+      "size": "large.explorer.zarr",
+      "fixture": "benchmarks/fixtures/large.explorer.zarr",
+      "timestamp": "2026-12-01T07:25:01+00:00",
+      "commit": "768f838",
+      "machine": {
+        "platform": "darwin-27.0.0-arm64",
+        "processor": "arm64",
+        "cpus": 8,
+        "memory_gib": 16,
+        "browser": "chromium (Playwright)"
+      }
+    },
+    {
+      "target": "S2",
+      "metric": "pan_fps",
+      "value": 55.02392344497608,
+      "unit": "fps",
+      "threshold": 30,
+      "better": "higher",
+      "met": true,
+      "scope": "frames drawn during a scripted 5 s pan; 1,000,000 cells; ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Pro, Unspecified Version)",
+      "status": "measured",
+      "size": "large.explorer.zarr",
+      "fixture": "benchmarks/fixtures/large.explorer.zarr",
+      "timestamp": "2026-12-01T07:25:01+00:00",
+      "commit": "768f838",
+      "machine": {
+        "platform": "darwin-27.0.0-arm64",
+        "processor": "arm64",
+        "cpus": 8,
+        "memory_gib": 16,
+        "browser": "chromium (Playwright)"
+      }
+    }
+  ]
+}

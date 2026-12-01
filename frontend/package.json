@@ -19,6 +19,9 @@
   "dependencies": {
     "@carbon/icons-react": "11.92.0",
     "@carbon/react": "1.121.0",
+    "@deck.gl/core": "9.4.2",
+    "@deck.gl/layers": "9.4.2",
+    "@deck.gl/react": "9.4.2",
     "@ibm/plex": "6.4.1",
     "openapi-fetch": "0.17.0",
     "react": "19.3.1",

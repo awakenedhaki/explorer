@@ -3,9 +3,6 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { TOKEN } from '../playwright.config';
 
-/** The test hook built in with `--mode e2e` (see src/env.d.ts). */
-type TestWindow = Window & { __explorer?: { dataset: () => { status: string } } };
-
 /** Open the app with the token, failing on console errors and outside requests. */
 async function open(page: Page) {
   const problems: string[] = [];
@@ -25,12 +22,13 @@ async function open(page: Page) {
 test('shows the small fixture and makes no outside requests', async ({ page }) => {
   const problems = await open(page);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('small.h5ad');
-  await expect(page.getByText('X_umap')).toBeVisible();
-  await expect(page.getByText('s6')).toBeVisible();
+  const summary = page.getByRole('region', { name: 'Dataset summary' });
+  await expect(summary.getByText('X_umap')).toBeVisible();
+  await expect(summary.getByText('s6')).toBeVisible();
   expect(page.url()).not.toContain(TOKEN);
   // Release builds, as installed from a wheel in CI, carry no test hook.
   if (process.env.E2E_HOOK !== '0') {
-    const state = await page.evaluate(() => (window as TestWindow).__explorer?.dataset().status);
+    const state = await page.evaluate(() => window.__explorer?.dataset().status);
     expect(state).toBe('ready');
   }
   await page.waitForLoadState('networkidle');

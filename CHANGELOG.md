@@ -25,3 +25,6 @@ All notable changes to this project are recorded here. The format follows
 - The interface shell: React and Carbon, light or dark with the system, a
   dataset summary, collapsible side panels, a generated API client; served
   by `explorer launch` from inside the wheel (P1-06).
+- Embedding view: a WebGL scatter of any stored embedding with y up, coloured
+  by a categorical column (Okabe–Ito first), a legend with counts that hides
+  categories, point size and opacity, and hover tooltips (P1-07).

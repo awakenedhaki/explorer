@@ -44,6 +44,7 @@ def create_app(dataset: Dataset, token: str, static_dir: Path = STATIC_DIR) -> F
     app.state.expression_cache = ExpressionCache()
     if dataset is not None:
         app.state.gene_names = [str(g) for g in dataset.var_names()]
+        app.state.obs_names = dataset.obs_names()
 
     app.include_router(meta.public, prefix="/api")
     secured = [Depends(require_token)]

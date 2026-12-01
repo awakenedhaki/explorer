@@ -141,6 +141,46 @@
         }
       }
     },
+    "/api/cells/{index}": {
+      "get": {
+        "summary": "Cell",
+        "description": "The name of the cell at ``index``, for tooltips.",
+        "operationId": "cell_api_cells__index__get",
+        "parameters": [
+          {
+            "name": "index",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Index"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Cell"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/embeddings/{name}": {
       "get": {
         "summary": "Embedding",
@@ -449,15 +489,47 @@
             },
             "type": "array",
             "title": "Categories"
+          },
+          "counts": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Counts"
+          },
+          "missing": {
+            "type": "integer",
+            "title": "Missing"
           }
         },
         "type": "object",
         "required": [
           "name",
-          "categories"
+          "categories",
+          "counts",
+          "missing"
         ],
         "title": "Categories",
-        "description": "Labels of a categorical column, indexed by code; code -1 is missing."
+        "description": "Labels of a categorical column, indexed by code, with cell counts.\n\n``missing`` counts cells with code -1."
+      },
+      "Cell": {
+        "properties": {
+          "index": {
+            "type": "integer",
+            "title": "Index"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "index",
+          "name"
+        ],
+        "title": "Cell",
+        "description": "One cell's identity."
       },
       "ColumnModel": {
         "properties": {

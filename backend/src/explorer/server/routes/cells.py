@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import numpy as np
 from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel
 
@@ -13,10 +14,22 @@ router = APIRouter()
 
 
 class Categories(BaseModel):
-    """Labels of a categorical column, indexed by code; code -1 is missing."""
+    """Labels of a categorical column, indexed by code, with cell counts.
+
+    ``missing`` counts cells with code -1.
+    """
 
     name: str
     categories: list[str]
+    counts: list[int]
+    missing: int
+
+
+class Cell(BaseModel):
+    """One cell's identity."""
+
+    index: int
+    name: str
 
 
 @router.get("/obs/{name}", response_class=Response, responses=BINARY_RESPONSE)
@@ -34,7 +47,23 @@ async def obs_categories(name: str, request: Request, ds: DatasetDep) -> Categor
     column: Column = await read(request, ds.obs_column, name)
     if not column.is_categorical:
         raise ValueError(f"{ds.path}: column {name!r} is continuous, not categorical")
-    return Categories(name=name, categories=column.categories)
+    assert column.codes is not None
+    counts = np.bincount(column.codes + 1, minlength=len(column.categories) + 1)
+    return Categories(
+        name=name,
+        categories=column.categories,
+        counts=[int(c) for c in counts[1:]],
+        missing=int(counts[0]),
+    )
+
+
+@router.get("/cells/{index}")
+async def cell(index: int, request: Request) -> Cell:
+    """The name of the cell at ``index``, for tooltips."""
+    names = request.app.state.obs_names
+    if not 0 <= index < len(names):
+        raise KeyError(f"no cell {index}; there are {len(names)}")
+    return Cell(index=index, name=str(names[index]))
 
 
 @router.get("/embeddings/{name}", response_class=Response, responses=BINARY_RESPONSE)

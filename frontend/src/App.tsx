@@ -3,7 +3,10 @@ import { useEffect, useSyncExternalStore } from 'react';
 
 import { DatasetSummary } from './components/DatasetSummary';
 import { SidePanel } from './components/SidePanel';
+import { ViewControls } from './components/ViewControls';
 import { useDataset } from './state/dataset';
+import { useView } from './state/view';
+import { EmbeddingView } from './views/EmbeddingView';
 
 const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
 
@@ -25,6 +28,17 @@ export function App() {
   useEffect(() => {
     void load();
   }, [load]);
+  useEffect(() => useView.getState().setDark(dark), [dark]);
+  useEffect(() => {
+    // Sensible first view: a UMAP if there is one, coloured by cluster.
+    if (info === null) return;
+    const view = useView.getState();
+    const embedding = info.embeddings.includes('X_umap') ? 'X_umap' : info.embeddings[0];
+    if (embedding !== undefined) void view.setEmbedding(embedding);
+    const categorical = info.columns.filter((c) => c.kind === 'categorical').map((c) => c.name);
+    const colourBy = categorical.includes('cluster') ? 'cluster' : (categorical[0] ?? null);
+    void view.setColourBy(colourBy);
+  }, [info]);
 
   return (
     <Theme theme={dark ? 'g100' : 'g10'} className="app">
@@ -34,15 +48,14 @@ export function App() {
       </header>
       <div className="app-body">
         <SidePanel title="Controls" side="left">
-          <p>Colouring and selection controls appear here once the views are built.</p>
+          <ViewControls />
         </SidePanel>
         <main className="views" aria-label="Views">
-          <section className="view-pane" aria-label="Embedding view">
-            <h2>Embedding</h2>
-            <div className="view-placeholder">The embedding view is not built yet.</div>
-          </section>
+          <EmbeddingView />
           <section className="view-pane" aria-label="Spatial view">
-            <h2>Spatial</h2>
+            <div className="view-pane-header">
+              <h2>Spatial</h2>
+            </div>
             <div className="view-placeholder">The spatial view is not built yet.</div>
           </section>
         </main>
