@@ -22,3 +22,6 @@ All notable changes to this project are recorded here. The format follows
 - HTTP API over one dataset, with a per-launch token, binary per-cell arrays
   and a committed OpenAPI schema; `explorer launch` serves it on 127.0.0.1
   (P1-05).
+- The interface shell: React and Carbon, light or dark with the system, a
+  dataset summary, collapsible side panels, a generated API client; served
+  by `explorer launch` from inside the wheel (P1-06).

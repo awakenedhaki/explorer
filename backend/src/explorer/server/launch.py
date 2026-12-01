@@ -68,6 +68,7 @@ def serve(
     port: int | None = None,
     open_browser: bool = True,
     host: str = HOST,
+    token: str | None = None,
 ) -> None:
     """Serve a dataset until interrupted.
 
@@ -76,9 +77,11 @@ def serve(
         port: Port to use; a free one when ``None``.
         open_browser: Open the default browser once the server is up.
         host: Address to bind; only ``127.0.0.1`` is allowed.
+        token: A fixed token, for development and tests; a new random one
+            when ``None``.
     """
     check_host(host)
-    token = make_token()
+    token = token or make_token()
     port = port or free_port()
     server = uvicorn.Server(
         uvicorn.Config(

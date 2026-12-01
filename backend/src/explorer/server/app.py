@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any, cast
 
 from fastapi import Depends, FastAPI, Request
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, Response
 
 from explorer import __version__
 from explorer.data.dataset import Dataset
@@ -17,8 +18,11 @@ from explorer.server.deps import (
 )
 from explorer.server.routes import cells, genes, meta
 
+STATIC_DIR = Path(__file__).resolve().parent / "static"
+"""The built front end; ``npm --prefix frontend run build`` writes it here."""
 
-def create_app(dataset: Dataset, token: str) -> FastAPI:
+
+def create_app(dataset: Dataset, token: str, static_dir: Path = STATIC_DIR) -> FastAPI:
     """Build the API over one open dataset.
 
     Every ``/api`` route needs ``Authorization: Bearer <token>``, except
@@ -28,6 +32,8 @@ def create_app(dataset: Dataset, token: str) -> FastAPI:
     Args:
         dataset: The open dataset.
         token: The launch token.
+        static_dir: The built front end, served at ``/`` with ``index.html``
+            for any path that is not a file, so the app's own routes work.
 
     Returns:
         The application.
@@ -57,7 +63,30 @@ def create_app(dataset: Dataset, token: str) -> FastAPI:
     async def client_gone(request: Request, error: ClientGoneError) -> Response:
         return gone_response()
 
+    @app.get("/{path:path}", include_in_schema=False)
+    async def front_end(path: str) -> Response:
+        return _static_file(static_dir, path)
+
     return app
+
+
+def _static_file(static_dir: Path, path: str) -> Response:
+    if path.startswith("api/"):
+        return JSONResponse({"detail": f"no API route /{path}"}, status_code=404)
+    index = static_dir / "index.html"
+    if not index.is_file():
+        return JSONResponse(
+            {
+                "detail": f"the interface is not built: {index} is missing. Run "
+                "`npm --prefix frontend ci && npm --prefix frontend run build`."
+            },
+            status_code=404,
+        )
+    root = static_dir.resolve()
+    target = (root / path).resolve()
+    if path and target.is_file() and root in target.parents:
+        return FileResponse(target)
+    return FileResponse(index, headers={"Cache-Control": "no-cache"})
 
 
 def openapi_schema() -> dict[str, Any]:

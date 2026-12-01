@@ -1,0 +1,147 @@
+// Carbon, compiled here so the IBM Plex fonts come from the bundled
+// @ibm/plex package rather than a CDN: the app makes no network requests.
+@use '@carbon/react' with (
+  $font-path: '@ibm/plex'
+);
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+.app {
+  display: grid;
+  grid-template-rows: 3rem 1fr;
+  height: 100%;
+  background: var(--cds-background);
+  color: var(--cds-text-primary);
+}
+
+.app-header {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0 1rem;
+  background: var(--cds-layer-01);
+  border-bottom: 1px solid var(--cds-border-subtle-01);
+}
+
+.app-header h1 {
+  font-size: 1rem;
+  font-weight: 600;
+  margin: 0;
+}
+
+.app-body {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  min-height: 0;
+}
+
+.side-panel {
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--cds-border-subtle-01);
+  background: var(--cds-layer-01);
+  overflow: auto;
+  width: 16rem;
+}
+
+.side-panel.right {
+  border-right: none;
+  border-left: 1px solid var(--cds-border-subtle-01);
+  width: 20rem;
+}
+
+.side-panel.collapsed {
+  width: 3rem;
+}
+
+.side-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 0 0 1rem;
+  min-height: 3rem;
+}
+
+.side-panel.collapsed .side-panel-header {
+  padding: 0;
+  justify-content: center;
+}
+
+.side-panel h2 {
+  font-size: 0.875rem;
+  font-weight: 600;
+  margin: 0;
+}
+
+.side-panel-content {
+  padding: 0 1rem 1rem;
+}
+
+.views {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1px;
+  background: var(--cds-border-subtle-01);
+  min-width: 0;
+}
+
+.view-pane {
+  display: flex;
+  flex-direction: column;
+  background: var(--cds-background);
+  min-width: 0;
+}
+
+.view-pane h2 {
+  font-size: 0.875rem;
+  font-weight: 600;
+  margin: 0;
+  padding: 0.75rem 1rem;
+}
+
+.view-placeholder {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  color: var(--cds-text-secondary);
+}
+
+.summary dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.5rem 1rem;
+  margin: 0 0 1rem;
+}
+
+.summary dt {
+  color: var(--cds-text-secondary);
+}
+
+.summary dd {
+  margin: 0;
+}
+
+.summary h3 {
+  font-size: 0.875rem;
+  font-weight: 600;
+  margin: 1rem 0 0.5rem;
+}
+
+.summary ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.summary li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.25rem 0;
+  border-bottom: 1px solid var(--cds-border-subtle-01);
+}

@@ -25,6 +25,7 @@ known-first-party = ["explorer", "benchmarks"]
 strict = true
 python_version = "3.12"
 files = ["backend/src"]
+exclude = ["backend/hatch_build.py"]
 
 [[tool.mypy.overrides]]
 module = ["h5py", "h5py.*", "spatialdata", "spatialdata.*", "spatialdata_io"]

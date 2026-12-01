@@ -232,6 +232,7 @@ Branch `p1/06-frontend-scaffold`. Depends on P1-05. Covers P1-N7, P1-N13.
 - A test hook `window.__explorer` exposing app state, compiled in only when the build mode is `e2e`.
 - Continuous integration: a front-end job runs lint, type check, unit tests and build, and passes the built assets to the Python jobs.
 - Playwright starts `explorer launch benchmarks/fixtures/small.h5ad --no-browser --port 8799` with a fixed token as its web server.
+- As built (P1-06): Playwright starts `explorer launch benchmarks/fixtures/small.h5ad --dev --port 8799`, the same thing through dev mode's fixed token. The client's base is the page's directory, `new URL('.', document.baseURI)`, because the generated paths already begin with `/api/`. Carbon's styles are compiled from Sass so IBM Plex is bundled from `@ibm/plex`; the prebuilt CSS loads it from IBM's CDN. TypeScript is 5.9, the newest that typescript-eslint and openapi-typescript support.
 
 **Tests.** Vitest: binary decoding for every dtype; token removal. Playwright: the page loads and shows the small fixture's cell count with no console errors; an `@axe-core/playwright` scan reports no serious accessibility violations.
 

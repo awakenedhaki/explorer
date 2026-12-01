@@ -12,9 +12,39 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  IBM_TELEMETRY_DISABLED: "true" # Carbon packages report installs otherwise
+
 jobs:
+  frontend:
+    name: front end
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - name: Generated API client matches backend/openapi.json
+        run: npm run check:api
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: interface
+          path: backend/src/explorer/server/static
+          if-no-files-found: error
+
   backend:
     name: ${{ matrix.os }} / Python ${{ matrix.python }}
+    needs: frontend
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -25,6 +55,10 @@ jobs:
       UV_PYTHON: ${{ matrix.python }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: interface
+          path: backend/src/explorer/server/static
       - uses: astral-sh/setup-uv@v6
         with:
           enable-cache: true
@@ -38,3 +72,51 @@ jobs:
         run: uv run mypy backend/src
       - name: Test
         run: uv run pytest -m "not slow"
+
+  wheel:
+    name: wheel on ${{ matrix.os }}
+    needs: frontend
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: interface
+          path: backend/src/explorer/server/static
+      - uses: astral-sh/setup-uv@v6
+      - name: Build the wheel and install it in a clean environment
+        run: |
+          uv build --package explorer --wheel -o dist
+          uv venv wheel-env --python 3.12
+          uv pip install --python wheel-env dist/*.whl
+          if [ "$RUNNER_OS" = "Windows" ]; then bin=Scripts; else bin=bin; fi
+          echo "EXPLORER_CMD=$PWD/wheel-env/$bin/explorer" >> "$GITHUB_ENV"
+      - name: Smoke-test the installed command
+        run: |
+          "$EXPLORER_CMD" --version
+          "$EXPLORER_CMD" info benchmarks/fixtures/small.h5ad
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Browser tests against the installed wheel
+        working-directory: frontend
+        env:
+          E2E_HOOK: "0"
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npx playwright test
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report-${{ matrix.os }}
+          path: frontend/playwright-report

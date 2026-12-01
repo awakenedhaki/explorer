@@ -326,3 +326,46 @@ def test_launch_serves_on_loopback_with_its_token(small_dataset_path: Path) -> N
     finally:
         process.terminate()
         process.wait(timeout=10)
+
+
+# The built interface ------------------------------------------------------------
+
+
+@pytest.fixture
+def static_dir(tmp_path: Path) -> Path:
+    (tmp_path / "assets").mkdir()
+    (tmp_path / "index.html").write_text("<html>app</html>")
+    (tmp_path / "assets" / "app.js").write_text("console.log(1)")
+    (tmp_path.parent / "secret.txt").write_text("outside")
+    return tmp_path
+
+
+def test_interface_is_served_with_index_fallback(ds: Dataset, static_dir: Path) -> None:
+    client = TestClient(create_app(ds, TOKEN, static_dir))
+    assert client.get("/").text == "<html>app</html>"
+    assert client.get("/assets/app.js").text == "console.log(1)"
+    deep = client.get("/some/app/route")
+    assert deep.status_code == 200 and deep.text == "<html>app</html>"
+    assert "secret" not in client.get("/../secret.txt").text
+    assert "secret" not in client.get("/assets/%2e%2e/%2e%2e/secret.txt").text
+
+
+def test_unknown_api_paths_are_json_404s(ds: Dataset, static_dir: Path) -> None:
+    client = TestClient(create_app(ds, TOKEN, static_dir))
+    response = client.get("/api/nope", headers=AUTH)
+    assert response.status_code == 404
+    assert response.json() == {"detail": "no API route /api/nope"}
+
+
+def test_missing_build_explains_how_to_build(ds: Dataset, tmp_path: Path) -> None:
+    response = TestClient(create_app(ds, TOKEN, tmp_path / "none")).get("/")
+    assert response.status_code == 404
+    assert "npm --prefix frontend run build" in response.json()["detail"]
+
+
+def test_dev_mode_needs_a_token(
+    small_dataset_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("EXPLORER_DEV_TOKEN", raising=False)
+    result = CliRunner().invoke(cli, ["launch", str(small_dataset_path), "--dev"])
+    assert result.exit_code == 1 and "EXPLORER_DEV_TOKEN" in result.output

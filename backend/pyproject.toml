@@ -54,5 +54,12 @@ dev = [
 [tool.hatch.version]
 path = "src/explorer/__init__.py"
 
+[tool.hatch.build]
+# The built interface is git-ignored, so name it explicitly.
+artifacts = ["src/explorer/server/static/**"]
+
+[tool.hatch.build.hooks.custom]
+path = "hatch_build.py"
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/explorer"]

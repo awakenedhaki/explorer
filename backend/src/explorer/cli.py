@@ -1,5 +1,6 @@
 """Command-line interface for Explorer."""
 
+import os
 import shutil
 import uuid
 from pathlib import Path
@@ -180,6 +181,14 @@ def launch(
     table: Annotated[
         str | None, typer.Option(help="SpatialData table, when there are several.")
     ] = None,
+    dev: Annotated[
+        bool,
+        typer.Option(
+            "--dev",
+            help="Front-end development: use the token in EXPLORER_DEV_TOKEN, "
+            "open no browser.",
+        ),
+    ] = False,
 ) -> None:
     """Open a dataset in the browser, served on this machine only.
 
@@ -189,11 +198,16 @@ def launch(
     from explorer.data.dataset import open_dataset
     from explorer.server.launch import serve
 
+    token = None
+    if dev:
+        token = os.environ.get("EXPLORER_DEV_TOKEN")
+        if not token:
+            raise _fail(ValueError("--dev needs a token in EXPLORER_DEV_TOKEN"))
     try:
         dataset = open_dataset(path, table=table)
     except USER_ERRORS as error:
         raise _fail(error) from error
     try:
-        serve(dataset, port=port, open_browser=not no_browser)
+        serve(dataset, port=port, open_browser=not (no_browser or dev), token=token)
     finally:
         dataset.close()
