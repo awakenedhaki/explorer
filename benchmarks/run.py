@@ -11,9 +11,9 @@ S4     Backend peak memory                         <= 4 GB    backend read now
 
 Until the front end exists, S1 and S2 write rows with ``status: "stub"`` and
 no value. S3 times only the backend part of a recolour, reading one gene's
-values from the source file with ``anndata`` in backed mode; S4 is the peak
-resident memory of a separate process that opens the file and reads 20 genes.
-Later steps replace these with the data layer and the browser.
+values through the data layer (``explorer.data.open_dataset``); S4 is the
+peak resident memory of a separate process that opens the dataset and reads
+20 genes. Later steps add the server and the browser.
 
 Each run appends one row per target to ``benchmarks/reports/<date>.json``.
 
@@ -62,8 +62,8 @@ class Row:
         threshold: The target's limit.
         better: ``"lower"`` or ``"higher"``.
         met: Whether ``value`` meets the threshold; ``None`` for a stub.
-        status: ``"measured"``; ``"stub"`` until the code it measures exists;
-            ``"skipped"`` when the run would exceed the reference laptop.
+        status: ``"measured"``, or ``"stub"`` until the code it measures
+            exists.
         scope: What the number covers, and what it does not yet.
         size: Fixture size name.
         fixture: Fixture path, relative to the repository when inside it.
@@ -136,30 +136,28 @@ def _gene_indices(n_vars: int, n_genes: int, seed: int) -> np.ndarray:
 
 
 def read_genes(path: Path, n_genes: int, seed: int = 0) -> list[float]:
-    """Read genes one at a time from a backed ``.h5ad`` and time each read.
+    """Read genes one at a time through the data layer and time each read.
 
     Args:
-        path: ``.h5ad`` file.
+        path: Dataset file or store.
         n_genes: Number of distinct genes to read.
         seed: Seed for choosing the genes.
 
     Returns:
         Seconds per gene, from request to a dense ``float32`` vector.
     """
-    import anndata as ad
+    from explorer.data.dataset import open_dataset
 
-    adata = ad.read_h5ad(path, backed="r")
+    dataset = open_dataset(path)
+    names = dataset.var_names()
     times = []
-    for gene in _gene_indices(adata.n_vars, n_genes, seed):
+    for gene in _gene_indices(dataset.n_vars, n_genes, seed):
         start = time.perf_counter()
-        column = adata.X[:, int(gene)]
-        values = np.asarray(
-            column.toarray() if hasattr(column, "toarray") else column, np.float32
-        ).ravel()
+        values = dataset.expression(str(names[gene]))
         times.append(time.perf_counter() - start)
-        if values.shape != (adata.n_obs,):
+        if values.shape != (dataset.n_obs,):
             raise AssertionError(f"gene read returned shape {values.shape}")
-    adata.file.close()
+    dataset.close()
     return times
 
 
@@ -175,8 +173,8 @@ def s3_recolour(path: Path, n_genes: int) -> Row:
     """
     p95 = float(np.percentile(read_genes(path, n_genes), 95))
     scope = (
-        f"backend only: one gene from the source .h5ad via anndata backed mode, "
-        f"p95 of {n_genes} genes; colouring and drawing arrive in P1-08"
+        f"backend only: one gene through the data layer, p95 of {n_genes} "
+        f"genes; colouring and drawing arrive in P1-08"
     )
     return _row("S3", "gene_recolour_p95", p95, "s", 1.0, "lower", scope)
 
@@ -211,8 +209,8 @@ def s4_backend_memory(path: Path, n_genes: int = 20) -> Row:
     output = subprocess.run(probe, check=True, capture_output=True, text=True).stdout
     peak = json.loads(output.strip().splitlines()[-1])["peak_rss_bytes"] / GIB
     scope = (
-        f"separate process: import, open the source .h5ad backed and read "
-        f"{n_genes} genes; the server arrives in P1-05"
+        f"separate process: import, open the dataset and read {n_genes} genes "
+        f"through the data layer; the server arrives in P1-05"
     )
     return _row("S4", "backend_peak_memory", peak, "GiB", 4.0, "lower", scope)
 
@@ -279,26 +277,6 @@ def run(size: str, fixture: Path, n_genes: int, report_dir: Path) -> list[Row]:
         lambda: s3_recolour(fixture, n_genes),
         lambda: s4_backend_memory(fixture),
     ]
-    if SIZES[size][0] > SIZES["medium"][0]:
-        # anndata reads a gene from a row-compressed file by loading the whole
-        # matrix, about 16 GB at the large size: more than the reference laptop
-        # has. The prepared store (P1-04) makes these reads cheap.
-        reason = "skipped above medium until the prepared store (P1-04)"
-        measures[2:] = [
-            lambda: _row(
-                "S3", "gene_recolour_p95", None, "s", 1.0, "lower", reason, "skipped"
-            ),
-            lambda: _row(
-                "S4",
-                "backend_peak_memory",
-                None,
-                "GiB",
-                4.0,
-                "lower",
-                reason,
-                "skipped",
-            ),
-        ]
     context = {
         "size": size,
         "fixture": str(fixture.relative_to(ROOT))

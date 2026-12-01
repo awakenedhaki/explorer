@@ -21,6 +21,7 @@ classifiers = [
 dependencies = [
     "anndata",
     "fastapi",
+    "h5py",
     "numpy",
     "pandas",
     "platformdirs",
@@ -39,9 +40,9 @@ explorer = "explorer.cli:app"
 
 [dependency-groups]
 dev = [
-    "h5py",
     "hypothesis",
     "mypy",
+    "pandas-stubs",
     "pre-commit",
     "psutil",
     "pytest",

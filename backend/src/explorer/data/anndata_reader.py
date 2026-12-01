@@ -1,0 +1,419 @@
+"""Lazy, read-only reader for AnnData in ``.h5ad`` and ``.zarr`` form.
+
+The reader works on the AnnData on-disk format directly, through ``h5py`` or
+``zarr``, and decodes single elements with ``anndata.io.read_elem``. It never
+reads the expression matrix whole: a gene is one column, read directly from
+column-compressed or dense storage, or by a scan over row chunks from
+row-compressed storage.
+"""
+
+from __future__ import annotations
+
+import logging
+from functools import cached_property
+from pathlib import Path
+from typing import Any
+
+import anndata as ad
+import h5py
+import numpy as np
+import pandas as pd
+import zarr
+
+from explorer.data.checksum import fast_checksum
+from explorer.data.dataset import (
+    MAX_CATEGORIES,
+    Column,
+    ColumnInfo,
+    SpatialCoords,
+)
+
+logger = logging.getLogger(__name__)
+
+SAMPLE_COLUMNS = ("library_id", "sample")
+"""Cell columns that name the sample, in order of preference."""
+
+SCAN_ENTRIES = 1 << 23
+"""Stored values read at a time when scanning a row-compressed matrix."""
+
+# An HDF5 or Zarr group or array; neither library ships usable type stubs.
+Node = Any
+
+
+class AnnDataReader:
+    """Read one AnnData object from an open HDF5 file or Zarr group.
+
+    Attributes:
+        path: The file or store on disk, used for messages and the checksum.
+        n_obs: Number of cells.
+        n_vars: Number of genes.
+    """
+
+    def __init__(self, root: Node, path: Path, *, handle: h5py.File | None = None):
+        """Wrap an AnnData group.
+
+        Args:
+            root: The group holding ``obs``, ``var``, ``X`` and the rest.
+            path: The file or store on disk.
+            handle: An open HDF5 file to close with ``close``.
+        """
+        self.root = root
+        self.path = path
+        self._handle = handle
+        self.n_obs = len(self.obs_names())
+        self.n_vars = len(self.var_names())
+        self._warned_scan = False
+
+    @classmethod
+    def open_h5ad(cls, path: Path) -> AnnDataReader:
+        """Open an ``.h5ad`` file read-only.
+
+        Args:
+            path: The file.
+
+        Returns:
+            The reader.
+        """
+        handle = h5py.File(path, "r")
+        return cls(handle, path, handle=handle)
+
+    @classmethod
+    def open_zarr(cls, path: Path) -> AnnDataReader:
+        """Open an AnnData ``.zarr`` store read-only.
+
+        Args:
+            path: The store folder.
+
+        Returns:
+            The reader.
+        """
+        return cls(zarr.open_group(path, mode="r"), path)
+
+    def close(self) -> None:
+        """Close the HDF5 file, if there is one."""
+        if self._handle is not None:
+            self._handle.close()
+
+    def __enter__(self) -> AnnDataReader:
+        """Return the reader, for ``with`` blocks."""
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        """Close the reader at the end of a ``with`` block."""
+        self.close()
+
+    def checksum(self) -> str:
+        """Return a fast checksum of the source file or store.
+
+        Returns:
+            Hex digest from ``fast_checksum``.
+        """
+        return fast_checksum(self.path)
+
+    # Names -----------------------------------------------------------------
+
+    def obs_names(self) -> np.ndarray:
+        """Return cell IDs.
+
+        Returns:
+            Array of strings.
+        """
+        return self._index("obs")
+
+    def var_names(self) -> np.ndarray:
+        """Return gene names.
+
+        Returns:
+            Array of strings.
+        """
+        return self._index("var")
+
+    def _index(self, key: str) -> np.ndarray:
+        group = self.root[key]
+        values = ad.io.read_elem(group[_attr(group, "_index")])
+        return np.asarray(values).astype(str)
+
+    @cached_property
+    def _gene_index(self) -> dict[str, int]:
+        index: dict[str, int] = {}
+        for i, name in enumerate(self.var_names()):
+            index.setdefault(str(name), i)
+        return index
+
+    # Cell metadata -----------------------------------------------------------
+
+    def obs_columns(self) -> list[ColumnInfo]:
+        """Describe every cell metadata column.
+
+        Returns:
+            One entry per column, in the stored order.
+        """
+        return list(self._column_infos.values())
+
+    @cached_property
+    def _column_infos(self) -> dict[str, ColumnInfo]:
+        group = self.root["obs"]
+        order = list(_attr(group, "column-order", []))
+        return {name: _describe(name, group[name]) for name in order}
+
+    def obs_column(self, name: str) -> Column:
+        """Return the values of one cell metadata column.
+
+        Args:
+            name: Column name.
+
+        Returns:
+            Codes and categories for categorical columns, ``float32`` values
+            for continuous ones.
+
+        Raises:
+            KeyError: If there is no such column.
+            ValueError: If the column cannot be coloured.
+        """
+        info = self._column_infos.get(name)
+        if info is None:
+            raise KeyError(f"{self.path}: no cell column {name!r}")
+        if info.kind == "unsupported":
+            raise ValueError(f"{self.path}: column {name!r} {info.reason}")
+        return _to_column(name, ad.io.read_elem(self.root["obs"][name]))
+
+    # Embeddings and coordinates ------------------------------------------------
+
+    def embeddings(self) -> list[str]:
+        """Return the names of stored embeddings with at least 2 dimensions.
+
+        ``spatial`` is excluded; it is exposed through ``spatial``.
+
+        Returns:
+            Embedding names, as stored in ``obsm``.
+        """
+        if "obsm" not in self.root:
+            return []
+        group = self.root["obsm"]
+        return [
+            name
+            for name in sorted(group.keys())
+            if name != "spatial" and _is_2d_array(group[name])
+        ]
+
+    def embedding(self, name: str) -> np.ndarray:
+        """Return the first 2 dimensions of an embedding.
+
+        Args:
+            name: Embedding name.
+
+        Returns:
+            ``float32`` array of shape ``(n_obs, 2)``.
+
+        Raises:
+            KeyError: If there is no such embedding.
+        """
+        if name not in self.embeddings():
+            raise KeyError(f"{self.path}: no embedding {name!r}")
+        return np.asarray(self.root["obsm"][name][:, :2], dtype=np.float32)
+
+    def samples(self) -> list[str]:
+        """Return the names of samples with spatial coordinates.
+
+        The sample of each cell comes from the first column in
+        ``SAMPLE_COLUMNS`` that exists. Without one, all cells form one sample,
+        named after the single ``uns["spatial"]`` entry if there is one.
+
+        Returns:
+            Sample names; empty when there are no coordinates.
+        """
+        if self._spatial_xy is None:
+            return []
+        return self._sample_groups[1]
+
+    def spatial(self, sample: str) -> SpatialCoords:
+        """Return the coordinates of one sample's cells.
+
+        Args:
+            sample: A name from ``samples``.
+
+        Returns:
+            Coordinates from ``obsm["spatial"]`` and the cells they belong to.
+
+        Raises:
+            KeyError: If there is no such sample.
+        """
+        if sample not in self.samples():
+            raise KeyError(f"{self.path}: no spatial sample {sample!r}")
+        codes, names = self._sample_groups
+        indices = np.flatnonzero(codes == names.index(sample)).astype(np.int32)
+        assert self._spatial_xy is not None
+        return SpatialCoords(self._spatial_xy[indices], indices)
+
+    @cached_property
+    def _spatial_xy(self) -> np.ndarray | None:
+        if "obsm" not in self.root or "spatial" not in self.root["obsm"]:
+            return None
+        node = self.root["obsm"]["spatial"]
+        if not _is_2d_array(node):
+            return None
+        return np.asarray(node[:, :2], dtype=np.float32)
+
+    @cached_property
+    def _sample_groups(self) -> tuple[np.ndarray, list[str]]:
+        for name in SAMPLE_COLUMNS:
+            info = self._column_infos.get(name)
+            if info is not None and info.kind == "categorical":
+                column = self.obs_column(name)
+                assert column.codes is not None
+                return column.codes, column.categories
+        keys = list(self.root["uns"]["spatial"].keys()) if self._has_uns_spatial else []
+        label = keys[0] if len(keys) == 1 else "sample"
+        return np.zeros(self.n_obs, np.int32), [label]
+
+    @property
+    def _has_uns_spatial(self) -> bool:
+        return "uns" in self.root and "spatial" in self.root["uns"]
+
+    # Expression ----------------------------------------------------------------
+
+    def layers(self) -> list[str]:
+        """Return the names of stored layers.
+
+        Returns:
+            Layer names.
+        """
+        return sorted(self.root["layers"].keys()) if "layers" in self.root else []
+
+    def expression(self, gene: str, layer: str | None = None) -> np.ndarray:
+        """Return one gene's values for every cell.
+
+        Args:
+            gene: Gene name, as in ``var_names``.
+            layer: A layer name, or ``None`` for the main matrix.
+
+        Returns:
+            ``float32`` array of length ``n_obs``.
+
+        Raises:
+            KeyError: If the gene or layer does not exist, or there is no main
+                matrix.
+            ValueError: If the matrix is stored in an unsupported encoding.
+        """
+        column = self._gene_index.get(gene)
+        if column is None:
+            raise KeyError(f"{self.path}: no gene {gene!r}")
+        matrix = self._matrix(layer)
+        encoding = _attr(matrix, "encoding-type", "array")
+        if encoding == "csc_matrix":
+            return self._read_csc(matrix, column)
+        if encoding == "csr_matrix":
+            return self._scan_csr(matrix, column)
+        if encoding == "array":
+            return np.asarray(matrix[:, column], dtype=np.float32)
+        raise ValueError(f"{self.path}: unsupported matrix encoding {encoding!r}")
+
+    def _matrix(self, layer: str | None) -> Node:
+        if layer is None:
+            if "X" not in self.root:
+                raise KeyError(f"{self.path}: no main matrix X; choose a layer")
+            return self.root["X"]
+        if layer not in self.layers():
+            raise KeyError(f"{self.path}: no layer {layer!r}; has {self.layers()}")
+        return self.root["layers"][layer]
+
+    def _read_csc(self, matrix: Node, column: int) -> np.ndarray:
+        start, end = (int(v) for v in matrix["indptr"][column : column + 2])
+        out = np.zeros(self.n_obs, np.float32)
+        out[matrix["indices"][start:end]] = matrix["data"][start:end]
+        return out
+
+    def _scan_csr(self, matrix: Node, column: int) -> np.ndarray:
+        if not self._warned_scan:
+            logger.warning(
+                "%s stores expression by cell, so reading one gene scans the "
+                "whole matrix. Run `explorer prepare` to make gene reads fast.",
+                self.path,
+            )
+            self._warned_scan = True
+        indptr = np.asarray(matrix["indptr"][:], dtype=np.int64)
+        indices, data = matrix["indices"], matrix["data"]
+        out = np.zeros(self.n_obs, np.float32)
+        row = 0
+        while row < self.n_obs:
+            end = int(np.searchsorted(indptr, indptr[row] + SCAN_ENTRIES, "right")) - 1
+            end = min(max(end, row + 1), self.n_obs)
+            start_entry, end_entry = int(indptr[row]), int(indptr[end])
+            hits = np.flatnonzero(indices[start_entry:end_entry] == column)
+            if hits.size:
+                rows = np.searchsorted(indptr, start_entry + hits, "right") - 1
+                out[rows] = np.asarray(data[start_entry:end_entry])[hits]
+            row = end
+        return out
+
+
+def is_anndata_zarr(path: Path) -> bool:
+    """Tell whether a folder is an AnnData ``.zarr`` store.
+
+    Args:
+        path: A folder.
+
+    Returns:
+        True when its root is encoded as ``anndata``.
+    """
+    try:
+        group = zarr.open_group(path, mode="r")
+    except Exception:  # not a Zarr store at all
+        return False
+    return bool(group.attrs.get("encoding-type") == "anndata")
+
+
+def _attr(node: Node, key: str, default: Any = None) -> Any:
+    value = node.attrs.get(key, default)
+    return value.decode() if isinstance(value, bytes) else value
+
+
+def _is_2d_array(node: Node) -> bool:
+    shape = getattr(node, "shape", None)
+    return shape is not None and len(shape) == 2 and shape[1] >= 2
+
+
+def _describe(name: str, node: Node) -> ColumnInfo:
+    """Describe a column from its encoding, reading values only for strings."""
+    encoding = _attr(node, "encoding-type", "array")
+    if encoding == "categorical":
+        return _categorical_info(name, node["categories"].shape[0])
+    if encoding in ("nullable-integer", "nullable-float"):
+        return ColumnInfo(name, "continuous")
+    if encoding == "nullable-boolean":
+        return ColumnInfo(name, "categorical", 2)
+    if encoding == "array" and node.dtype.kind in "iuf":
+        return ColumnInfo(name, "continuous")
+    if encoding == "array" and node.dtype.kind == "b":
+        return ColumnInfo(name, "categorical", 2)
+    if encoding in ("string-array", "nullable-string-array"):
+        values = pd.Series(ad.io.read_elem(node))
+        return _categorical_info(name, int(values.nunique(dropna=True)))
+    return ColumnInfo(
+        name, "unsupported", reason=f"has unsupported encoding {encoding}"
+    )
+
+
+def _categorical_info(name: str, n: int) -> ColumnInfo:
+    if n > MAX_CATEGORIES:
+        reason = f"has {n} distinct values; at most {MAX_CATEGORIES} can be coloured"
+        return ColumnInfo(name, "unsupported", n, reason)
+    return ColumnInfo(name, "categorical", n)
+
+
+def _to_column(name: str, values: Any) -> Column:
+    """Convert decoded column values into codes or ``float32`` values."""
+    if isinstance(values, pd.Categorical):
+        categories = [str(c) for c in values.categories]
+        return Column(name, codes=values.codes.astype(np.int32), categories=categories)
+    series = pd.Series(values)
+    if pd.api.types.is_bool_dtype(series.dtype):
+        codes = series.map({False: 0, True: 1}).fillna(-1).to_numpy(np.int32)
+        return Column(name, codes=codes, categories=["False", "True"])
+    if pd.api.types.is_numeric_dtype(series.dtype):
+        floats = series.to_numpy(dtype=np.float64, na_value=np.nan)
+        return Column(name, values=floats.astype(np.float32))
+    codes, uniques = pd.factorize(series, sort=True)
+    return Column(
+        name, codes=codes.astype(np.int32), categories=[str(u) for u in uniques]
+    )

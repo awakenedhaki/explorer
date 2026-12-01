@@ -13,3 +13,6 @@ All notable changes to this project are recorded here. The format follows
 - Reproducible synthetic fixtures for single-cell, spots, bins, cells, an
   orientation L, tissue images and a tissue microarray, with content
   checksums; a benchmark harness for speed targets S1 to S4 (P1-02).
+- Data layer: the `Dataset` protocol and lazy, read-only readers for AnnData
+  (`.h5ad`, `.zarr`) and SpatialData stores, with a fast source checksum
+  (P1-03).

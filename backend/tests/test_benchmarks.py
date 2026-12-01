@@ -36,16 +36,3 @@ def test_missing_fixture_explains_how_to_make_it(
     missing = tmp_path / "nope.h5ad"
     assert run.main(["--fixture", str(missing), "--report-dir", str(tmp_path)]) == 2
     assert "make_fixtures.py" in capsys.readouterr().err
-
-
-def test_full_scan_baselines_are_skipped_above_medium(
-    small_dataset_path: Path, tmp_path: Path
-) -> None:
-    # Label the small file as large: S3 and S4 must not attempt a full read.
-    rows = run.run("large", small_dataset_path, 3, tmp_path)
-    assert [(r.target, r.status) for r in rows] == [
-        ("S1", "stub"),
-        ("S2", "stub"),
-        ("S3", "skipped"),
-        ("S4", "skipped"),
-    ]
