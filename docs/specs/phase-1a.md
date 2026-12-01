@@ -61,17 +61,19 @@ class Dataset(Protocol):
 <name>.explorer.zarr/
   manifest.json      schema version, source path and checksum, package version
   obs/_index         cell IDs
-  obs/<column>       values, or codes plus categories
+  obs/<key>          values, or codes plus categories
   var/names
   var/gene_ids       when present in the source
   X/indptr           int64, length n_vars + 1
   X/indices          uint32 cell indices, chunked
   X/data             float32 values, chunked
-  coords/<name>      float32 (n_obs, 2) per embedding
-  spatial/<sample>/  coords and cell indices
+  coords/<key>       float32 (n_obs, 2) per embedding
+  spatial/<key>/     coords and cell indices
   lod/order          uint32 seeded permutation of cells for subsampling
   images/<sample>/   multiscale pyramid (added in P1-12)
 ```
+
+Columns, embeddings and samples are stored under numbered keys, because their names may hold characters Zarr paths cannot; `manifest.json` maps each name to its key (P1-04).
 
 ### HTTP interface
 
@@ -155,7 +157,7 @@ Branch `p1/03-data-layer`. Depends on P1-02. Covers P1-F1, P1-F2.
 
 **Build.**
 
-- `data/dataset.py`: the protocol, the dataclasses `ColumnInfo`, `Column`, `SpatialCoords`, and `open_dataset(path)` that picks a reader from the path and its contents.
+- `data/dataset.py`: the protocol (plus `gene_ids()`, `layers()` and `close()`, added in P1-03 and P1-04), the dataclasses `ColumnInfo`, `Column`, `SpatialCoords`, and `open_dataset(path)` that picks a reader from the path and its contents.
 - `data/anndata_reader.py`: open `.h5ad` in backed mode and AnnData `.zarr` lazily. `expression(gene)` reads one column: directly for CSC and dense, and through a row-chunked scan for CSR, with a logged warning that `prepare` will make it fast.
 - `data/spatial_reader.py`: open a SpatialData store, take the annotating table as the cell table, and derive coordinates from shape centroids or points, with transforms to the global coordinate system applied.
 - Categorical columns become `int32` codes; missing values become `-1` for codes and `NaN` for floats. Strings with more than 1,000 distinct values are reported as unsupported for colouring.
@@ -175,7 +177,7 @@ Branch `p1/04-prepare-command`. Depends on P1-03. Covers P1-F3, P1-F4, P1-F6.
 **Build.**
 
 - `data/store.py`: `write_store(dataset, out_path, layer=None, chunk_mb=64)` and `class PreparedStore` implementing `Dataset`.
-- Conversion to column-compressed form in bounded memory: one pass to count entries per gene, then a second pass that fills `indices` and `data` in gene order by row chunk.
+- Conversion to column-compressed form in bounded memory: one pass to count entries per gene, then one pass per block of genes (up to about 2 GB of values) that gathers that block's `indices` and `data` in cell order and writes them contiguously. Filling the whole matrix by row chunk would scatter writes across every Zarr chunk; spilling to temporary files would need about three times the source's size in free disk. Column-compressed sources are copied directly.
 - `lod/order`: a permutation from `numpy.random.default_rng(0)`.
 - `manifest.json` with schema version 1, source path, source checksum, package version and creation time.
 - `explorer prepare <input> [--out PATH] [--layer NAME]`. Default output sits next to the input with the suffix `.explorer.zarr`. Refuse to overwrite without `--force`. Refuse an output path inside the input.

@@ -27,7 +27,7 @@ python_version = "3.12"
 files = ["backend/src"]
 
 [[tool.mypy.overrides]]
-module = ["h5py", "h5py.*", "spatialdata", "spatialdata.*"]
+module = ["h5py", "h5py.*", "spatialdata", "spatialdata.*", "spatialdata_io"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

@@ -16,3 +16,6 @@ All notable changes to this project are recorded here. The format follows
 - Data layer: the `Dataset` protocol and lazy, read-only readers for AnnData
   (`.h5ad`, `.zarr`) and SpatialData stores, with a fast source checksum
   (P1-03).
+- `explorer prepare` writes a gene-major prepared store in bounded memory,
+  never inside or over its input; `explorer info` describes any dataset;
+  10x Visium, Visium HD and Xenium folders with the `readers` extra (P1-04).

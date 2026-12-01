@@ -27,3 +27,4 @@ benchmarks/fixtures/medium.h5ad
 benchmarks/fixtures/large.h5ad
 benchmarks/fixtures/xlarge.h5ad
 benchmarks/fixtures/*.tmp
+benchmarks/fixtures/*.explorer.zarr/

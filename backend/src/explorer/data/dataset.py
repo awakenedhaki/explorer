@@ -100,6 +100,10 @@ class Dataset(Protocol):
         """Return gene names as strings."""
         ...
 
+    def gene_ids(self) -> np.ndarray | None:
+        """Return gene identifiers as strings, when the dataset has them."""
+        ...
+
     def layers(self) -> list[str]:
         """Return the names of expression layers other than the main matrix."""
         ...
@@ -133,8 +137,8 @@ def open_dataset(path: str | Path, *, table: str | None = None) -> Dataset:
     """Open a dataset read-only, choosing the reader from its path and contents.
 
     Args:
-        path: An ``.h5ad`` file, an AnnData ``.zarr`` store or a SpatialData
-            ``.zarr`` store.
+        path: An ``.h5ad`` file, an AnnData ``.zarr`` store, a SpatialData
+            ``.zarr`` store or a prepared store.
         table: For SpatialData stores with several tables, the one to use.
 
     Returns:
@@ -146,6 +150,7 @@ def open_dataset(path: str | Path, *, table: str | None = None) -> Dataset:
     """
     from explorer.data.anndata_reader import AnnDataReader, is_anndata_zarr
     from explorer.data.spatial_reader import SpatialDataReader, is_spatialdata
+    from explorer.data.store import PreparedStore, is_prepared_store
 
     path = Path(path)
     if not path.exists():
@@ -154,6 +159,8 @@ def open_dataset(path: str | Path, *, table: str | None = None) -> Dataset:
         if _is_hdf5(path):
             return AnnDataReader.open_h5ad(path)
         raise ValueError(f"{path}: not an HDF5 file, so not a readable .h5ad")
+    if is_prepared_store(path):
+        return PreparedStore(path)
     if is_spatialdata(path):
         return SpatialDataReader(path, table=table)
     if is_anndata_zarr(path):

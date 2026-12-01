@@ -10,6 +10,7 @@ row-compressed storage.
 from __future__ import annotations
 
 import logging
+from collections.abc import Iterator
 from functools import cached_property
 from pathlib import Path
 from typing import Any
@@ -18,6 +19,7 @@ import anndata as ad
 import h5py
 import numpy as np
 import pandas as pd
+import scipy.sparse as sp
 import zarr
 
 from explorer.data.checksum import fast_checksum
@@ -132,6 +134,17 @@ class AnnDataReader:
         group = self.root[key]
         values = ad.io.read_elem(group[_attr(group, "_index")])
         return np.asarray(values).astype(str)
+
+    def gene_ids(self) -> np.ndarray | None:
+        """Return gene identifiers from ``var["gene_ids"]``, if present.
+
+        Returns:
+            Array of strings, or ``None``.
+        """
+        var = self.root["var"]
+        if "gene_ids" not in var:
+            return None
+        return np.asarray(ad.io.read_elem(var["gene_ids"])).astype(str)
 
     @cached_property
     def _gene_index(self) -> dict[str, int]:
@@ -334,17 +347,101 @@ class AnnDataReader:
         indptr = np.asarray(matrix["indptr"][:], dtype=np.int64)
         indices, data = matrix["indices"], matrix["data"]
         out = np.zeros(self.n_obs, np.float32)
-        row = 0
-        while row < self.n_obs:
-            end = int(np.searchsorted(indptr, indptr[row] + SCAN_ENTRIES, "right")) - 1
-            end = min(max(end, row + 1), self.n_obs)
+        for row, end in ranges_by_entries(indptr, SCAN_ENTRIES):
             start_entry, end_entry = int(indptr[row]), int(indptr[end])
             hits = np.flatnonzero(indices[start_entry:end_entry] == column)
             if hits.size:
                 rows = np.searchsorted(indptr, start_entry + hits, "right") - 1
                 out[rows] = np.asarray(data[start_entry:end_entry])[hits]
-            row = end
         return out
+
+    # Whole-matrix access, for prepare -------------------------------------------
+
+    def matrix_encoding(self, layer: str | None = None) -> str:
+        """Return how a matrix is stored.
+
+        Args:
+            layer: A layer name, or ``None`` for the main matrix.
+
+        Returns:
+            ``csr_matrix``, ``csc_matrix`` or ``array``.
+        """
+        return str(_attr(self._matrix(layer), "encoding-type", "array"))
+
+    def row_blocks(
+        self, layer: str | None = None, max_entries: int = SCAN_ENTRIES
+    ) -> Iterator[tuple[int, sp.csr_matrix]]:
+        """Yield a row-stored or dense matrix as consecutive blocks of rows.
+
+        Args:
+            layer: A layer name, or ``None`` for the main matrix.
+            max_entries: Stored values per block, at most (a single row may
+                exceed it).
+
+        Yields:
+            The first row of each block and the block as ``float32`` CSR.
+
+        Raises:
+            ValueError: For column-compressed matrices; read them with
+                ``csc_parts``.
+        """
+        matrix = self._matrix(layer)
+        encoding = self.matrix_encoding(layer)
+        if encoding == "array":
+            rows = max(1, max_entries // max(1, self.n_vars))
+            for row in range(0, self.n_obs, rows):
+                dense = np.asarray(matrix[row : row + rows], dtype=np.float32)
+                yield row, sp.csr_matrix(dense)
+            return
+        if encoding != "csr_matrix":
+            raise ValueError(f"{self.path}: {encoding} is not stored by row")
+        indptr = np.asarray(matrix["indptr"][:], dtype=np.int64)
+        for row, end in ranges_by_entries(indptr, max_entries):
+            start_entry, end_entry = int(indptr[row]), int(indptr[end])
+            block = sp.csr_matrix(
+                (
+                    np.asarray(matrix["data"][start_entry:end_entry], np.float32),
+                    np.asarray(matrix["indices"][start_entry:end_entry], np.int64),
+                    indptr[row : end + 1] - start_entry,
+                ),
+                shape=(end - row, self.n_vars),
+            )
+            yield row, block
+
+    def csc_parts(self, layer: str | None = None) -> tuple[np.ndarray, Node, Node]:
+        """Return the parts of a column-compressed matrix without reading them.
+
+        Args:
+            layer: A layer name, or ``None`` for the main matrix.
+
+        Returns:
+            ``indptr`` as ``int64``, and the ``indices`` and ``data`` arrays
+            on disk.
+        """
+        matrix = self._matrix(layer)
+        indptr = np.asarray(matrix["indptr"][:], dtype=np.int64)
+        return indptr, matrix["indices"], matrix["data"]
+
+
+def ranges_by_entries(
+    indptr: np.ndarray, max_entries: int
+) -> Iterator[tuple[int, int]]:
+    """Split rows (or genes) into ranges holding at most ``max_entries`` values.
+
+    Args:
+        indptr: Offsets of each row in the stored values, length ``n + 1``.
+        max_entries: Values per range, at most; a single row may exceed it.
+
+    Yields:
+        ``(start, end)`` row ranges covering every row once, in order.
+    """
+    n_rows = len(indptr) - 1
+    row = 0
+    while row < n_rows:
+        end = int(np.searchsorted(indptr, indptr[row] + max_entries, "right")) - 1
+        end = min(max(end, row + 1), n_rows)
+        yield row, end
+        row = end
 
 
 def is_anndata_zarr(path: Path) -> bool:
