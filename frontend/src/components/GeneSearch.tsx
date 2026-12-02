@@ -15,8 +15,24 @@ function label(gene: Gene | null | undefined): string {
 }
 
 /** Find a gene by symbol or identifier and colour cells by it. */
-export function GeneSearch() {
-  const { colourBy, colourKind, setGene } = useView();
+interface GeneComboBoxProps {
+  id: string;
+  titleText: string;
+  /** Keep showing the chosen gene; false clears the field after each choice. */
+  keepChoice: boolean;
+  /** Whether the shown choice is still current. */
+  isCurrent?: (gene: Gene) => boolean;
+  onChoose: (gene: Gene) => void;
+}
+
+/** Find a gene by symbol or identifier, with a 150 ms debounce. */
+export function GeneComboBox({
+  id,
+  titleText,
+  keepChoice,
+  isCurrent,
+  onChoose,
+}: GeneComboBoxProps) {
   const [query, setQuery] = useState('');
   const [genes, setGenes] = useState<Gene[]>([]);
   const [chosen, setChosen] = useState<Gene | null>(null);
@@ -35,11 +51,11 @@ export function GeneSearch() {
     };
   }, [query, chosen]);
 
-  const selected = colourKind === 'gene' && chosen?.name === colourBy ? chosen : null;
+  const selected = keepChoice && chosen && (isCurrent?.(chosen) ?? true) ? chosen : null;
   return (
     <ComboBox<Gene>
-      id="gene-search"
-      titleText="Colour by gene"
+      id={id}
+      titleText={titleText}
       placeholder="Symbol or identifier"
       items={query.trim() === '' ? [] : genes}
       itemToString={label}
@@ -47,9 +63,23 @@ export function GeneSearch() {
       shouldFilterItem={() => true}
       onInputChange={(text) => setQuery(text)}
       onChange={({ selectedItem }) => {
-        setChosen(selectedItem ?? null);
-        if (selectedItem) void setGene(selectedItem.name);
+        setChosen(keepChoice ? (selectedItem ?? null) : null);
+        if (selectedItem) onChoose(selectedItem);
       }}
+    />
+  );
+}
+
+/** Colour cells by a gene. */
+export function GeneSearch() {
+  const { colourBy, colourKind, setGene } = useView();
+  return (
+    <GeneComboBox
+      id="gene-search"
+      titleText="Colour by gene"
+      keepChoice
+      isCurrent={(gene) => colourKind === 'gene' && gene.name === colourBy}
+      onChoose={(gene) => void setGene(gene.name)}
     />
   );
 }

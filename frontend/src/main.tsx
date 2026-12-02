@@ -6,6 +6,7 @@ import { App } from './App';
 import { useDataset } from './state/dataset';
 import { useSelection } from './state/selection';
 import { useSpatial } from './state/spatial';
+import { useSummaries } from './state/summaries';
 import { frameCounter, useView } from './state/view';
 import './styles.scss';
 
@@ -19,6 +20,7 @@ if (import.meta.env.MODE === 'e2e') {
     view: () => useView.getState(),
     spatial: () => useSpatial.getState(),
     selection: () => useSelection.getState(),
+    summaries: () => useSummaries.getState(),
     frames: () => frameCounter.count,
   };
 }
