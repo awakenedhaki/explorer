@@ -224,6 +224,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/select": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Select
+         * @description Cells inside a polygon, ``uint32``, sorted. Points on the edge count.
+         */
+        post: operations["select_api_select_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -362,6 +382,27 @@ export interface components {
             microns_per_unit: number | null;
             /** Radius */
             radius: number;
+        };
+        /**
+         * Selection
+         * @description A polygon drawn in one view, in that view's data coordinates.
+         */
+        Selection: {
+            /**
+             * Space
+             * @enum {string}
+             */
+            space: "embedding" | "spatial";
+            /**
+             * Name
+             * @description The embedding, or the spatial sample.
+             */
+            name: string;
+            /**
+             * Polygon
+             * @description Vertices [[x, y], ...], in order.
+             */
+            polygon: number[][];
         };
         /** ValidationError */
         ValidationError: {
@@ -695,6 +736,41 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Little-endian array; see the X-Dtype and X-Shape headers. */
+            200: {
+                headers: {
+                    "X-Dtype"?: "float32" | "int32" | "uint32";
+                    "X-Shape"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    select_api_select_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Selection"];
+            };
+        };
         responses: {
             /** @description Little-endian array; see the X-Dtype and X-Shape headers. */
             200: {

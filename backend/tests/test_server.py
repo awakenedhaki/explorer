@@ -75,30 +75,44 @@ def test_health_needs_no_token(client: TestClient) -> None:
     assert response.json() == {"status": "ok", "version": __version__}
 
 
-def _secured_urls() -> list[str]:
+# A valid body for each route that takes one.
+BODIES = {
+    "/api/select": {
+        "space": "embedding",
+        "name": "X_umap",
+        "polygon": [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0]],
+    },
+}
+
+
+def _secured_routes() -> list[tuple[str, str]]:
+    """Every route but health, as (method, url) with path parameters filled."""
     schema = json.loads((ROOT / "backend" / "openapi.json").read_text())
     fill = {"name": "cluster", "sample": "s1", "gene": "MT-CO1", "index": "0"}
-    urls = [
-        re.sub(r"\{(\w+)\}", lambda m: fill[m.group(1)], path)
-        for path in schema["paths"]
-        if path != "/api/health"
-    ]
-    return [u.replace("embeddings/cluster", "embeddings/X_umap") for u in urls]
+    routes = []
+    for path, operations in schema["paths"].items():
+        if path == "/api/health":
+            continue
+        url = re.sub(r"\{(\w+)\}", lambda m: fill[m.group(1)], path)
+        url = url.replace("embeddings/cluster", "embeddings/X_umap")
+        routes.extend((method.upper(), url) for method in operations)
+    return routes
 
 
-@pytest.mark.parametrize("url", _secured_urls())
+@pytest.mark.parametrize(("method", "url"), _secured_routes())
 @pytest.mark.parametrize(
     "headers",
     [{}, {"Authorization": "Bearer wrong"}, {"Authorization": TOKEN}],
     ids=["missing", "wrong", "not-bearer"],
 )
 def test_every_other_route_needs_the_token(
-    client: TestClient, url: str, headers: dict[str, str]
+    client: TestClient, method: str, url: str, headers: dict[str, str]
 ) -> None:
-    response = client.get(url, headers=headers)
+    response = client.request(method, url, headers=headers)
     assert response.status_code == 401
     assert response.headers["www-authenticate"] == "Bearer"
-    assert client.get(url, headers=AUTH).status_code == 200
+    body = BODIES.get(url)
+    assert client.request(method, url, headers=AUTH, json=body).status_code == 200
 
 
 # Values equal the data layer --------------------------------------------------

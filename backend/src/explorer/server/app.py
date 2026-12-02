@@ -16,7 +16,7 @@ from explorer.server.deps import (
     gone_response,
     require_token,
 )
-from explorer.server.routes import cells, genes, meta
+from explorer.server.routes import cells, genes, meta, select
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 """The built front end; ``npm --prefix frontend run build`` writes it here."""
@@ -51,7 +51,7 @@ def create_app(dataset: Dataset, token: str, static_dir: Path = STATIC_DIR) -> F
 
     app.include_router(meta.public, prefix="/api")
     secured = [Depends(require_token)]
-    for router in (meta.router, cells.router, genes.router):
+    for router in (meta.router, cells.router, genes.router, select.router):
         app.include_router(router, prefix="/api", dependencies=secured)
 
     @app.exception_handler(KeyError)

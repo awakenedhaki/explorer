@@ -311,7 +311,7 @@ Branch `p1/10-linked-selection`. Depends on P1-08 and P1-09. Covers P1-F11 and P
 
 **Build.**
 
-- Backend `POST /api/select` with body `{space: "embedding" | "spatial", name, polygon: [[x, y], ...]}`, returning sorted `uint32` indices. `selection.py` uses a bounding-box prefilter, then `shapely.intersects_xy`, so points on the edge count as inside. This adds `shapely` to the core dependencies, and keeps the selection logic in Python where you can review it.
+- Backend `POST /api/select` with body `{space: "embedding" | "spatial", name, polygon: [[x, y], ...]}`, returning sorted `uint32` indices. `selection.py` uses a bounding-box prefilter, then `shapely.intersects_xy`, so points on the edge count as inside. This adds `shapely` to the core dependencies, and keeps the selection logic in Python where you can review it. As built (P1-10): a lasso that crosses itself follows the even-odd rule (a region enclosed twice is outside), built exactly by splitting the outline into faces and keeping those a ray crosses an odd number of times; points on the drawn outline still count. Polygons are limited to 5,000 vertices. Selecting all 1 million cells of the large store takes 0.13 to 0.15 s through the route on this laptop. `types-shapely` is added for mypy. Split over two pull requests (backend, then interface).
 - Box selection sends a four-corner polygon.
 - Lasso: a pointer-capture overlay; the path is simplified with Ramer–Douglas–Peucker at 1-pixel tolerance to at most 500 vertices, then converted to data coordinates with the view's `unproject`.
 - Modes: new, add (Shift), subtract (Alt) and intersect (Shift+Alt), also as toolbar buttons.

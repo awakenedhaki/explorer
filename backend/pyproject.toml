@@ -26,6 +26,7 @@ dependencies = [
     "pandas",
     "platformdirs",
     "scipy",
+    "shapely>=2.1",
     "spatialdata",
     "typer",
     "uvicorn",
@@ -49,6 +50,7 @@ dev = [
     "pytest",
     "scipy-stubs",
     "ruff",
+    "types-shapely>=2.2.0.20261122",
 ]
 
 [tool.hatch.version]

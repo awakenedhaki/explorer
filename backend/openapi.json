@@ -513,6 +513,63 @@
           }
         }
       }
+    },
+    "/api/select": {
+      "post": {
+        "summary": "Select",
+        "description": "Cells inside a polygon, ``uint32``, sorted. Points on the edge count.",
+        "operationId": "select_api_select_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Selection"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Little-endian array; see the X-Dtype and X-Shape headers.",
+            "headers": {
+              "X-Dtype": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "float32",
+                    "int32",
+                    "uint32"
+                  ]
+                }
+              },
+              "X-Shape": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -826,6 +883,45 @@
         ],
         "title": "SampleInfo",
         "description": "How to draw one spatial sample.\n\n``bounds`` is ``[x_min, y_min, x_max, y_max]``; ``radius`` is a\nsuggested point radius in coordinate units. ``units`` is ``\"µm\"`` when\n``microns_per_unit`` is known, otherwise ``\"units\"``."
+      },
+      "Selection": {
+        "properties": {
+          "space": {
+            "type": "string",
+            "enum": [
+              "embedding",
+              "spatial"
+            ],
+            "title": "Space"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "The embedding, or the spatial sample."
+          },
+          "polygon": {
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "array",
+            "maxItems": 5000,
+            "title": "Polygon",
+            "description": "Vertices [[x, y], ...], in order."
+          }
+        },
+        "type": "object",
+        "required": [
+          "space",
+          "name",
+          "polygon"
+        ],
+        "title": "Selection",
+        "description": "A polygon drawn in one view, in that view's data coordinates."
       },
       "ValidationError": {
         "properties": {
