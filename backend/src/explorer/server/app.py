@@ -42,6 +42,7 @@ def create_app(dataset: Dataset, token: str, static_dir: Path = STATIC_DIR) -> F
     app.state.dataset = dataset
     app.state.token = token
     app.state.expression_cache = ExpressionCache()
+    app.state.sample_info = {}
     if dataset is not None:
         app.state.gene_names = [str(g) for g in dataset.var_names()]
         ids = dataset.gene_ids()

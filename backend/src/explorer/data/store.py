@@ -186,7 +186,13 @@ def _write_contents(
         coords = dataset.spatial(sample)
         root.create_array(f"spatial/{i}/coords", data=coords.coords)
         root.create_array(f"spatial/{i}/indices", data=coords.indices)
-        samples.append({"name": sample, "key": str(i)})
+        samples.append(
+            {
+                "name": sample,
+                "key": str(i),
+                "scalefactors": dataset.scalefactors(sample),
+            }
+        )
 
     order = np.random.default_rng(LOD_SEED).permutation(dataset.n_obs)
     root.create_array("lod/order", data=order.astype(np.uint32))
@@ -431,6 +437,18 @@ class PreparedStore:
         entry = _find(self.manifest["samples"], sample, self.path, "spatial sample")
         group = self.root[f"spatial/{entry['key']}"]
         return SpatialCoords(group["coords"][:], group["indices"][:])
+
+    def scalefactors(self, sample: str) -> dict[str, float]:
+        """Return a sample's 10x scale factors, as copied from the source.
+
+        Args:
+            sample: A name from ``samples``.
+
+        Returns:
+            Scale factors by name; empty when the source had none.
+        """
+        entry = _find(self.manifest["samples"], sample, self.path, "spatial sample")
+        return dict(entry.get("scalefactors", {}))
 
     def lod_order(self) -> np.ndarray:
         """Return the seeded permutation of cells used for subsampling.

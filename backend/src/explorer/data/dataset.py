@@ -125,6 +125,10 @@ class Dataset(Protocol):
         """Return the coordinates of one sample's cells."""
         ...
 
+    def scalefactors(self, sample: str) -> dict[str, float]:
+        """Return a sample's 10x scale factors; empty when there are none."""
+        ...
+
     def expression(self, gene: str, layer: str | None = None) -> np.ndarray:
         """Return one gene's values for every cell, ``float32``."""
         ...

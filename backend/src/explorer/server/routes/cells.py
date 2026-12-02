@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
 import numpy as np
 from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel
 
-from explorer.data.dataset import Column
+from explorer.data.dataset import Column, Dataset
+from explorer.data.spatial_info import spatial_info
 from explorer.server.binary import BINARY_RESPONSE, array_response
 from explorer.server.deps import DatasetDep, read
 
@@ -86,3 +89,54 @@ async def spatial_indices(sample: str, request: Request, ds: DatasetDep) -> Resp
     """The cell each of a sample's positions belongs to, ``int32``, shape ``(n,)``."""
     coords = await read(request, ds.spatial, sample)
     return array_response(coords.indices, request)
+
+
+class SampleInfo(BaseModel):
+    """How to draw one spatial sample.
+
+    ``bounds`` is ``[x_min, y_min, x_max, y_max]``; ``radius`` is a
+    suggested point radius in coordinate units. ``units`` is ``"µm"`` when
+    ``microns_per_unit`` is known, otherwise ``"units"``.
+    """
+
+    sample: str
+    kind: Literal["spots", "bins", "cells"]
+    n: int
+    bounds: list[float]
+    units: Literal["µm", "units"]
+    microns_per_unit: float | None
+    radius: float
+
+
+def describe_sample(ds: Dataset, sample: str) -> SampleInfo:
+    """Describe a sample from its positions and scale factors.
+
+    Args:
+        ds: The open dataset.
+        sample: A spatial sample name.
+
+    Returns:
+        Kind, bounds, units and a suggested radius.
+    """
+    coords = ds.spatial(sample).coords
+    info = spatial_info(coords, ds.scalefactors(sample))
+    return SampleInfo(
+        sample=sample,
+        kind=info.kind,
+        n=len(coords),
+        bounds=list(info.bounds),
+        units="units" if info.microns_per_unit is None else "µm",
+        microns_per_unit=info.microns_per_unit,
+        radius=info.radius,
+    )
+
+
+@router.get("/spatial/{sample}/info")
+async def spatial_sample_info(
+    sample: str, request: Request, ds: DatasetDep
+) -> SampleInfo:
+    """A sample's kind, bounds, units and suggested point radius."""
+    cache: dict[str, SampleInfo] = request.app.state.sample_info
+    if sample not in cache:
+        cache[sample] = await read(request, describe_sample, ds, sample)
+    return cache[sample]

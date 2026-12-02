@@ -59,6 +59,7 @@ def assert_same_dataset(
         np.testing.assert_array_equal(store_.embedding(name), source.embedding(name))
     assert store_.samples() == source.samples()
     for sample in source.samples():
+        assert store_.scalefactors(sample) == source.scalefactors(sample)
         a, b = store_.spatial(sample), source.spatial(sample)
         np.testing.assert_array_equal(a.coords, b.coords)
         np.testing.assert_array_equal(a.indices, b.indices)

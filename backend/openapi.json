@@ -355,6 +355,46 @@
         }
       }
     },
+    "/api/spatial/{sample}/info": {
+      "get": {
+        "summary": "Spatial Sample Info",
+        "description": "A sample's kind, bounds, units and suggested point radius.",
+        "operationId": "spatial_sample_info_api_spatial__sample__info_get",
+        "parameters": [
+          {
+            "name": "sample",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Sample"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SampleInfo"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/genes": {
       "get": {
         "summary": "Genes",
@@ -723,6 +763,69 @@
         ],
         "title": "Health",
         "description": "Liveness."
+      },
+      "SampleInfo": {
+        "properties": {
+          "sample": {
+            "type": "string",
+            "title": "Sample"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "spots",
+              "bins",
+              "cells"
+            ],
+            "title": "Kind"
+          },
+          "n": {
+            "type": "integer",
+            "title": "N"
+          },
+          "bounds": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Bounds"
+          },
+          "units": {
+            "type": "string",
+            "enum": [
+              "µm",
+              "units"
+            ],
+            "title": "Units"
+          },
+          "microns_per_unit": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Microns Per Unit"
+          },
+          "radius": {
+            "type": "number",
+            "title": "Radius"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sample",
+          "kind",
+          "n",
+          "bounds",
+          "units",
+          "microns_per_unit",
+          "radius"
+        ],
+        "title": "SampleInfo",
+        "description": "How to draw one spatial sample.\n\n``bounds`` is ``[x_min, y_min, x_max, y_max]``; ``radius`` is a\nsuggested point radius in coordinate units. ``units`` is ``\"µm\"`` when\n``microns_per_unit`` is known, otherwise ``\"units\"``."
       },
       "ValidationError": {
         "properties": {

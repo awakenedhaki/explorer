@@ -164,6 +164,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/spatial/{sample}/info": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Spatial Sample Info
+         * @description A sample's kind, bounds, units and suggested point radius.
+         */
+        get: operations["spatial_sample_info_api_spatial__sample__info_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/genes": {
         parameters: {
             query?: never;
@@ -312,6 +332,36 @@ export interface components {
             status: "ok";
             /** Version */
             version: string;
+        };
+        /**
+         * SampleInfo
+         * @description How to draw one spatial sample.
+         *
+         *     ``bounds`` is ``[x_min, y_min, x_max, y_max]``; ``radius`` is a
+         *     suggested point radius in coordinate units. ``units`` is ``"µm"`` when
+         *     ``microns_per_unit`` is known, otherwise ``"units"``.
+         */
+        SampleInfo: {
+            /** Sample */
+            sample: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "spots" | "bins" | "cells";
+            /** N */
+            n: number;
+            /** Bounds */
+            bounds: number[];
+            /**
+             * Units
+             * @enum {string}
+             */
+            units: "µm" | "units";
+            /** Microns Per Unit */
+            microns_per_unit: number | null;
+            /** Radius */
+            radius: number;
         };
         /** ValidationError */
         ValidationError: {
@@ -556,6 +606,37 @@ export interface operations {
                 };
                 content: {
                     "application/octet-stream": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    spatial_sample_info_api_spatial__sample__info_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sample: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SampleInfo"];
                 };
             };
             /** @description Validation Error */

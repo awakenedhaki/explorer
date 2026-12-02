@@ -279,6 +279,41 @@ class AnnDataReader:
         label = keys[0] if len(keys) == 1 else "sample"
         return np.zeros(self.n_obs, np.int32), [label]
 
+    def scalefactors(self, sample: str) -> dict[str, float]:
+        """Return the 10x scale factors stored for one sample.
+
+        They come from ``uns["spatial"][sample]["scalefactors"]``, or from the
+        only entry of ``uns["spatial"]`` when the dataset has one sample, as
+        scanpy and squidpy store them.
+
+        Args:
+            sample: A name from ``samples``.
+
+        Returns:
+            Numeric scale factors by name, such as ``spot_diameter_fullres``,
+            ``bin_size_um`` or ``microns_per_pixel``; empty when there are none.
+
+        Raises:
+            KeyError: If there is no such sample.
+        """
+        if sample not in self.samples():
+            raise KeyError(f"{self.path}: no spatial sample {sample!r}")
+        if not self._has_uns_spatial:
+            return {}
+        libraries = self.root["uns"]["spatial"]
+        key = sample if sample in libraries else None
+        if key is None and len(libraries) == 1 and len(self.samples()) == 1:
+            key = next(iter(libraries.keys()))
+        if key is None or "scalefactors" not in libraries[key]:
+            return {}
+        group = libraries[key]["scalefactors"]
+        found: dict[str, float] = {}
+        for name in group:
+            value = np.asarray(group[name][()])
+            if value.shape == () and np.issubdtype(value.dtype, np.number):
+                found[str(name)] = float(value)
+        return found
+
     @property
     def _has_uns_spatial(self) -> bool:
         return "uns" in self.root and "spatial" in self.root["uns"]

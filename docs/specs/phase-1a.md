@@ -289,7 +289,7 @@ Branch `p1/09-spatial-view`. Depends on P1-07; can run in parallel with P1-08. C
 
 **Build.**
 
-- Backend: `GET /api/spatial/{sample}/info` returning kind (`spots`, `bins` or `cells`), bounds, units and a suggested point radius. The radius comes from Visium scale factors when present, otherwise half the median nearest-neighbour distance from `scipy.spatial.cKDTree` on up to 10,000 points.
+- Backend: `GET /api/spatial/{sample}/info` returning kind (`spots`, `bins` or `cells`), bounds, units and a suggested point radius. The radius comes from Visium scale factors when present, otherwise half the median nearest-neighbour distance from `scipy.spatial.cKDTree` on up to 10,000 points. As built (P1-09): the `Dataset` protocol gains `scalefactors(sample)`, read from `uns["spatial"][sample]["scalefactors"]` (or the only entry, for one sample) and copied into the prepared store's manifest. `bin_size_um` marks bins (radius half the measured pitch), else `spot_diameter_fullres` marks spots (radius half the diameter), else cells. Micrometres per unit come from `microns_per_pixel`, else 55 µm over the spot diameter, else `bin_size_um` over the pitch; otherwise units are unknown. The response also carries `n` and `microns_per_unit`.
 - `views/SpatialView.tsx`: a second deck.gl instance with `OrthographicView({flipY: true})`, so tissue appears as in its image (y pointing down).
 - Sample selector (Carbon `Dropdown`).
 - Points sized in data units (`radiusUnits: 'common'`). Bins are drawn as circles filling the bin width; true squares are deferred. Imaging-platform cells are drawn as centroids; cell outlines are out of scope.
@@ -300,6 +300,8 @@ Branch `p1/09-spatial-view`. Depends on P1-07; can run in parallel with P1-08. C
 **Tests.** Orientation: a fixture with an asymmetric L-shaped spot pattern; Playwright checks through the test hook that the spot with the largest y is drawn below the spot with the smallest y, plus a screenshot. The Visium, Visium HD and Xenium miniature fixtures from P1-04 open and render. Hovering a spot shows the same value as the embedding view for that cell.
 
 **Done when.** All three vendor fixtures render with correct orientation and the linked-colour test passes.
+
+As built (P1-09): no vendor miniature fixtures exist yet (P1-04's vendor tests are skipped until the owner supplies them), so the synthetic spots, bins and cells fixtures stand in; `e2e/serve.ts` launches the backend on each. Points have a 0.5-pixel minimum radius so a zoomed-out tissue stays visible. Split over two pull requests (backend, then interface) because the step passed 600 hand-written lines.
 
 ### P1-10 Linked selection (high-risk)
 
