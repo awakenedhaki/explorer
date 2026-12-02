@@ -36,3 +36,7 @@ All notable changes to this project are recorded here. The format follows
   sample at a time, sized from 10x scale factors or point spacing, coloured
   as the embedding view, with a scale bar; either view can fill the screen
   (P1-09).
+- Linked selection: box and lasso in either view, decided in Python with
+  shapely; new, add, subtract and intersect (also by Shift and Alt); both
+  views dim unselected cells together; legend toggles filter cells out of
+  drawing, picking and selection; up to 50 named sets (P1-10).

@@ -7,6 +7,7 @@ import DeckGL, { type DeckGLRef } from '@deck.gl/react';
 import { useMemo, useRef } from 'react';
 
 import { MaximiseButton, type Maximising } from '../components/MaximiseButton';
+import { SelectionOverlay } from '../components/SelectionOverlay';
 import { Tooltip } from '../components/Tooltip';
 import { scaleBar } from '../lib/scalebar';
 import { useDataset } from '../state/dataset';
@@ -122,6 +123,7 @@ export function SpatialView(maximising: Maximising) {
             </div>
           )}
           {error && <div className="view-error">{error}</div>}
+          <SelectionOverlay space="spatial" name={sample} deck={deck} />
           <Tooltip view="spatial" />
         </div>
       )}

@@ -311,3 +311,66 @@ body,
   inset: auto 1rem 1rem auto;
   color: var(--cds-text-error);
 }
+
+.selection-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.selection-overlay polygon {
+  fill: var(--cds-highlight);
+  fill-opacity: 0.25;
+  stroke: var(--cds-interactive);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+}
+
+.selection-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.selection-status {
+  font-size: 0.875rem;
+}
+
+.selection-error {
+  color: var(--cds-text-error);
+  font-size: 0.75rem;
+}
+
+.selection-actions {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: 0.25rem;
+}
+
+.selection-actions .cds--form-item {
+  grid-column: 1 / -1;
+}
+
+.selection-sets {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.selection-sets li {
+  display: flex;
+  align-items: center;
+}
+
+.selection-sets li > :first-child {
+  flex: 1;
+  min-width: 0;
+}

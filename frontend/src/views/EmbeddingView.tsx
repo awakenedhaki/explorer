@@ -7,6 +7,7 @@ import DeckGL, { type DeckGLRef } from '@deck.gl/react';
 import { useMemo, useRef } from 'react';
 
 import { MaximiseButton, type Maximising } from '../components/MaximiseButton';
+import { SelectionOverlay } from '../components/SelectionOverlay';
 import { Tooltip } from '../components/Tooltip';
 import { useDataset } from '../state/dataset';
 import { useView, type Camera } from '../state/view';
@@ -103,6 +104,7 @@ export function EmbeddingView(maximising: Maximising) {
             onAfterRender={markFrame}
           />
         )}
+        <SelectionOverlay space="embedding" name={embedding} deck={deck} />
         <Tooltip view="embedding" />
       </div>
     </section>

@@ -157,3 +157,64 @@ test('S3 gene choice to drawn frame', async ({ page }) => {
   console.log(`S3 p95 ${p95.toFixed(3)} s; each: ${times.map((t) => t.toFixed(3)).join(', ')}`);
   expect(times.length).toBe(S3_GENES);
 });
+
+test('selecting every cell, request to highlighted frame', async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/?token=${TOKEN}`);
+  await page.waitForFunction(() => window.__explorer?.view().firstFrameAt != null, null, {
+    timeout: 60_000,
+  });
+  const cells = await page.evaluate(() => window.__explorer!.view().coords!.length / 2);
+  const times: number[] = [];
+  for (let run = 0; run < 5; run++) {
+    times.push(
+      await page.evaluate(async () => {
+        const hook = window.__explorer!;
+        const view = hook.view();
+        let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+        const coords = view.coords!;
+        for (let i = 0; i < coords.length; i += 2) {
+          x0 = Math.min(x0, coords[i]!);
+          x1 = Math.max(x1, coords[i]!);
+          y0 = Math.min(y0, coords[i + 1]!);
+          y1 = Math.max(y1, coords[i + 1]!);
+        }
+        hook.selection().clear();
+        await new Promise((r) => setTimeout(r, 500));
+        const before = hook.frames();
+        const start = performance.now();
+        const box: [number, number][] = [
+          [x0 - 1, y0 - 1],
+          [x1 + 1, y0 - 1],
+          [x1 + 1, y1 + 1],
+          [x0 - 1, y1 + 1],
+        ];
+        await hook.selection().select('embedding', view.embedding!, box, 'new');
+        // Wait for the highlight to be computed and drawn.
+        await new Promise<void>((resolve) => {
+          const tick = () =>
+            hook.view().selected !== null && hook.frames() > before
+              ? resolve()
+              : requestAnimationFrame(tick);
+          tick();
+        });
+        return (performance.now() - start) / 1000;
+      }),
+    );
+  }
+  const worst = Math.max(...times);
+  appendRow({
+    target: 'P1-10',
+    metric: 'select_all_max',
+    value: worst,
+    unit: 's',
+    threshold: 1,
+    better: 'lower',
+    met: worst <= 1,
+    scope: `slowest of 5 selections of every cell, request to highlighted frame; ${cells.toLocaleString('en')} cells`,
+  });
+  console.log(`selection: ${times.map((t) => t.toFixed(3)).join(', ')} s`);
+  const count = await page.evaluate(() => window.__explorer!.selection().cells!.length);
+  expect(count).toBe(cells);
+});

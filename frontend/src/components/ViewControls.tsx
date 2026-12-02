@@ -5,6 +5,7 @@ import { useView } from '../state/view';
 import { ContinuousLegend } from './ContinuousLegend';
 import { GeneSearch } from './GeneSearch';
 import { Legend } from './Legend';
+import { SelectionPanel } from './SelectionPanel';
 
 const NONE = '(none)';
 const MAIN = 'main matrix';
@@ -59,6 +60,7 @@ export function ViewControls() {
         value={opacity}
         onChange={({ value }) => setOpacity(value)}
       />
+      <SelectionPanel />
       <Legend />
       <ContinuousLegend />
     </div>

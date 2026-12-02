@@ -319,6 +319,7 @@ Branch `p1/10-linked-selection`. Depends on P1-08 and P1-09. Covers P1-F11 and P
 - Highlight: the worker dims unselected points to alpha 0.15 in the shared colour buffer, so both views update together.
 - Category filters: legend toggles now filter through deck.gl's `DataFilterExtension` in both views; hidden cells are removed from selection results by intersecting with the visible mask.
 - A status line with the selection count and how many selected cells are visible in each view.
+- As built (P1-10): when a 1-pixel tolerance leaves more than 500 vertices, the tolerance doubles until at most 500 remain. Hidden cells are removed from each new selection result; hiding a category later leaves an existing selection alone, and the status line counts only what each view shows. Drawing a box or lasso needs a pointer; the tools, modes, sets and clearing are keyboard accessible. The step is split over three pull requests (backend; state, highlight and filters; drawing tools and panel) because each half passed 600 hand-written lines.
 
 **Tests.** Python: `select` against a brute-force ray-casting reference on random, concave and self-touching polygons with `hypothesis`. Vitest: mask set operations and path simplification. Playwright: the P1-02 fixture places each cluster as a separated blob, so a lasso around cluster 3's blob must select exactly cluster 3's cells; the spatial view's mask equals the embedding view's; subtract and intersect behave as specified. The P1-02 fixture blobs are separated by construction and tested.
 
