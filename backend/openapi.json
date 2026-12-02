@@ -570,6 +570,201 @@
           }
         }
       }
+    },
+    "/api/summaries/composition": {
+      "post": {
+        "summary": "Summary Composition",
+        "description": "Cells per category, for the selection and for all cells.",
+        "operationId": "summary_composition_api_summaries_composition_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompositionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Composition"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/summaries/expression": {
+      "post": {
+        "summary": "Summary Expression",
+        "description": "Mean, fraction above zero and histograms per group and gene.",
+        "operationId": "summary_expression_api_summaries_expression_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExpressionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExpressionSummary"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/summaries/rank": {
+      "post": {
+        "summary": "Summary Rank",
+        "description": "Start an exploratory ranking; poll ``GET /api/jobs/{id}`` for it.",
+        "operationId": "summary_rank_api_summaries_rank_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RankRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobStatus"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/jobs/{job_id}": {
+      "get": {
+        "summary": "Job Status",
+        "description": "A job's state, progress and, when done, result.",
+        "operationId": "job_status_api_jobs__job_id__get",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobStatus"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Job Cancel",
+        "description": "Ask a job to stop.",
+        "operationId": "job_cancel_api_jobs__job_id__delete",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobStatus"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -674,6 +869,77 @@
         "title": "ColumnModel",
         "description": "One cell metadata column."
       },
+      "Composition": {
+        "properties": {
+          "column": {
+            "type": "string",
+            "title": "Column"
+          },
+          "categories": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Categories"
+          },
+          "selected": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Selected"
+          },
+          "total": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Total"
+          },
+          "selected_missing": {
+            "type": "integer",
+            "title": "Selected Missing"
+          },
+          "total_missing": {
+            "type": "integer",
+            "title": "Total Missing"
+          }
+        },
+        "type": "object",
+        "required": [
+          "column",
+          "categories",
+          "selected",
+          "total",
+          "selected_missing",
+          "total_missing"
+        ],
+        "title": "Composition",
+        "description": "Cells per category, for a selection and for all cells.\n\n``missing`` counts cells without a category, last in each list."
+      },
+      "CompositionRequest": {
+        "properties": {
+          "column": {
+            "type": "string",
+            "title": "Column"
+          },
+          "cells": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Cells",
+            "description": "Cell indices."
+          }
+        },
+        "type": "object",
+        "required": [
+          "column",
+          "cells"
+        ],
+        "title": "CompositionRequest",
+        "description": "Count a selection's cells in each category of a column."
+      },
       "DatasetInfo": {
         "properties": {
           "name": {
@@ -739,6 +1005,156 @@
         ],
         "title": "DatasetInfo",
         "description": "What the open dataset holds."
+      },
+      "ExpressionRequest": {
+        "properties": {
+          "genes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Genes"
+          },
+          "group_column": {
+            "type": "string",
+            "title": "Group Column"
+          },
+          "cells": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array",
+                "description": "Cell indices."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cells",
+            "description": "All cells when omitted."
+          },
+          "layer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Layer"
+          },
+          "bins": {
+            "type": "integer",
+            "maximum": 256.0,
+            "minimum": 2.0,
+            "title": "Bins",
+            "default": 64
+          }
+        },
+        "type": "object",
+        "required": [
+          "genes",
+          "group_column"
+        ],
+        "title": "ExpressionRequest",
+        "description": "Summarise up to 50 genes across the groups of a categorical column."
+      },
+      "ExpressionSummary": {
+        "properties": {
+          "groups": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Groups"
+          },
+          "genes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Genes"
+          },
+          "layer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Layer"
+          },
+          "n_cells": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "N Cells"
+          },
+          "mean": {
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "Mean"
+          },
+          "fraction": {
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "Fraction"
+          },
+          "edges": {
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "Edges"
+          },
+          "counts": {
+            "items": {
+              "items": {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "Counts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "groups",
+          "genes",
+          "layer",
+          "n_cells",
+          "mean",
+          "fraction",
+          "edges",
+          "counts"
+        ],
+        "title": "ExpressionSummary",
+        "description": "Per group and gene: cells, mean, fraction above zero and a histogram.\n\nArrays are indexed ``[group][gene]``; ``counts`` adds a bin axis, and\n``edges[gene]`` are the bin edges that gene's histograms share."
       },
       "Gene": {
         "properties": {
@@ -820,6 +1236,214 @@
         ],
         "title": "Health",
         "description": "Liveness."
+      },
+      "JobStatus": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "done",
+              "failed",
+              "cancelled"
+            ],
+            "title": "State"
+          },
+          "progress": {
+            "type": "number",
+            "title": "Progress"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Ranking"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "state",
+          "progress",
+          "message",
+          "error",
+          "result"
+        ],
+        "title": "JobStatus",
+        "description": "A job's state and progress; ``result`` is set once it is done."
+      },
+      "RankRequest": {
+        "properties": {
+          "a": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "A",
+            "description": "Cell indices."
+          },
+          "b": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array",
+                "description": "Cell indices."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "B"
+          },
+          "layer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Layer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "a"
+        ],
+        "title": "RankRequest",
+        "description": "Rank genes between selection A and B (every other cell when omitted)."
+      },
+      "Ranking": {
+        "properties": {
+          "genes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Genes"
+          },
+          "layer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Layer"
+          },
+          "n_a": {
+            "type": "integer",
+            "title": "N A"
+          },
+          "n_b": {
+            "type": "integer",
+            "title": "N B"
+          },
+          "mean_a": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Mean A"
+          },
+          "mean_b": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Mean B"
+          },
+          "mean_difference": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Mean Difference"
+          },
+          "fraction_a": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Fraction A"
+          },
+          "fraction_b": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Fraction B"
+          },
+          "fraction_difference": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Fraction Difference"
+          },
+          "auc": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Auc"
+          },
+          "exploratory": {
+            "type": "boolean",
+            "title": "Exploratory",
+            "default": true
+          },
+          "caveat": {
+            "type": "string",
+            "title": "Caveat",
+            "default": "Exploratory ranking. Cells are not independent replicates, so these numbers are not evidence of differential expression."
+          }
+        },
+        "type": "object",
+        "required": [
+          "genes",
+          "layer",
+          "n_a",
+          "n_b",
+          "mean_a",
+          "mean_b",
+          "mean_difference",
+          "fraction_a",
+          "fraction_b",
+          "fraction_difference",
+          "auc"
+        ],
+        "title": "Ranking",
+        "description": "Per gene effect sizes between selections A and B. No p-values."
       },
       "SampleInfo": {
         "properties": {

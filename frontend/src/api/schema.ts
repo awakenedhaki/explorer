@@ -244,6 +244,90 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/summaries/composition": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Summary Composition
+         * @description Cells per category, for the selection and for all cells.
+         */
+        post: operations["summary_composition_api_summaries_composition_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/summaries/expression": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Summary Expression
+         * @description Mean, fraction above zero and histograms per group and gene.
+         */
+        post: operations["summary_expression_api_summaries_expression_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/summaries/rank": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Summary Rank
+         * @description Start an exploratory ranking; poll ``GET /api/jobs/{id}`` for it.
+         */
+        post: operations["summary_rank_api_summaries_rank_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jobs/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Job Status
+         * @description A job's state, progress and, when done, result.
+         */
+        get: operations["job_status_api_jobs__job_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Job Cancel
+         * @description Ask a job to stop.
+         */
+        delete: operations["job_cancel_api_jobs__job_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -292,6 +376,39 @@ export interface components {
             reason?: string | null;
         };
         /**
+         * Composition
+         * @description Cells per category, for a selection and for all cells.
+         *
+         *     ``missing`` counts cells without a category, last in each list.
+         */
+        Composition: {
+            /** Column */
+            column: string;
+            /** Categories */
+            categories: string[];
+            /** Selected */
+            selected: number[];
+            /** Total */
+            total: number[];
+            /** Selected Missing */
+            selected_missing: number;
+            /** Total Missing */
+            total_missing: number;
+        };
+        /**
+         * CompositionRequest
+         * @description Count a selection's cells in each category of a column.
+         */
+        CompositionRequest: {
+            /** Column */
+            column: string;
+            /**
+             * Cells
+             * @description Cell indices.
+             */
+            cells: number[];
+        };
+        /**
          * DatasetInfo
          * @description What the open dataset holds.
          */
@@ -314,6 +431,53 @@ export interface components {
             samples: string[];
             /** Layers */
             layers: string[];
+        };
+        /**
+         * ExpressionRequest
+         * @description Summarise up to 50 genes across the groups of a categorical column.
+         */
+        ExpressionRequest: {
+            /** Genes */
+            genes: string[];
+            /** Group Column */
+            group_column: string;
+            /**
+             * Cells
+             * @description All cells when omitted.
+             */
+            cells?: number[] | null;
+            /** Layer */
+            layer?: string | null;
+            /**
+             * Bins
+             * @default 64
+             */
+            bins: number;
+        };
+        /**
+         * ExpressionSummary
+         * @description Per group and gene: cells, mean, fraction above zero and a histogram.
+         *
+         *     Arrays are indexed ``[group][gene]``; ``counts`` adds a bin axis, and
+         *     ``edges[gene]`` are the bin edges that gene's histograms share.
+         */
+        ExpressionSummary: {
+            /** Groups */
+            groups: string[];
+            /** Genes */
+            genes: string[];
+            /** Layer */
+            layer: string | null;
+            /** N Cells */
+            n_cells: number[];
+            /** Mean */
+            mean: number[][];
+            /** Fraction */
+            fraction: number[][];
+            /** Edges */
+            edges: number[][];
+            /** Counts */
+            counts: number[][][];
         };
         /**
          * Gene
@@ -352,6 +516,79 @@ export interface components {
             status: "ok";
             /** Version */
             version: string;
+        };
+        /**
+         * JobStatus
+         * @description A job's state and progress; ``result`` is set once it is done.
+         */
+        JobStatus: {
+            /** Id */
+            id: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "queued" | "running" | "done" | "failed" | "cancelled";
+            /** Progress */
+            progress: number;
+            /** Message */
+            message: string;
+            /** Error */
+            error: string | null;
+            result: components["schemas"]["Ranking"] | null;
+        };
+        /**
+         * RankRequest
+         * @description Rank genes between selection A and B (every other cell when omitted).
+         */
+        RankRequest: {
+            /**
+             * A
+             * @description Cell indices.
+             */
+            a: number[];
+            /** B */
+            b?: number[] | null;
+            /** Layer */
+            layer?: string | null;
+        };
+        /**
+         * Ranking
+         * @description Per gene effect sizes between selections A and B. No p-values.
+         */
+        Ranking: {
+            /** Genes */
+            genes: string[];
+            /** Layer */
+            layer: string | null;
+            /** N A */
+            n_a: number;
+            /** N B */
+            n_b: number;
+            /** Mean A */
+            mean_a: number[];
+            /** Mean B */
+            mean_b: number[];
+            /** Mean Difference */
+            mean_difference: number[];
+            /** Fraction A */
+            fraction_a: number[];
+            /** Fraction B */
+            fraction_b: number[];
+            /** Fraction Difference */
+            fraction_difference: number[];
+            /** Auc */
+            auc: number[];
+            /**
+             * Exploratory
+             * @default true
+             */
+            exploratory: boolean;
+            /**
+             * Caveat
+             * @default Exploratory ranking. Cells are not independent replicates, so these numbers are not evidence of differential expression.
+             */
+            caveat: string;
         };
         /**
          * SampleInfo
@@ -781,6 +1018,167 @@ export interface operations {
                 };
                 content: {
                     "application/octet-stream": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    summary_composition_api_summaries_composition_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompositionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Composition"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    summary_expression_api_summaries_expression_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExpressionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpressionSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    summary_rank_api_summaries_rank_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RankRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    job_status_api_jobs__job_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    job_cancel_api_jobs__job_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobStatus"];
                 };
             };
             /** @description Validation Error */

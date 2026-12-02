@@ -76,7 +76,10 @@ def test_health_needs_no_token(client: TestClient) -> None:
 
 
 # A valid body for each route that takes one.
-BODIES = {
+BODIES: dict[str, object] = {
+    "/api/summaries/composition": {"column": "cluster", "cells": [0, 1, 2]},
+    "/api/summaries/expression": {"genes": ["MT-CO1"], "group_column": "cluster"},
+    "/api/summaries/rank": {"a": [0, 1, 2]},
     "/api/select": {
         "space": "embedding",
         "name": "X_umap",
@@ -88,7 +91,13 @@ BODIES = {
 def _secured_routes() -> list[tuple[str, str]]:
     """Every route but health, as (method, url) with path parameters filled."""
     schema = json.loads((ROOT / "backend" / "openapi.json").read_text())
-    fill = {"name": "cluster", "sample": "s1", "gene": "MT-CO1", "index": "0"}
+    fill = {
+        "name": "cluster",
+        "sample": "s1",
+        "gene": "MT-CO1",
+        "index": "0",
+        "job_id": "unknown",
+    }
     routes = []
     for path, operations in schema["paths"].items():
         if path == "/api/health":
@@ -112,7 +121,8 @@ def test_every_other_route_needs_the_token(
     assert response.status_code == 401
     assert response.headers["www-authenticate"] == "Bearer"
     body = BODIES.get(url)
-    assert client.request(method, url, headers=AUTH, json=body).status_code == 200
+    expected = 404 if url.startswith("/api/jobs/") else 200  # no such job
+    assert client.request(method, url, headers=AUTH, json=body).status_code == expected
 
 
 # Values equal the data layer --------------------------------------------------

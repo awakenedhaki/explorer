@@ -242,6 +242,80 @@ def s4_backend_memory(path: Path, n_genes: int = 20) -> Row:
     return _row("S4", "backend_peak_memory", peak, "GiB", 4.0, "lower", scope)
 
 
+def rank_timing(path: Path, n_selected: int = 100_000) -> list[Row]:
+    """Time the exploratory ranking as a job, and how fast it cancels.
+
+    Selection A is ``n_selected`` cells chosen with seed 0; B is every other
+    cell. Run in a separate process so peak memory is the ranking's own.
+
+    Args:
+        path: Fixture file or prepared store.
+        n_selected: Cells in selection A.
+
+    Returns:
+        Rows for the ranking time (limit 120 s), its peak memory, and the
+        time from cancel to stop (limit 2 s).
+    """
+    probe = [sys.executable, __file__, "--rank-probe", str(path), str(n_selected)]
+    output = subprocess.run(probe, check=True, capture_output=True, text=True).stdout
+    result = json.loads(output.strip().splitlines()[-1])
+    scope = f"{n_selected:,} cells against the rest, as a job, separate process"
+    return [
+        _row("P1-11", "rank_seconds", result["seconds"], "s", 120.0, "lower", scope),
+        _row(
+            "P1-11",
+            "rank_peak_memory",
+            result["peak_rss_bytes"] / GIB,
+            "GiB",
+            4.0,
+            "lower",
+            scope,
+        ),
+        _row(
+            "P1-11",
+            "rank_cancel_seconds",
+            result["cancel_seconds"],
+            "s",
+            2.0,
+            "lower",
+            "cancel 5 s into a ranking, until the job stops",
+        ),
+    ]
+
+
+def _rank_probe(path: Path, n_selected: int) -> dict[str, float]:
+    from explorer.data.dataset import open_dataset
+    from explorer.jobs import JobRunner
+    from explorer.summaries import rank_genes
+
+    dataset = open_dataset(path)
+    cells = np.random.default_rng(0).choice(dataset.n_obs, n_selected, replace=False)
+    runner = JobRunner()
+
+    def wait(job_id: str) -> str:
+        while (state := runner.status(job_id).state) in ("queued", "running"):
+            time.sleep(0.01)
+        return state
+
+    start = time.perf_counter()
+    state = wait(runner.submit(rank_genes, dataset, np.sort(cells), None, None))
+    seconds = time.perf_counter() - start
+    if state != "done":
+        raise RuntimeError(f"ranking ended {state}")
+    job = runner.submit(rank_genes, dataset, np.sort(cells), None, None)
+    time.sleep(5)
+    start = time.perf_counter()
+    runner.cancel(job)
+    wait(job)
+    cancel_seconds = time.perf_counter() - start
+    runner.shutdown()
+    return {
+        "seconds": seconds,
+        "cancel_seconds": cancel_seconds,
+        "peak_rss_bytes": peak_rss_bytes(),
+    }
+
+
 def _machine() -> dict[str, Any]:
     import psutil
 
@@ -286,7 +360,9 @@ def append_rows(rows: list[Row], report_dir: Path) -> Path:
     return path
 
 
-def run(size: str, fixture: Path, n_genes: int, report_dir: Path) -> list[Row]:
+def run(
+    size: str, fixture: Path, n_genes: int, report_dir: Path, *, rank: bool = False
+) -> list[Row]:
     """Measure every target on one fixture and append the rows to the report.
 
     Args:
@@ -294,16 +370,21 @@ def run(size: str, fixture: Path, n_genes: int, report_dir: Path) -> list[Row]:
         fixture: Fixture file.
         n_genes: Number of genes for S3.
         report_dir: Directory holding reports.
+        rank: Measure the exploratory ranking instead of S1 to S4.
 
     Returns:
         The rows written.
     """
-    measures: list[Callable[[], Row]] = [
-        lambda: s1_first_view(fixture),
-        lambda: s2_pan_fps(fixture),
-        lambda: s3_recolour(fixture, n_genes),
-        lambda: s4_backend_memory(fixture),
-    ]
+    measures: list[Callable[[], list[Row]]] = (
+        [lambda: rank_timing(fixture)]
+        if rank
+        else [
+            lambda: [s1_first_view(fixture)],
+            lambda: [s2_pan_fps(fixture)],
+            lambda: [s3_recolour(fixture, n_genes)],
+            lambda: [s4_backend_memory(fixture)],
+        ]
+    )
     context = {
         "size": size,
         "fixture": str(fixture.relative_to(ROOT))
@@ -315,10 +396,10 @@ def run(size: str, fixture: Path, n_genes: int, report_dir: Path) -> list[Row]:
     }
     rows = []
     for measure in measures:
-        row = measure()
-        for key, value in context.items():
-            setattr(row, key, value)
-        rows.append(row)
+        for row in measure():
+            for key, value in context.items():
+                setattr(row, key, value)
+            rows.append(row)
     append_rows(rows, report_dir)
     return rows
 
@@ -344,6 +425,9 @@ def main(argv: list[str] | None = None) -> int:
         Exit status: 0 when the run completed, whether or not targets were met.
     """
     args = sys.argv[1:] if argv is None else argv
+    if args[:1] == ["--rank-probe"]:
+        print(json.dumps(_rank_probe(Path(args[1]), int(args[2]))))
+        return 0
     if args[:1] == ["--memory-probe"]:
         read_genes(Path(args[1]), int(args[2]))
         print(json.dumps({"peak_rss_bytes": peak_rss_bytes()}))
@@ -356,6 +440,9 @@ def main(argv: list[str] | None = None) -> int:
         "--genes", type=int, help="genes for S3 (default 20, 5 above medium)"
     )
     parser.add_argument("--report-dir", type=Path, default=REPORT_DIR)
+    parser.add_argument(
+        "--rank", action="store_true", help="time the exploratory ranking instead"
+    )
     opts = parser.parse_args(args)
 
     fixture = (opts.fixture or FIXTURE_DIR / f"{opts.size}.h5ad").resolve()
@@ -367,7 +454,7 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 2
     n_genes = opts.genes or (20 if SIZES[opts.size][0] <= SIZES["medium"][0] else 5)
-    rows = run(opts.size, fixture, n_genes, opts.report_dir)
+    rows = run(opts.size, fixture, n_genes, opts.report_dir, rank=opts.rank)
     _print(rows)
     print(f"report: {opts.report_dir / (dt.date.today().isoformat() + '.json')}")
     return 0

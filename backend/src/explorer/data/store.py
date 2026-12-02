@@ -469,6 +469,26 @@ class PreparedStore:
     def _indptr(self) -> np.ndarray:
         return np.asarray(self.root["X/indptr"][:], dtype=np.int64)
 
+    def csc_parts(self, layer: str | None = None) -> tuple[np.ndarray, Any, Any]:
+        """Return the gene-major matrix's parts without reading them.
+
+        Args:
+            layer: ``None``, or the name of the matrix the store holds.
+
+        Returns:
+            ``indptr`` as ``int64``, and the ``indices`` and ``data`` arrays.
+        """
+        self._check_layer(layer)
+        return self._indptr, self.root["X/indices"], self.root["X/data"]
+
+    def _check_layer(self, layer: str | None) -> None:
+        stored = self.manifest["matrix"]
+        if layer is not None and layer != stored:
+            raise KeyError(
+                f"{self.path}: no layer {layer!r}; the store holds {stored!r}. "
+                f"Run `explorer prepare --layer {layer}` on the source."
+            )
+
     def expression(self, gene: str, layer: str | None = None) -> np.ndarray:
         """Return one gene's values for every cell, in one contiguous read.
 
@@ -482,12 +502,7 @@ class PreparedStore:
         Raises:
             KeyError: If the gene is unknown, or the layer is not the one stored.
         """
-        stored = self.manifest["matrix"]
-        if layer is not None and layer != stored:
-            raise KeyError(
-                f"{self.path}: no layer {layer!r}; the store holds {stored!r}. "
-                f"Run `explorer prepare --layer {layer}` on the source."
-            )
+        self._check_layer(layer)
         column = self._gene_index.get(gene)
         if column is None:
             raise KeyError(f"{self.path}: no gene {gene!r}")

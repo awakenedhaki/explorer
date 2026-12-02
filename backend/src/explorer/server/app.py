@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, cast
 
@@ -10,13 +12,14 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 
 from explorer import __version__
 from explorer.data.dataset import Dataset
+from explorer.jobs import JobRunner
 from explorer.server.deps import (
     ClientGoneError,
     ExpressionCache,
     gone_response,
     require_token,
 )
-from explorer.server.routes import cells, genes, meta, select
+from explorer.server.routes import cells, genes, meta, select, summaries
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 """The built front end; ``npm --prefix frontend run build`` writes it here."""
@@ -38,7 +41,15 @@ def create_app(dataset: Dataset, token: str, static_dir: Path = STATIC_DIR) -> F
     Returns:
         The application.
     """
-    app = FastAPI(title="Explorer", version=__version__)
+    jobs = JobRunner()
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        yield
+        jobs.shutdown()  # running jobs stop at their next check
+
+    app = FastAPI(title="Explorer", version=__version__, lifespan=lifespan)
+    app.state.jobs = jobs
     app.state.dataset = dataset
     app.state.token = token
     app.state.expression_cache = ExpressionCache()
@@ -51,7 +62,8 @@ def create_app(dataset: Dataset, token: str, static_dir: Path = STATIC_DIR) -> F
 
     app.include_router(meta.public, prefix="/api")
     secured = [Depends(require_token)]
-    for router in (meta.router, cells.router, genes.router, select.router):
+    routers = (meta.router, cells.router, genes.router, select.router, summaries.router)
+    for router in routers:
         app.include_router(router, prefix="/api", dependencies=secured)
 
     @app.exception_handler(KeyError)
