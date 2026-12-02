@@ -40,3 +40,8 @@ All notable changes to this project are recorded here. The format follows
   shapely; new, add, subtract and intersect (also by Shift and Alt); both
   views dim unselected cells together; legend toggles filter cells out of
   drawing, picking and selection; up to 50 named sets (P1-10).
+- Selection summaries: composition by any category, a dot plot and violins
+  for up to 50 genes, and an exploratory gene ranking between two
+  selections (AUC and differences in mean and detection, no p-values)
+  that runs as a cancellable job with progress and a fixed caveat; CSV
+  export (P1-11).

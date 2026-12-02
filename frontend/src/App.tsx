@@ -1,7 +1,6 @@
 import { Theme } from '@carbon/react';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 
-import { DatasetSummary } from './components/DatasetSummary';
 import { SidePanel } from './components/SidePanel';
 import { ViewControls } from './components/ViewControls';
 import { useDataset } from './state/dataset';
@@ -9,6 +8,7 @@ import { useView } from './state/view';
 import { useSpatial } from './state/spatial';
 import { EmbeddingView } from './views/EmbeddingView';
 import { SpatialView } from './views/SpatialView';
+import { SummaryPanel } from './views/SummaryPanel';
 
 const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
 
@@ -66,7 +66,7 @@ export function App() {
           />
         </main>
         <SidePanel title="Summary" side="right">
-          <DatasetSummary />
+          <SummaryPanel />
         </SidePanel>
       </div>
     </Theme>

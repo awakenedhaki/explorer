@@ -48,6 +48,13 @@ interface TestSelection {
   ) => Promise<void>;
 }
 
+interface TestSummaries {
+  composition: Record<string, unknown> | null;
+  expression: Record<string, unknown> | null;
+  ranking: { auc: number[]; genes: string[]; caveat: string; exploratory: boolean } | null;
+  job: { state: string; progress: number } | null;
+}
+
 declare global {
   interface Window {
     __explorer?: {
@@ -55,6 +62,7 @@ declare global {
       view: () => TestView;
       spatial: () => TestSpatial;
       selection: () => TestSelection;
+      summaries: () => TestSummaries;
       frames: () => number;
     };
   }
