@@ -32,3 +32,7 @@ All notable changes to this project are recorded here. The format follows
   numeric cell column; viridis, cividis or magma from the minimum to the
   99th percentile, an editable range, zeros in grey, high values drawn on
   top, and a colour bar with its source (P1-08).
+- Spatial view: cells, spots or bins in tissue coordinates with y down, one
+  sample at a time, sized from 10x scale factors or point spacing, coloured
+  as the embedding view, with a scale bar; either view can fill the screen
+  (P1-09).

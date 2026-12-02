@@ -13,6 +13,9 @@ export interface Camera {
 }
 
 export interface Hover {
+  /** The view the pointer is over; its tooltip shows there. */
+  view: 'embedding' | 'spatial';
+  /** The cell's index. */
   index: number;
   x: number;
   y: number;

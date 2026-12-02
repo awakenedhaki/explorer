@@ -1,12 +1,14 @@
 import { Theme } from '@carbon/react';
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 
 import { DatasetSummary } from './components/DatasetSummary';
 import { SidePanel } from './components/SidePanel';
 import { ViewControls } from './components/ViewControls';
 import { useDataset } from './state/dataset';
 import { useView } from './state/view';
+import { useSpatial } from './state/spatial';
 import { EmbeddingView } from './views/EmbeddingView';
+import { SpatialView } from './views/SpatialView';
 
 const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
 
@@ -25,6 +27,7 @@ const number = new Intl.NumberFormat();
 export function App() {
   const dark = usePrefersDark();
   const { info, load } = useDataset();
+  const [maximised, setMaximised] = useState<'embedding' | 'spatial' | null>(null);
   useEffect(() => {
     void load();
   }, [load]);
@@ -38,6 +41,8 @@ export function App() {
     const categorical = info.columns.filter((c) => c.kind === 'categorical').map((c) => c.name);
     const colourBy = categorical.includes('cluster') ? 'cluster' : (categorical[0] ?? null);
     void view.setColourBy(colourBy);
+    const sample = info.samples[0];
+    if (sample !== undefined) void useSpatial.getState().setSample(sample);
   }, [info]);
 
   return (
@@ -50,14 +55,15 @@ export function App() {
         <SidePanel title="Controls" side="left">
           <ViewControls />
         </SidePanel>
-        <main className="views" aria-label="Views">
-          <EmbeddingView />
-          <section className="view-pane" aria-label="Spatial view">
-            <div className="view-pane-header">
-              <h2>Spatial</h2>
-            </div>
-            <div className="view-placeholder">The spatial view is not built yet.</div>
-          </section>
+        <main className={`views${maximised ? ` maximised-${maximised}` : ''}`} aria-label="Views">
+          <EmbeddingView
+            maximised={maximised === 'embedding'}
+            onMaximise={() => setMaximised(maximised === 'embedding' ? null : 'embedding')}
+          />
+          <SpatialView
+            maximised={maximised === 'spatial'}
+            onMaximise={() => setMaximised(maximised === 'spatial' ? null : 'spatial')}
+          />
         </main>
         <SidePanel title="Summary" side="right">
           <DatasetSummary />

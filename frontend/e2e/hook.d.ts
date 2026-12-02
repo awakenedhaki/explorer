@@ -16,11 +16,25 @@ interface TestView {
   setGene: (name: string) => Promise<void>;
 }
 
+interface TestSpatial {
+  sample: string | null;
+  info: { kind: string; radius: number; units: string; microns_per_unit: number | null } | null;
+  coords: Float32Array | null;
+  indices: Int32Array | null;
+  colours: Uint8Array | null;
+  positions: Float32Array | null;
+  cells: Uint32Array | null;
+  camera: { target: [number, number, number]; zoom: number } | null;
+  firstFrameAt: number | null;
+  setSample: (name: string) => Promise<void>;
+}
+
 declare global {
   interface Window {
     __explorer?: {
       dataset: () => { status: string };
       view: () => TestView;
+      spatial: () => TestSpatial;
       frames: () => number;
     };
   }

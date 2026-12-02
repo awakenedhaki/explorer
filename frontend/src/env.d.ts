@@ -1,4 +1,5 @@
 import type { useDataset } from './state/dataset';
+import type { useSpatial } from './state/spatial';
 import type { useView } from './state/view';
 
 declare global {
@@ -7,6 +8,7 @@ declare global {
     __explorer?: {
       dataset: () => ReturnType<typeof useDataset.getState>;
       view: () => ReturnType<typeof useView.getState>;
+      spatial: () => ReturnType<typeof useSpatial.getState>;
       frames: () => number;
     };
   }
