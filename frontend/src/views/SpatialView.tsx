@@ -2,8 +2,9 @@ import { Dropdown, IconButton } from '@carbon/react';
 import { Reset } from '@carbon/icons-react';
 import { OrthographicView, type PickingInfo } from '@deck.gl/core';
 import { ScatterplotLayer } from '@deck.gl/layers';
-import DeckGL from '@deck.gl/react';
-import { useMemo } from 'react';
+import { DataFilterExtension } from '@deck.gl/extensions';
+import DeckGL, { type DeckGLRef } from '@deck.gl/react';
+import { useMemo, useRef } from 'react';
 
 import { MaximiseButton, type Maximising } from '../components/MaximiseButton';
 import { Tooltip } from '../components/Tooltip';
@@ -14,6 +15,7 @@ import { useView, type Camera } from '../state/view';
 import { useFittedCamera } from './useFittedCamera';
 
 // y points down, so tissue appears as in its image.
+const FILTER = new DataFilterExtension({ filterSize: 1 });
 const VIEW = new OrthographicView({ id: 'spatial', flipY: true });
 
 const NO_SAMPLES: string[] = [];
@@ -23,10 +25,11 @@ const KIND_LABEL = { spots: 'spots', bins: 'bins', cells: 'cells' } as const;
 export function SpatialView(maximising: Maximising) {
   // Select the stable array; `?? []` in a selector makes a new one each render.
   const samples = useDataset((s) => s.info?.samples) ?? NO_SAMPLES;
-  const { sample, info, coords, positions, colours, cells, camera, error } = useSpatial();
+  const { sample, info, coords, positions, colours, cells, visible, camera, error } = useSpatial();
   const { setSample, setCamera, markFrame } = useSpatial();
   const setHover = useView((s) => s.setHover);
   const { ref, reset } = useFittedCamera(coords, setCamera);
+  const deck = useRef<DeckGLRef>(null);
 
   const data = useMemo(() => {
     if (!positions || !colours || positions.length / 2 !== colours.length / 4) return null;
@@ -35,9 +38,10 @@ export function SpatialView(maximising: Maximising) {
       attributes: {
         getPosition: { value: positions, size: 2 },
         getFillColor: { value: colours, size: 4 },
+        ...(visible ? { getFilterValue: { value: visible, size: 1 } } : {}),
       },
     };
-  }, [positions, colours]);
+  }, [positions, colours, visible]);
 
   // Spots and bins are sized in tissue units, so they keep their true size.
   const layers =
@@ -51,6 +55,10 @@ export function SpatialView(maximising: Maximising) {
             radiusMinPixels: 0.5,
             stroked: false,
             pickable: true,
+            // Hidden categories are left out of drawing and picking.
+            extensions: [FILTER],
+            getFilterValue: 1,
+            filterRange: [0.5, 1],
             parameters: { depthCompare: 'always' },
           }),
         ]
@@ -94,6 +102,7 @@ export function SpatialView(maximising: Maximising) {
         <div className="view-canvas" ref={ref} data-testid="spatial-canvas">
           {camera && (
             <DeckGL
+              ref={deck}
               views={VIEW}
               viewState={camera}
               onViewStateChange={({ viewState: next }) => {

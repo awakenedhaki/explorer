@@ -13,7 +13,7 @@ describe('gatherSample', () => {
   const coords = new Float32Array([50, 51, 20, 21, 0, 1]);
 
   it('keeps the global draw order and each cell its colour', () => {
-    const got = gatherSample(colours, order, indices, coords);
+    const got = gatherSample(colours, order, null, indices, coords);
     // Drawn order among the sample's cells: 0 (k=1), 5 (k=2), 2 (k=5).
     expect([...got.cells]).toEqual([0, 5, 2]);
     expect([...got.positions]).toEqual([0, 1, 50, 51, 20, 21]);
@@ -21,7 +21,7 @@ describe('gatherSample', () => {
   });
 
   it('uses cell order when there is no draw order', () => {
-    const got = gatherSample(colours, null, indices, coords);
+    const got = gatherSample(colours, null, null, indices, coords);
     expect([...got.cells]).toEqual([0, 2, 5]);
     expect([...got.colours].filter((_, i) => i % 4 === 0)).toEqual([0, 20, 50]);
   });
@@ -35,7 +35,7 @@ describe('gatherSample', () => {
       opacity: 1,
       dark: false,
     });
-    const got = gatherSample(all.colours, all.order, indices, coords);
+    const got = gatherSample(all.colours, all.order, null, indices, coords);
     const rank = new Uint32Array(n);
     all.order.forEach((cell, k) => (rank[cell] = k));
     got.cells.forEach((cell, k) => {
@@ -46,8 +46,15 @@ describe('gatherSample', () => {
     });
   });
 
+  it('gathers visibility with the points', () => {
+    const visible = Float32Array.from([1, 0, 1, 1, 0, 1]); // per global drawn position
+    const got = gatherSample(colours, order, visible, indices, coords);
+    // Cells 0, 5, 2 sit at drawn positions 1, 2, 5.
+    expect([...(got.visible ?? [])]).toEqual([0, 1, 1]);
+  });
+
   it('draws a cell listed twice once', () => {
-    const got = gatherSample(colours, null, new Int32Array([1, 1]), new Float32Array(4));
+    const got = gatherSample(colours, null, null, new Int32Array([1, 1]), new Float32Array(4));
     expect([...got.cells]).toEqual([1]);
     expect(got.positions.length).toBe(2);
   });

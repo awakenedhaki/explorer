@@ -83,3 +83,20 @@ export async function fetchArray<P extends BinaryPath>(
     response.headers.get('X-Shape') ?? '',
   );
 }
+
+export type SelectionRequest = components['schemas']['Selection'];
+
+/** Cells inside a polygon, as decided by the backend: sorted `uint32`. */
+export async function selectCells(body: SelectionRequest): Promise<Uint32Array> {
+  const { data, error, response } = await api.POST('/api/select', {
+    body,
+    parseAs: 'arrayBuffer',
+  });
+  if (data === undefined) fail(response, error);
+  const decoded = decodeArray(
+    data,
+    response.headers.get('X-Dtype') ?? '',
+    response.headers.get('X-Shape') ?? '',
+  );
+  return decoded.data as Uint32Array;
+}

@@ -21,6 +21,8 @@ interface SpatialState {
   positions: Float32Array | null;
   /** The cell drawn at each point. */
   cells: Uint32Array | null;
+  /** 1 or 0 per drawn point; null when all are visible. */
+  visible: Float32Array | null;
   camera: Camera | null;
   /** `performance.now()` of the first frame drawn with colours. */
   firstFrameAt: number | null;
@@ -36,12 +38,24 @@ let gatherSeq = 0;
 export const useSpatial = create<SpatialState>((set, get) => {
   async function gather() {
     const { coords, indices } = get();
-    const { colours, order } = useView.getState();
+    const { colours, order, visible } = useView.getState();
     if (coords === null || indices === null || colours === null) return;
     const seq = ++gatherSeq;
-    const result = await computeColours({ kind: 'gather', colours, order, indices, coords });
+    const result = await computeColours({
+      kind: 'gather',
+      colours,
+      order,
+      visible,
+      indices,
+      coords,
+    });
     if (seq !== gatherSeq) return;
-    set({ colours: result.colours, positions: result.positions, cells: result.order });
+    set({
+      colours: result.colours,
+      positions: result.positions,
+      cells: result.order,
+      visible: result.visible,
+    });
   }
 
   // Recolour whenever the embedding view's colours change.
@@ -57,6 +71,7 @@ export const useSpatial = create<SpatialState>((set, get) => {
     colours: null,
     positions: null,
     cells: null,
+    visible: null,
     camera: null,
     firstFrameAt: null,
     error: null,

@@ -13,6 +13,8 @@ export interface SampleColours {
   positions: Float32Array;
   /** The cell drawn at each point. */
   cells: Uint32Array;
+  /** 1 or 0 per drawn point; null when all are visible. */
+  visible: Float32Array | null;
 }
 
 /**
@@ -20,12 +22,14 @@ export interface SampleColours {
  *
  * @param colours Global RGBA, 4 bytes per cell, in drawn order.
  * @param order The cell drawn at each global position; null for identity.
+ * @param visible Global visibility per drawn position; null when all are.
  * @param indices The cell of each sample point.
  * @param coords x, y of each sample point.
  */
 export function gatherSample(
   colours: Uint8Array,
   order: Uint32Array | null,
+  visible: Float32Array | null,
   indices: Int32Array,
   coords: Float32Array,
 ): SampleColours {
@@ -38,6 +42,7 @@ export function gatherSample(
   const out = new Uint8Array(m * 4);
   const positions = new Float32Array(m * 2);
   const cells = new Uint32Array(m);
+  const shown = visible === null ? null : new Float32Array(m);
   let k = 0;
   for (let drawn = 0; drawn < n; drawn++) {
     const cell = order === null ? drawn : (order[drawn] as number);
@@ -47,6 +52,7 @@ export function gatherSample(
     positions[2 * k] = coords[2 * point] as number;
     positions[2 * k + 1] = coords[2 * point + 1] as number;
     cells[k] = cell;
+    if (shown !== null) shown[k] = visible?.[drawn] as number;
     k++;
   }
   // A cell listed twice in a sample is drawn once.
@@ -54,5 +60,6 @@ export function gatherSample(
     colours: out.slice(0, 4 * k),
     positions: positions.slice(0, 2 * k),
     cells: cells.slice(0, k),
+    visible: shown === null ? null : shown.slice(0, k),
   };
 }

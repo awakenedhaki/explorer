@@ -54,6 +54,10 @@ interface ViewState {
   positions: Float32Array | null;
   /** The cell drawn in position k is `order[k]`; null when unordered. */
   order: Uint32Array | null;
+  /** 1 or 0 per drawn point, for category filters; null when all are visible. */
+  visible: Float32Array | null;
+  /** 1 per selected cell; null when nothing is selected. */
+  selected: Uint8Array | null;
   /** `performance.now()` of the first frame drawn with data, for benchmark S1. */
   firstFrameAt: number | null;
   hover: Hover | null;
@@ -73,6 +77,8 @@ interface ViewState {
   setOpacity: (opacity: number) => void;
   setDark: (dark: boolean) => void;
   setHover: (hover: Hover | null) => void;
+  /** Highlight these cells in both views; null clears the highlight. */
+  setSelected: (selected: Uint8Array | null) => void;
   setCamera: (camera: Camera) => void;
   markFrame: () => void;
 }
@@ -98,8 +104,9 @@ const NO_COLOUR = {
 
 export const useView = create<ViewState>((set, get) => {
   async function recolour() {
-    const { codes, values, coords, hidden, opacity, dark } = get();
+    const { codes, values, coords, hidden, selected, opacity, dark } = get();
     if (coords === null) return;
+    const marks = { codes, hidden, selected };
     const seq = ++recolourSeq;
     const { colourMap: map, range, zerosGrey } = get();
     const result =
@@ -113,20 +120,21 @@ export const useView = create<ViewState>((set, get) => {
             zerosGrey,
             opacity,
             dark,
+            ...marks,
           })
         : await computeColours({
             kind: 'categorical',
-            codes,
             n: coords.length / 2,
-            hidden,
             opacity,
             dark,
+            ...marks,
           });
     if (seq !== recolourSeq) return;
     set({
       colours: result.colours,
       positions: result.positions ?? coords,
       order: result.order,
+      visible: result.visible,
       shownRange: result.range,
     });
   }
@@ -167,6 +175,8 @@ export const useView = create<ViewState>((set, get) => {
     colours: null,
     positions: null,
     order: null,
+    visible: null,
+    selected: null,
     firstFrameAt: null,
     hover: null,
     camera: null,
@@ -271,6 +281,10 @@ export const useView = create<ViewState>((set, get) => {
       void recolour();
     },
     setHover: (hover) => set({ hover }),
+    setSelected: (selected) => {
+      set({ selected });
+      void recolour();
+    },
     setCamera: (camera) => set({ camera }),
     markFrame: () => {
       frameCounter.count += 1;

@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { takeTokenFromUrl } from './api/token';
 import { App } from './App';
 import { useDataset } from './state/dataset';
+import { useSelection } from './state/selection';
 import { useSpatial } from './state/spatial';
 import { frameCounter, useView } from './state/view';
 import './styles.scss';
@@ -17,6 +18,7 @@ if (import.meta.env.MODE === 'e2e') {
     dataset: () => useDataset.getState(),
     view: () => useView.getState(),
     spatial: () => useSpatial.getState(),
+    selection: () => useSelection.getState(),
     frames: () => frameCounter.count,
   };
 }

@@ -85,7 +85,7 @@ test('hovering the highest cell shows its value from /api/expression', async ({ 
   const box = (await canvas.boundingBox())!;
   const point = await screenPosition(page, top);
   await page.mouse.move(box.x + point.x, box.y + point.y);
-  const tooltip = page.getByRole('status').filter({ hasText: 'cell ' });
+  const tooltip = page.getByTestId('embedding-canvas').getByRole('status');
   await expect(tooltip).toBeVisible();
   // High values are drawn last, so the picked cell is in the top colour.
   const index = Number((await tooltip.innerText()).match(/cell (\d+)/)![1]);

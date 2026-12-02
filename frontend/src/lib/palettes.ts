@@ -65,8 +65,6 @@ export function coloursRepeat(nCategories: number): boolean {
 }
 
 export interface ColourOptions {
-  /** Categories drawn fully transparent, indexed by code. */
-  hidden?: readonly boolean[];
   /** Opacity of visible points, 0 to 1. */
   opacity: number;
   dark: boolean;
@@ -76,7 +74,7 @@ export interface ColourOptions {
 export function categoricalColours(
   codes: Int32Array | null,
   n: number,
-  { hidden = [], opacity, dark }: ColourOptions,
+  { opacity, dark }: ColourOptions,
 ): Uint8Array {
   const out = new Uint8Array(n * 4);
   const alpha = Math.round(Math.min(1, Math.max(0, opacity)) * 255);
@@ -90,7 +88,7 @@ export function categoricalColours(
     const code = codes[i] as number;
     let rgba = table.get(code);
     if (rgba === undefined) {
-      rgba = new Uint8Array([...categoryColour(code, dark), hidden[code] ? 0 : alpha]);
+      rgba = new Uint8Array([...categoryColour(code, dark), alpha]);
       table.set(code, rgba);
     }
     out.set(rgba, i * 4);

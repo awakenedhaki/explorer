@@ -2,10 +2,14 @@
 export {};
 
 interface TestView {
+  embedding: string | null;
   coords: Float32Array | null;
   codes: Int32Array | null;
   values: Float32Array | null;
   order: Uint32Array | null;
+  visible: Float32Array | null;
+  selected: Uint8Array | null;
+  hidden: boolean[];
   positions: Float32Array | null;
   shownRange: { min: number; max: number } | null;
   colourBy: string | null;
@@ -14,6 +18,7 @@ interface TestView {
   camera: { target: [number, number, number]; zoom: number } | null;
   firstFrameAt: number | null;
   setGene: (name: string) => Promise<void>;
+  setCamera: (camera: { target: [number, number, number]; zoom: number }) => void;
 }
 
 interface TestSpatial {
@@ -24,9 +29,23 @@ interface TestSpatial {
   colours: Uint8Array | null;
   positions: Float32Array | null;
   cells: Uint32Array | null;
+  visible: Float32Array | null;
   camera: { target: [number, number, number]; zoom: number } | null;
   firstFrameAt: number | null;
   setSample: (name: string) => Promise<void>;
+}
+
+interface TestSelection {
+  cells: Uint32Array | null;
+  busy: boolean;
+  clear: () => void;
+  sets: { id: number; name: string; cells: Uint32Array }[];
+  select: (
+    space: 'embedding' | 'spatial',
+    name: string,
+    polygon: [number, number][],
+    mode: 'new' | 'add' | 'subtract' | 'intersect',
+  ) => Promise<void>;
 }
 
 declare global {
@@ -35,6 +54,7 @@ declare global {
       dataset: () => { status: string };
       view: () => TestView;
       spatial: () => TestSpatial;
+      selection: () => TestSelection;
       frames: () => number;
     };
   }

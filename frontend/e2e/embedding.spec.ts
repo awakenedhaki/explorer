@@ -47,16 +47,20 @@ test('legend counts equal the backend category counts', async ({ page }) => {
   expect(fromCodes).toEqual(backend.counts);
 });
 
-test('unticking a category makes its cells transparent', async ({ page }) => {
+test('unticking a category filters its cells out', async ({ page }) => {
   await openEmbedding(page);
   const firstOfC0 = await page.evaluate(() => window.__explorer!.view().codes!.indexOf(0));
-  const alpha = () =>
-    page.evaluate((i) => window.__explorer!.view().colours![4 * i + 3], firstOfC0);
-  expect(await alpha()).toBeGreaterThan(0);
+  // Categorical colouring keeps cells in order, so drawn point i is cell i.
+  const shown = () =>
+    page.evaluate((i) => {
+      const visible = window.__explorer!.view().visible;
+      return visible === null ? 1 : visible[i];
+    }, firstOfC0);
+  expect(await shown()).toBe(1);
   await page.getByText('c0', { exact: true }).click();
-  await expect.poll(alpha).toBe(0);
+  await expect.poll(shown).toBe(0);
   await page.getByText('c0', { exact: true }).click();
-  await expect.poll(alpha).toBeGreaterThan(0);
+  await expect.poll(shown).toBe(1);
 });
 
 test('hovering a cell shows its name, index and cluster', async ({ page }) => {
@@ -65,7 +69,7 @@ test('hovering a cell shows its name, index and cluster', async ({ page }) => {
   const box = (await canvas.boundingBox())!;
   const point = await screenPosition(page, 1234);
   await page.mouse.move(box.x + point.x, box.y + point.y);
-  const tooltip = page.getByRole('status').filter({ hasText: 'cell ' });
+  const tooltip = page.getByTestId('embedding-canvas').getByRole('status');
   await expect(tooltip).toBeVisible();
   await expect(tooltip).not.toContainText('…');
   // Points overlap, so check consistency for whichever cell was picked.

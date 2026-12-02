@@ -1,4 +1,5 @@
 import type { useDataset } from './state/dataset';
+import type { useSelection } from './state/selection';
 import type { useSpatial } from './state/spatial';
 import type { useView } from './state/view';
 
@@ -9,6 +10,7 @@ declare global {
       dataset: () => ReturnType<typeof useDataset.getState>;
       view: () => ReturnType<typeof useView.getState>;
       spatial: () => ReturnType<typeof useSpatial.getState>;
+      selection: () => ReturnType<typeof useSelection.getState>;
       frames: () => number;
     };
   }

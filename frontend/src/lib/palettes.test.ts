@@ -48,13 +48,6 @@ describe('categoricalColours', () => {
     expect(Array.from(rgba.subarray(16, 20))).toEqual([...categoryColour(1), 128]);
   });
 
-  it('makes hidden categories transparent', () => {
-    const rgba = categoricalColours(codes, 5, { opacity: 1, dark: false, hidden: [false, true] });
-    expect(rgba[3]).toBe(255);
-    expect(rgba[7]).toBe(0);
-    expect(rgba[15]).toBe(0);
-  });
-
   it('colours every cell alike when nothing is chosen', () => {
     const rgba = categoricalColours(null, 2, { opacity: 1, dark: true });
     expect(Array.from(rgba)).toEqual([...UNCOLOURED, 255, ...UNCOLOURED, 255]);

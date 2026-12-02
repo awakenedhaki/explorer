@@ -2,8 +2,9 @@ import { Dropdown, IconButton } from '@carbon/react';
 import { Reset } from '@carbon/icons-react';
 import { OrthographicView, type PickingInfo } from '@deck.gl/core';
 import { ScatterplotLayer } from '@deck.gl/layers';
-import DeckGL from '@deck.gl/react';
-import { useMemo } from 'react';
+import { DataFilterExtension } from '@deck.gl/extensions';
+import DeckGL, { type DeckGLRef } from '@deck.gl/react';
+import { useMemo, useRef } from 'react';
 
 import { MaximiseButton, type Maximising } from '../components/MaximiseButton';
 import { Tooltip } from '../components/Tooltip';
@@ -12,14 +13,17 @@ import { useView, type Camera } from '../state/view';
 import { useFittedCamera } from './useFittedCamera';
 
 // y points up, as in scanpy plots.
+const FILTER = new DataFilterExtension({ filterSize: 1 });
 const VIEW = new OrthographicView({ id: 'embedding', flipY: false });
 
 /** A WebGL scatter of one stored embedding, fed binary attributes. */
 export function EmbeddingView(maximising: Maximising) {
   const info = useDataset((s) => s.info);
-  const { embedding, coords, positions, order, colours, pointSize, camera, setCamera } = useView();
+  const { embedding, coords, positions, order, colours, visible, pointSize, camera, setCamera } =
+    useView();
   const { setEmbedding, setHover, markFrame } = useView();
   const { ref, reset } = useFittedCamera(coords, setCamera);
+  const deck = useRef<DeckGLRef>(null);
 
   const data = useMemo(() => {
     if (!positions || !colours || positions.length / 2 !== colours.length / 4) return null;
@@ -28,9 +32,10 @@ export function EmbeddingView(maximising: Maximising) {
       attributes: {
         getPosition: { value: positions, size: 2 },
         getFillColor: { value: colours, size: 4 },
+        ...(visible ? { getFilterValue: { value: visible, size: 1 } } : {}),
       },
     };
-  }, [positions, colours]);
+  }, [positions, colours, visible]);
 
   const layers = data
     ? [
@@ -41,6 +46,10 @@ export function EmbeddingView(maximising: Maximising) {
           getRadius: pointSize,
           stroked: false,
           pickable: true,
+          // Hidden categories are left out of drawing and picking.
+          extensions: [FILTER],
+          getFilterValue: 1,
+          filterRange: [0.5, 1],
           parameters: { depthCompare: 'always' },
         }),
       ]
@@ -81,6 +90,7 @@ export function EmbeddingView(maximising: Maximising) {
       <div className="view-canvas" ref={ref} data-testid="embedding-canvas">
         {camera && (
           <DeckGL
+            ref={deck}
             views={VIEW}
             viewState={camera}
             onViewStateChange={({ viewState: next }) => {

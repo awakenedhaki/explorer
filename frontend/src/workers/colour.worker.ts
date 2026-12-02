@@ -3,23 +3,26 @@
  * Computes colour buffers off the main thread. Result buffers are
  * transferred back, not copied.
  */
-import { gatherSample } from '../lib/gather';
 import { continuousColours, type ContinuousOptions, type Range } from '../lib/continuous';
+import { gatherSample } from '../lib/gather';
+import { highlight, type HighlightOptions } from '../lib/highlight';
 import { categoricalColours, type ColourOptions } from '../lib/palettes';
 
 export type ColourRequest =
-  | ({ id: number; kind: 'categorical'; codes: Int32Array | null; n: number } & ColourOptions)
+  | ({ id: number; kind: 'categorical'; n: number } & ColourOptions & HighlightOptions)
   | ({
       id: number;
       kind: 'continuous';
       values: Float32Array;
       coords: Float32Array;
-    } & ContinuousOptions)
+    } & ContinuousOptions &
+      HighlightOptions)
   | {
       id: number;
       kind: 'gather';
       colours: Uint8Array;
       order: Uint32Array | null;
+      visible: Float32Array | null;
       indices: Int32Array;
       coords: Float32Array;
     };
@@ -33,25 +36,37 @@ export interface ColourResponse {
    */
   order: Uint32Array | null;
   positions: Float32Array | null;
+  /** 1 or 0 per drawn point; null when all are visible. */
+  visible: Float32Array | null;
   range: Range | null;
 }
 
-self.onmessage = (event: MessageEvent<ColourRequest>) => {
-  const request = event.data;
-  let response: ColourResponse;
-  if (request.kind === 'categorical') {
-    const { id, codes, n, ...options } = request;
-    const colours = categoricalColours(codes, n, options);
-    response = { id, colours, order: null, positions: null, range: null };
-  } else if (request.kind === 'continuous') {
-    const { id, values, coords, ...options } = request;
-    response = { id, ...continuousColours(values, coords, options) };
-  } else {
-    const { id, colours, order, indices, coords } = request;
-    const sample = gatherSample(colours, order, indices, coords);
-    response = { id, ...sample, order: sample.cells, range: null };
+function respond(request: ColourRequest): ColourResponse {
+  if (request.kind === 'gather') {
+    const { id, colours, order, visible, indices, coords } = request;
+    const sample = gatherSample(colours, order, visible, indices, coords);
+    return { id, ...sample, order: sample.cells, range: null };
   }
-  const transfer = [response.colours.buffer, response.order?.buffer, response.positions?.buffer];
+  const { codes, hidden, selected } = request;
+  if (request.kind === 'categorical') {
+    const colours = categoricalColours(codes, request.n, request);
+    const visible = highlight(colours, null, { codes, hidden, selected });
+    return { id: request.id, colours, order: null, positions: null, visible, range: null };
+  }
+  const { id, values, coords, ...options } = request;
+  const result = continuousColours(values, coords, options);
+  const visible = highlight(result.colours, result.order, { codes, hidden, selected });
+  return { id, ...result, visible };
+}
+
+self.onmessage = (event: MessageEvent<ColourRequest>) => {
+  const response = respond(event.data);
+  const transfer = [
+    response.colours.buffer,
+    response.order?.buffer,
+    response.positions?.buffer,
+    response.visible?.buffer,
+  ];
   (self as DedicatedWorkerGlobalScope).postMessage(
     response,
     transfer.filter((b): b is ArrayBuffer => b !== undefined),
