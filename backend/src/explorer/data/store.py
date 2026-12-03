@@ -42,8 +42,10 @@ from explorer import __version__
 from explorer.data.anndata_reader import AnnDataReader, ranges_by_entries
 from explorer.data.checksum import fast_checksum
 from explorer.data.dataset import Column, ColumnInfo, SpatialCoords
+from explorer.data.images import TILE, ImageLevel, SampleImage, region_reader
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
+"""Version 2 adds tissue image pyramids."""
 MANIFEST = "manifest.json"
 SUFFIX = ".explorer.zarr"
 LOD_SEED = 0
@@ -186,13 +188,15 @@ def _write_contents(
         coords = dataset.spatial(sample)
         root.create_array(f"spatial/{i}/coords", data=coords.coords)
         root.create_array(f"spatial/{i}/indices", data=coords.indices)
-        samples.append(
-            {
-                "name": sample,
-                "key": str(i),
-                "scalefactors": dataset.scalefactors(sample),
-            }
-        )
+        sample_entry: dict[str, Any] = {
+            "name": sample,
+            "key": str(i),
+            "scalefactors": dataset.scalefactors(sample),
+        }
+        image = dataset.image(sample)
+        if image is not None:
+            sample_entry["image"] = _write_image(root, f"images/{i}", image)
+        samples.append(sample_entry)
 
     order = np.random.default_rng(LOD_SEED).permutation(dataset.n_obs)
     root.create_array("lod/order", data=order.astype(np.uint32))
@@ -212,6 +216,28 @@ def _write_contents(
         "embeddings": embeddings,
         "samples": samples,
         "lod_seed": LOD_SEED,
+    }
+
+
+def _write_image(root: Any, prefix: str, image: SampleImage) -> dict[str, Any]:
+    """Write each level as 8-bit RGB in 256-pixel tiles; return its manifest entry."""
+    for k, level in enumerate(image.levels):
+        out = root.create_array(
+            f"{prefix}/{k}",
+            shape=(level.height, level.width, 3),
+            dtype=np.uint8,
+            chunks=(TILE, TILE, 3),
+        )
+        band = 4 * TILE
+        for row in range(0, level.height, band):
+            rows = slice(row, min(row + band, level.height))
+            out[rows] = level.read(rows, slice(0, level.width))
+    return {
+        "source": image.name,
+        "levels": [[lv.height, lv.width] for lv in image.levels],
+        "scales": [list(lv.scale) for lv in image.levels],
+        "to_sample": np.asarray(image.to_sample).tolist(),
+        "cutoffs": image.cutoffs,
     }
 
 
@@ -449,6 +475,36 @@ class PreparedStore:
         """
         entry = _find(self.manifest["samples"], sample, self.path, "spatial sample")
         return dict(entry.get("scalefactors", {}))
+
+    def image(self, sample: str) -> SampleImage | None:
+        """Return the sample's stored image pyramid.
+
+        Args:
+            sample: A name from ``samples``.
+
+        Returns:
+            The image, or None when the source had none.
+        """
+        entry = _find(self.manifest["samples"], sample, self.path, "spatial sample")
+        info = entry.get("image")
+        if info is None:
+            return None
+        levels = []
+        for k, ((height, width), scale) in enumerate(
+            zip(info["levels"], info["scales"], strict=True)
+        ):
+            array = self.root[f"images/{entry['key']}/{k}"]
+            levels.append(
+                ImageLevel(
+                    height,
+                    width,
+                    region_reader(array),
+                    (float(scale[0]), float(scale[1])),
+                )
+            )
+        return SampleImage(
+            levels, np.asarray(info["to_sample"]), info["cutoffs"], info["source"]
+        )
 
     def lod_order(self) -> np.ndarray:
         """Return the seeded permutation of cells used for subsampling.

@@ -1,0 +1,229 @@
+"""Tissue image pyramids, placement and tiles."""
+
+import io
+import json
+from pathlib import Path
+
+import anndata as ad
+import numpy as np
+import pytest
+from fastapi.testclient import TestClient
+from PIL import Image
+
+from explorer.data.dataset import open_dataset
+from explorer.data.images import COARSEST, TILE, cutoffs_for, halve, tile, to_rgb8
+from explorer.data.store import default_output, write_store
+from explorer.server.app import create_app
+
+AUTH = {"Authorization": "Bearer t"}
+
+
+@pytest.fixture(scope="module")
+def spots(fixture_dir: Path) -> ad.AnnData:
+    return ad.read_h5ad(fixture_dir / "spots.h5ad")
+
+
+@pytest.fixture(scope="module")
+def store(fixture_dir: Path, tmp_path_factory: pytest.TempPathFactory) -> Path:
+    folder = tmp_path_factory.mktemp("spots")
+    source = folder / "spots.h5ad"
+    source.write_bytes((fixture_dir / "spots.h5ad").read_bytes())
+    with open_dataset(source) as reader:
+        return write_store(reader, default_output(source))
+
+
+@pytest.fixture(scope="module", params=["source", "store"])
+def path(request: pytest.FixtureRequest, fixture_dir: Path, store: Path) -> Path:
+    return fixture_dir / "spots.h5ad" if request.param == "source" else store
+
+
+def expected_sizes(height: int, width: int) -> list[tuple[int, int]]:
+    sizes = [(height, width)]
+    while max(sizes[-1]) > COARSEST:
+        h, w = sizes[-1]
+        sizes.append((-(-h // 2), -(-w // 2)))
+    return sizes
+
+
+def test_level_sizes_halve_to_512(path: Path, spots: ad.AnnData) -> None:
+    with open_dataset(path) as ds:
+        for sample in ("s1", "s2"):
+            image = ds.image(sample)
+            assert image is not None
+            source = spots.uns["spatial"][sample]["images"]["hires"]
+            got = [(lv.height, lv.width) for lv in image.levels]
+            assert got == expected_sizes(*source.shape[:2])
+            assert [lv.scale for lv in image.levels] == [
+                (2.0**k, 2.0**k) for k in range(len(got))
+            ]
+
+
+def test_level0_tiles_are_slices_of_the_source(path: Path, spots: ad.AnnData) -> None:
+    with open_dataset(path) as ds:
+        image = ds.image("s2")
+        assert image is not None
+        source = spots.uns["spatial"]["s2"]["images"]["hires"]
+        lv = image.levels[0]
+        for col in range(-(-lv.width // TILE)):
+            for row in range(-(-lv.height // TILE)):
+                expected = source[
+                    row * TILE : (row + 1) * TILE, col * TILE : (col + 1) * TILE
+                ]
+                np.testing.assert_array_equal(tile(image, 0, col, row), expected)
+        np.testing.assert_array_equal(
+            image.levels[1].read(slice(0, 40), slice(0, 40)), halve(source)[:40, :40]
+        )
+
+
+def test_every_spot_maps_to_its_dot(path: Path, spots: ad.AnnData) -> None:
+    with open_dataset(path) as ds:
+        for sample in ("s1", "s2"):
+            image = ds.image(sample)
+            assert image is not None
+            mask = (spots.obs["sample"] == sample).to_numpy()
+            xy = spots.obsm["spatial"][mask].astype(np.float64)
+            index_affine = np.asarray(spots.uns["spatial"][sample]["image_affine"])
+            centres = xy @ index_affine[:, :2].T + index_affine[:, 2]  # pixel indices
+            # The dot is bright at those pixels...
+            pixels = image.levels[0].read(slice(None), slice(None))
+            cols, rows = centres[:, 0].astype(int), centres[:, 1].astype(int)
+            assert (pixels[rows, cols] == 255).all()
+            # ...and the centre of that pixel maps back to the spot.
+            edges = np.c_[centres + 0.5, np.ones(len(xy))]
+            np.testing.assert_allclose(
+                (edges @ image.to_sample.T)[:, :2], xy, atol=1e-9
+            )
+
+
+def test_scale_factor_places_an_image_without_an_explicit_affine(
+    spots: ad.AnnData, tmp_path: Path
+) -> None:
+    copy = spots.copy()
+    del copy.uns["spatial"]["s1"]["image_affine"]
+    del copy.uns["spatial"]["s2"]["image_affine"]
+    copy.write_h5ad(tmp_path / "scaled.h5ad")
+    with open_dataset(tmp_path / "scaled.h5ad") as ds:
+        image = ds.image("s1")
+        assert image is not None
+        scale = spots.uns["spatial"]["s1"]["scalefactors"]["tissue_hires_scalef"]
+        np.testing.assert_allclose(
+            image.to_sample,
+            [[1 / scale, 0, -0.5 / scale], [0, 1 / scale, -0.5 / scale], [0, 0, 1]],
+        )
+        assert ds.image("s2") is None  # no scale factor and no affine: not placed
+
+
+def test_more_than_8_bits_rescale_between_percentiles() -> None:
+    rng = np.random.default_rng(0)
+    grey = rng.integers(0, 4000, (40, 30)).astype(np.uint16)
+    cutoffs = cutoffs_for(grey)
+    assert cutoffs == pytest.approx(np.percentile(grey, [0.5, 99.5]).tolist())
+    rgb = to_rgb8(grey, cutoffs)
+    assert rgb.shape == (40, 30, 3) and rgb.dtype == np.uint8
+    low, high = cutoffs
+    expected = np.clip(np.rint((grey - low) / (high - low) * 255), 0, 255)
+    np.testing.assert_array_equal(rgb[:, :, 1], expected)
+    floats = rng.random((5, 5, 3)).astype(np.float32)
+    assert cutoffs_for(floats) is None
+    np.testing.assert_array_equal(
+        to_rgb8(floats, None), np.rint(floats * 255).astype(np.uint8)
+    )
+
+
+def test_routes(path: Path, spots: ad.AnnData) -> None:
+    with open_dataset(path) as ds:
+        client = TestClient(create_app(ds, "t"))
+        info = client.get("/api/images/s1/info", headers=AUTH).json()
+        assert info["tile_size"] == TILE and info["source"] == "hires"
+        assert info["levels"][0] == {
+            "width": 1225,
+            "height": 1024,
+            "scale_x": 1,
+            "scale_y": 1,
+        }
+        response = client.get("/api/images/s1/tiles/0/1/2", headers=AUTH)
+        assert response.headers["content-type"] == "image/jpeg"
+        assert "max-age" in response.headers["cache-control"]
+        decoded = np.asarray(Image.open(io.BytesIO(response.content)))
+        source = spots.uns["spatial"]["s1"]["images"]["hires"][512:768, 256:512]
+        assert decoded.shape == source.shape
+        assert np.abs(decoded.astype(int) - source).mean() < 4  # JPEG at quality 90
+        edge = client.get("/api/images/s1/tiles/0/4/3", headers=AUTH)
+        assert np.asarray(Image.open(io.BytesIO(edge.content))).shape == (
+            256,
+            1225 - 1024,
+            3,
+        )
+        assert client.get("/api/images/s1/tiles/0/9/0", headers=AUTH).status_code == 404
+        assert client.get("/api/images/s1/tiles/7/0/0", headers=AUTH).status_code == 404
+        assert client.get("/api/images/nope/info", headers=AUTH).status_code == 404
+
+
+def test_samples_without_images(small_dataset_path: Path) -> None:
+    with open_dataset(small_dataset_path) as ds:
+        assert ds.image("s1") is None
+        client = TestClient(create_app(ds, "t"))
+        response = client.get("/api/images/s1/info", headers=AUTH)
+        assert response.status_code == 404
+        assert "no tissue image" in response.json()["detail"]
+
+
+def test_older_stores_are_refused(store: Path, tmp_path: Path) -> None:
+    import shutil
+
+    old = tmp_path / "old.explorer.zarr"
+    shutil.copytree(store, old)
+    manifest = json.loads((old / "manifest.json").read_text())
+    manifest["schema_version"] = 1
+    (old / "manifest.json").write_text(json.dumps(manifest))
+    with pytest.raises(ValueError, match="Run `explorer prepare`"):
+        open_dataset(old)
+
+
+def test_spatialdata_multiscale_levels_are_reused(tmp_path: Path) -> None:
+    import geopandas as gpd
+    import pandas as pd
+    import spatialdata as sd
+    from spatialdata.models import Image2DModel, ShapesModel, TableModel
+    from spatialdata.transformations import Identity, Scale
+
+    rng = np.random.default_rng(1)
+    pixels = rng.integers(0, 255, (3, 1300, 1100)).astype(np.uint8)
+    image = Image2DModel.parse(
+        pixels,
+        dims=("c", "y", "x"),
+        scale_factors=[2, 2],
+        transformations={"global": Scale([0.5, 0.5], axes=("x", "y"))},
+    )
+    xy = rng.random((20, 2)) * 500
+    shapes = ShapesModel.parse(
+        gpd.GeoDataFrame(
+            {"radius": np.full(20, 2.0)}, geometry=gpd.points_from_xy(*xy.T)
+        ),
+        transformations={"global": Identity()},
+    )
+    table = ad.AnnData(np.zeros((20, 3), np.float32))
+    table.obs["region"] = pd.Categorical(["spots"] * 20)
+    table.obs["spot_id"] = np.arange(20)
+    table = TableModel.parse(
+        table, region="spots", region_key="region", instance_key="spot_id"
+    )
+    path = tmp_path / "sd.zarr"
+    sd.SpatialData(
+        images={"spots_hires_image": image, "other": image},
+        shapes={"spots": shapes},
+        tables={"table": table},
+    ).write(path)
+    with open_dataset(path) as ds:
+        got = ds.image("spots")
+        assert got is not None and got.name == "spots_hires_image"
+        assert [(lv.height, lv.width) for lv in got.levels] == [
+            (1300, 1100),
+            (650, 550),
+            (325, 275),
+        ]
+        assert [lv.scale for lv in got.levels] == [(1.0, 1.0), (2.0, 2.0), (4.0, 4.0)]
+        np.testing.assert_allclose(got.to_sample, np.diag([0.5, 0.5, 1.0]))
+        np.testing.assert_array_equal(
+            tile(got, 0, 1, 2), np.moveaxis(pixels, 0, -1)[512:768, 256:512]
+        )

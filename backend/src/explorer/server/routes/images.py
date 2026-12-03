@@ -1,0 +1,117 @@
+"""Tissue images: pyramid description and JPEG tiles."""
+
+from __future__ import annotations
+
+import io
+
+from fastapi import APIRouter, Request, Response
+from PIL import Image
+from pydantic import BaseModel
+
+from explorer.data.dataset import Dataset
+from explorer.data.images import TILE, SampleImage, tile
+from explorer.server.deps import DatasetDep, read
+
+router = APIRouter()
+JPEG_QUALITY = 90
+CACHE = "private, max-age=86400"
+
+
+class ImageLevelInfo(BaseModel):
+    """One level: its size, and level-0 pixels per pixel along x and y."""
+
+    width: int
+    height: int
+    scale_x: float
+    scale_y: float
+
+
+class ImageInfo(BaseModel):
+    """A sample's image pyramid, finest level first.
+
+    ``to_sample`` is the 3 x 3 affine from level-0 pixel edges (pixel
+    ``(col, row)`` spans ``[col, col + 1) x [row, row + 1)``) to the sample's
+    coordinates. ``cutoffs`` are the values mapped to 0 and 255 when the
+    source image had more than 8 bits.
+    """
+
+    sample: str
+    source: str
+    tile_size: int
+    levels: list[ImageLevelInfo]
+    to_sample: list[list[float]]
+    cutoffs: list[float] | None
+
+
+def _image(ds: Dataset, sample: str) -> SampleImage:
+    image = ds.image(sample)
+    if image is None:
+        raise KeyError(f"sample {sample!r} has no tissue image")
+    return image
+
+
+def describe_image(ds: Dataset, sample: str) -> ImageInfo:
+    """Describe a sample's image pyramid.
+
+    Args:
+        ds: The open dataset.
+        sample: A spatial sample.
+
+    Returns:
+        Levels, tile size and the affine.
+    """
+    image = _image(ds, sample)
+    return ImageInfo(
+        sample=sample,
+        source=image.name,
+        tile_size=TILE,
+        levels=[
+            ImageLevelInfo(
+                width=lv.width,
+                height=lv.height,
+                scale_x=lv.scale[0],
+                scale_y=lv.scale[1],
+            )
+            for lv in image.levels
+        ],
+        to_sample=image.to_sample.tolist(),
+        cutoffs=image.cutoffs,
+    )
+
+
+def jpeg_tile(ds: Dataset, sample: str, level: int, col: int, row: int) -> bytes:
+    """Encode one tile as JPEG.
+
+    Args:
+        ds: The open dataset.
+        sample: A spatial sample.
+        level: Level, 0 the finest.
+        col: Tile column.
+        row: Tile row.
+
+    Returns:
+        JPEG bytes.
+    """
+    pixels = tile(_image(ds, sample), level, col, row)
+    out = io.BytesIO()
+    Image.fromarray(pixels, "RGB").save(out, "JPEG", quality=JPEG_QUALITY)
+    return out.getvalue()
+
+
+@router.get("/images/{sample}/info")
+async def image_info(sample: str, request: Request, ds: DatasetDep) -> ImageInfo:
+    """A sample's image pyramid: levels, tile size and the affine to the sample."""
+    return await read(request, describe_image, ds, sample)
+
+
+@router.get(
+    "/images/{sample}/tiles/{level}/{col}/{row}",
+    response_class=Response,
+    responses={200: {"content": {"image/jpeg": {}}, "description": "A JPEG tile."}},
+)
+async def image_tile(
+    sample: str, level: int, col: int, row: int, request: Request, ds: DatasetDep
+) -> Response:
+    """One 256-pixel tile, JPEG at quality 90, smaller at the image edges."""
+    body = await read(request, jpeg_tile, ds, sample, level, col, row)
+    return Response(body, media_type="image/jpeg", headers={"Cache-Control": CACHE})

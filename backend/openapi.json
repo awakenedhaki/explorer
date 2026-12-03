@@ -514,6 +514,109 @@
         }
       }
     },
+    "/api/images/{sample}/info": {
+      "get": {
+        "summary": "Image Info",
+        "description": "A sample's image pyramid: levels, tile size and the affine to the sample.",
+        "operationId": "image_info_api_images__sample__info_get",
+        "parameters": [
+          {
+            "name": "sample",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Sample"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImageInfo"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/images/{sample}/tiles/{level}/{col}/{row}": {
+      "get": {
+        "summary": "Image Tile",
+        "description": "One 256-pixel tile, JPEG at quality 90, smaller at the image edges.",
+        "operationId": "image_tile_api_images__sample__tiles__level___col___row__get",
+        "parameters": [
+          {
+            "name": "sample",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Sample"
+            }
+          },
+          {
+            "name": "level",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Level"
+            }
+          },
+          {
+            "name": "col",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Col"
+            }
+          },
+          {
+            "name": "row",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Row"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A JPEG tile.",
+            "content": {
+              "image/jpeg": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/select": {
       "post": {
         "summary": "Select",
@@ -1236,6 +1339,93 @@
         ],
         "title": "Health",
         "description": "Liveness."
+      },
+      "ImageInfo": {
+        "properties": {
+          "sample": {
+            "type": "string",
+            "title": "Sample"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "tile_size": {
+            "type": "integer",
+            "title": "Tile Size"
+          },
+          "levels": {
+            "items": {
+              "$ref": "#/components/schemas/ImageLevelInfo"
+            },
+            "type": "array",
+            "title": "Levels"
+          },
+          "to_sample": {
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "To Sample"
+          },
+          "cutoffs": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cutoffs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sample",
+          "source",
+          "tile_size",
+          "levels",
+          "to_sample",
+          "cutoffs"
+        ],
+        "title": "ImageInfo",
+        "description": "A sample's image pyramid, finest level first.\n\n``to_sample`` is the 3 x 3 affine from level-0 pixel edges (pixel\n``(col, row)`` spans ``[col, col + 1) x [row, row + 1)``) to the sample's\ncoordinates. ``cutoffs`` are the values mapped to 0 and 255 when the\nsource image had more than 8 bits."
+      },
+      "ImageLevelInfo": {
+        "properties": {
+          "width": {
+            "type": "integer",
+            "title": "Width"
+          },
+          "height": {
+            "type": "integer",
+            "title": "Height"
+          },
+          "scale_x": {
+            "type": "number",
+            "title": "Scale X"
+          },
+          "scale_y": {
+            "type": "number",
+            "title": "Scale Y"
+          }
+        },
+        "type": "object",
+        "required": [
+          "width",
+          "height",
+          "scale_x",
+          "scale_y"
+        ],
+        "title": "ImageLevelInfo",
+        "description": "One level: its size, and level-0 pixels per pixel along x and y."
       },
       "JobStatus": {
         "properties": {

@@ -10,6 +10,7 @@ coordinate system applied.
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from functools import cached_property
 from pathlib import Path
 from typing import Any
@@ -19,6 +20,14 @@ import zarr
 
 from explorer.data.anndata_reader import AnnDataReader, _attr
 from explorer.data.dataset import SpatialCoords
+from explorer.data.images import (
+    COARSEST,
+    ImageLevel,
+    SampleImage,
+    cutoffs_for,
+    in_memory_pyramid,
+    to_rgb8,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -110,6 +119,75 @@ class SpatialDataReader(AnnDataReader):
         coords = local @ affine[:2, :2].T + affine[:2, 2]
         return SpatialCoords(coords.astype(np.float32), rows)
 
+    def image(self, sample: str) -> SampleImage | None:
+        """Return the tissue image for a region, reusing its multiscale levels.
+
+        The image is ``<region>_hires_image``, ``<region>_full_image`` or
+        ``<region>_lowres_image`` (as spatialdata-io names Visium images), or
+        the store's only image. It is placed by its transformation to the
+        global coordinate system, the system cell positions are in.
+        Intrinsic image coordinates are taken as pixel edges: pixel ``i``
+        spans ``[i, i + 1)``.
+
+        Args:
+            sample: A region name from ``samples``.
+
+        Returns:
+            The image, or None when no image matches the region.
+
+        Raises:
+            KeyError: If the region is unknown.
+        """
+        if sample not in self._regions:
+            raise KeyError(f"{self.path}: no region {sample!r}")
+        if sample not in self._images:
+            self._images[sample] = self._read_image(sample)
+        return self._images[sample]
+
+    def _read_image(self, sample: str) -> SampleImage | None:
+        images = self._image_elements
+        names = [f"{sample}_{kind}_image" for kind in ("hires", "full", "lowres")]
+        found = [n for n in names if n in images]
+        name = found[0] if found else (next(iter(images)) if len(images) == 1 else None)
+        if name is None:
+            return None
+        element = images[name]
+        if hasattr(element, "children"):  # a multiscale DataTree
+            arrays = [element[key]["image"] for key in element.children]
+        else:
+            arrays = [element]
+        arrays.sort(key=lambda a: -int(a.sizes["x"]))
+        base = arrays[0]
+        coarse = np.asarray(arrays[-1].transpose("y", "x", "c").values)
+        cutoffs = cutoffs_for(coarse)
+        levels = [
+            ImageLevel(
+                int(a.sizes["y"]),
+                int(a.sizes["x"]),
+                _xarray_reader(a, cutoffs),
+                (base.sizes["x"] / a.sizes["x"], base.sizes["y"] / a.sizes["y"]),
+            )
+            for a in arrays
+        ]
+        if len(levels) == 1 and max(levels[0].height, levels[0].width) > COARSEST:
+            logger.warning(
+                "%s: image %r has one resolution; building smaller ones in memory",
+                self.path,
+                name,
+            )
+            whole = levels[0].read(slice(None), slice(None))
+            levels = in_memory_pyramid(whole)
+        return SampleImage(
+            levels, _global_affine(element, self.path, name), cutoffs, name
+        )
+
+    @cached_property
+    def _image_elements(self) -> dict[str, Any]:
+        import spatialdata as sd
+
+        selection: Any = ("images",)
+        return dict(sd.read_zarr(self.path, selection=selection).images)
+
     def _rows_of(self, region: str) -> np.ndarray:
         if len(self._regions) == 1 and self._region_key not in self._column_infos:
             return np.arange(self.n_obs, dtype=np.int32)
@@ -163,6 +241,18 @@ def _element_xy(element: Any) -> Any:
         )
         return pd.DataFrame({"x": points.x, "y": points.y}, index=element.index)
     return element[["x", "y"]].compute()
+
+
+def _xarray_reader(
+    array: Any, cutoffs: list[float] | None
+) -> Callable[[slice, slice], np.ndarray]:
+    """Read a region of a ``(c, y, x)`` image as 8-bit RGB."""
+
+    def read(rows: slice, cols: slice) -> np.ndarray:
+        region = array.isel(y=rows, x=cols).transpose("y", "x", "c")
+        return to_rgb8(np.asarray(region.values), cutoffs)
+
+    return read
 
 
 def _global_affine(element: Any, path: Path, region: str) -> np.ndarray:

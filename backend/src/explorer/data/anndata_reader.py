@@ -29,6 +29,13 @@ from explorer.data.dataset import (
     ColumnInfo,
     SpatialCoords,
 )
+from explorer.data.images import (
+    SampleImage,
+    cutoffs_for,
+    in_memory_pyramid,
+    scanpy_affine,
+    to_rgb8,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -65,6 +72,7 @@ class AnnDataReader:
         self.n_obs = len(self.obs_names())
         self.n_vars = len(self.var_names())
         self._warned_scan = False
+        self._images: dict[str, SampleImage | None] = {}
 
     @classmethod
     def open_h5ad(cls, path: Path) -> AnnDataReader:
@@ -296,23 +304,77 @@ class AnnDataReader:
         Raises:
             KeyError: If there is no such sample.
         """
-        if sample not in self.samples():
-            raise KeyError(f"{self.path}: no spatial sample {sample!r}")
-        if not self._has_uns_spatial:
+        library = self._library(sample)
+        if library is None or "scalefactors" not in library:
             return {}
-        libraries = self.root["uns"]["spatial"]
-        key = sample if sample in libraries else None
-        if key is None and len(libraries) == 1 and len(self.samples()) == 1:
-            key = next(iter(libraries.keys()))
-        if key is None or "scalefactors" not in libraries[key]:
-            return {}
-        group = libraries[key]["scalefactors"]
+        group = library["scalefactors"]
         found: dict[str, float] = {}
         for name in group:
             value = np.asarray(group[name][()])
             if value.shape == () and np.issubdtype(value.dtype, np.number):
                 found[str(name)] = float(value)
         return found
+
+    def image(self, sample: str) -> SampleImage | None:
+        """Return the tissue image stored the scanpy way, as a pyramid.
+
+        The image is ``uns["spatial"][sample]["images"]["hires"]`` (else
+        ``lowres``). It is placed by an explicit ``image_affine`` (sample to
+        pixel index) when the entry has one, else by the matching
+        ``tissue_<name>_scalef``. An image that cannot be placed is ignored.
+
+        Args:
+            sample: A name from ``samples``.
+
+        Returns:
+            The image, its levels built in memory; None when there is none.
+
+        Raises:
+            KeyError: If there is no such sample.
+        """
+        if sample not in self._images:
+            self._images[sample] = self._read_image(sample)
+        return self._images[sample]
+
+    def _read_image(self, sample: str) -> SampleImage | None:
+        library = self._library(sample)
+        if library is None or "images" not in library:
+            return None
+        found = [n for n in ("hires", "lowres") if n in library["images"]]
+        if not found:
+            return None
+        name = found[0]
+        if "image_affine" in library:
+            index_affine = np.asarray(library["image_affine"][()], dtype=np.float64)
+        else:
+            scale = self.scalefactors(sample).get(f"tissue_{name}_scalef")
+            if scale is None:
+                logger.warning(
+                    "%s: sample %r has a %s image but no tissue_%s_scalef to place it",
+                    self.path,
+                    sample,
+                    name,
+                    name,
+                )
+                return None
+            index_affine = np.array([[scale, 0.0, 0.0], [0.0, scale, 0.0]])
+        pixels = np.asarray(library["images"][name][()])
+        cutoffs = cutoffs_for(pixels)
+        levels = in_memory_pyramid(to_rgb8(pixels, cutoffs))
+        return SampleImage(levels, scanpy_affine(index_affine), cutoffs, name)
+
+    def _library(self, sample: str) -> Node | None:
+        """The ``uns["spatial"]`` entry for a sample, if there is one."""
+        if sample not in self.samples():
+            raise KeyError(f"{self.path}: no spatial sample {sample!r}")
+        if not self._has_uns_spatial:
+            return None
+        libraries = self.root["uns"]["spatial"]
+        if sample in libraries:
+            return libraries[sample]
+        if len(libraries) == 1 and len(self.samples()) == 1:
+            return libraries[next(iter(libraries.keys()))]
+        return None
 
     @property
     def _has_uns_spatial(self) -> bool:

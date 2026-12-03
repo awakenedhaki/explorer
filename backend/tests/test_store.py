@@ -158,7 +158,7 @@ def test_manifest_and_lod_order(source_dir: Path) -> None:
     with open_dataset(source) as reader:
         out = write_store(reader, default_output(source))
     manifest = json.loads((out / "manifest.json").read_text())
-    assert manifest["schema_version"] == 1
+    assert manifest["schema_version"] == 2
     assert manifest["source_path"] == str(source.resolve())
     assert manifest["source_checksum"] == fast_checksum(source)
     assert manifest["package_version"] == __version__

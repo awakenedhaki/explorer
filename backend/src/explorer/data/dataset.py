@@ -12,6 +12,8 @@ from typing import Literal, Protocol
 
 import numpy as np
 
+from explorer.data.images import SampleImage
+
 MAX_CATEGORIES = 1_000
 """String columns with more distinct values than this cannot be coloured."""
 
@@ -127,6 +129,10 @@ class Dataset(Protocol):
 
     def scalefactors(self, sample: str) -> dict[str, float]:
         """Return a sample's 10x scale factors; empty when there are none."""
+        ...
+
+    def image(self, sample: str) -> SampleImage | None:
+        """Return a sample's tissue image as a pyramid, or None."""
         ...
 
     def expression(self, gene: str, layer: str | None = None) -> np.ndarray:

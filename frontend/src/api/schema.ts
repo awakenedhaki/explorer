@@ -224,6 +224,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/images/{sample}/info": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Image Info
+         * @description A sample's image pyramid: levels, tile size and the affine to the sample.
+         */
+        get: operations["image_info_api_images__sample__info_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/images/{sample}/tiles/{level}/{col}/{row}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Image Tile
+         * @description One 256-pixel tile, JPEG at quality 90, smaller at the image edges.
+         */
+        get: operations["image_tile_api_images__sample__tiles__level___col___row__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/select": {
         parameters: {
             query?: never;
@@ -516,6 +556,43 @@ export interface components {
             status: "ok";
             /** Version */
             version: string;
+        };
+        /**
+         * ImageInfo
+         * @description A sample's image pyramid, finest level first.
+         *
+         *     ``to_sample`` is the 3 x 3 affine from level-0 pixel edges (pixel
+         *     ``(col, row)`` spans ``[col, col + 1) x [row, row + 1)``) to the sample's
+         *     coordinates. ``cutoffs`` are the values mapped to 0 and 255 when the
+         *     source image had more than 8 bits.
+         */
+        ImageInfo: {
+            /** Sample */
+            sample: string;
+            /** Source */
+            source: string;
+            /** Tile Size */
+            tile_size: number;
+            /** Levels */
+            levels: components["schemas"]["ImageLevelInfo"][];
+            /** To Sample */
+            to_sample: number[][];
+            /** Cutoffs */
+            cutoffs: number[] | null;
+        };
+        /**
+         * ImageLevelInfo
+         * @description One level: its size, and level-0 pixels per pixel along x and y.
+         */
+        ImageLevelInfo: {
+            /** Width */
+            width: number;
+            /** Height */
+            height: number;
+            /** Scale X */
+            scale_x: number;
+            /** Scale Y */
+            scale_y: number;
         };
         /**
          * JobStatus
@@ -983,6 +1060,71 @@ export interface operations {
                 };
                 content: {
                     "application/octet-stream": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    image_info_api_images__sample__info_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sample: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImageInfo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    image_tile_api_images__sample__tiles__level___col___row__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sample: string;
+                level: number;
+                col: number;
+                row: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A JPEG tile. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
                 };
             };
             /** @description Validation Error */

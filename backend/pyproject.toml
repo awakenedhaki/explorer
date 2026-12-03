@@ -24,6 +24,7 @@ dependencies = [
     "h5py",
     "numpy",
     "pandas",
+    "pillow>=11",
     "platformdirs",
     "scipy",
     "shapely>=2.1",

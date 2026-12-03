@@ -97,6 +97,9 @@ def _secured_routes() -> list[tuple[str, str]]:
         "gene": "MT-CO1",
         "index": "0",
         "job_id": "unknown",
+        "level": "0",
+        "col": "0",
+        "row": "0",
     }
     routes = []
     for path, operations in schema["paths"].items():
@@ -121,7 +124,8 @@ def test_every_other_route_needs_the_token(
     assert response.status_code == 401
     assert response.headers["www-authenticate"] == "Bearer"
     body = BODIES.get(url)
-    expected = 404 if url.startswith("/api/jobs/") else 200  # no such job
+    # No such job; the small fixture has no tissue image.
+    expected = 404 if url.startswith(("/api/jobs/", "/api/images/")) else 200
     assert client.request(method, url, headers=AUTH, json=body).status_code == expected
 
 
