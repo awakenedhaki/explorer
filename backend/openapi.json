@@ -1683,6 +1683,10 @@
           "radius": {
             "type": "number",
             "title": "Radius"
+          },
+          "has_image": {
+            "type": "boolean",
+            "title": "Has Image"
           }
         },
         "type": "object",
@@ -1693,10 +1697,11 @@
           "bounds",
           "units",
           "microns_per_unit",
-          "radius"
+          "radius",
+          "has_image"
         ],
         "title": "SampleInfo",
-        "description": "How to draw one spatial sample.\n\n``bounds`` is ``[x_min, y_min, x_max, y_max]``; ``radius`` is a\nsuggested point radius in coordinate units. ``units`` is ``\"µm\"`` when\n``microns_per_unit`` is known, otherwise ``\"units\"``."
+        "description": "How to draw one spatial sample.\n\n``bounds`` is ``[x_min, y_min, x_max, y_max]``; ``radius`` is a\nsuggested point radius in coordinate units. ``units`` is ``\"µm\"`` when\n``microns_per_unit`` is known, otherwise ``\"units\"``. ``has_image`` says\nwhether ``/api/images/{sample}`` has a tissue image."
       },
       "Selection": {
         "properties": {

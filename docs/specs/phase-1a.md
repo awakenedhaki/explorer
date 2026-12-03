@@ -368,6 +368,15 @@ Branch `p1/12-image-underlay`. Depends on P1-09; can run in parallel with P1-10 
 
 **Done when.** Alignment is within 1 pixel on the fixture, and the prepared Visium fixture shows its tissue image.
 
+As built (P1-12):
+
+- Image coordinates are pixel edges (pixel `(col, row)` spans `[col, col + 1)`); the manifest's `to_sample` is 3 x 3, and each level records its scale to level 0. Scanpy-style images are shifted half a pixel, because scanpy puts pixel centres at whole numbers. A sample's `image_affine` (sample to pixel index), as the fixtures carry, is used when present; otherwise `tissue_hires_scalef` (or lowres). SpatialData images are `<region>_hires_image`, `_full_image` or `_lowres_image`, or the store's only image, with intrinsic coordinates taken as pixel edges; this has not been checked against a real Xenium or Visium store.
+- Images with more than three channels show the first channel as grey.
+- The tile route is `GET /api/images/{sample}/tiles/{level}/{col}/{row}`, level 0 the finest. `GET /api/spatial/{sample}/info` gains `has_image`, so the interface asks for image information only when there is an image.
+- The interface's `TileLayer` uses its own tileset (tiles are chosen in image-pixel space through the inverse affine) and sets the image's extent, without which `TileLayer` draws nothing below zoom 0. The image toggle and opacity slider are in the left panel.
+- No vendor Visium fixture exists yet, so the prepared synthetic spots fixture stands in for "the prepared Visium fixture". Alignment on it, scaled and rotated, is within 0.51 image pixels at full resolution.
+- Stores written before this step (schema 1) must be prepared again.
+
 ### P1-13 Sessions and export
 
 Branch `p1/13-session-export`. Depends on P1-11 and P1-12. Covers P1-F17, P1-F18, P1-F19.

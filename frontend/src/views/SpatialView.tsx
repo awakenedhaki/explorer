@@ -13,6 +13,7 @@ import { scaleBar } from '../lib/scalebar';
 import { useDataset } from '../state/dataset';
 import { useSpatial } from '../state/spatial';
 import { useView, type Camera } from '../state/view';
+import { imageLayer } from './imageLayer';
 import { useFittedCamera } from './useFittedCamera';
 
 // y points down, so tissue appears as in its image.
@@ -27,6 +28,7 @@ export function SpatialView(maximising: Maximising) {
   // Select the stable array; `?? []` in a selector makes a new one each render.
   const samples = useDataset((s) => s.info?.samples) ?? NO_SAMPLES;
   const { sample, info, coords, positions, colours, cells, visible, camera, error } = useSpatial();
+  const { image, showImage, imageOpacity } = useSpatial();
   const { setSample, setCamera, markFrame } = useSpatial();
   const setHover = useView((s) => s.setHover);
   const { ref, reset } = useFittedCamera(coords, setCamera);
@@ -45,7 +47,7 @@ export function SpatialView(maximising: Maximising) {
   }, [positions, colours, visible]);
 
   // Spots and bins are sized in tissue units, so they keep their true size.
-  const layers =
+  const points =
     data && info
       ? [
           new ScatterplotLayer({
@@ -64,6 +66,9 @@ export function SpatialView(maximising: Maximising) {
           }),
         ]
       : [];
+
+  // The tissue image, when there is one, goes under the points.
+  const layers = [...(image && showImage ? [imageLayer(image, imageOpacity)] : []), ...points];
 
   const onHover = (picked: PickingInfo) =>
     setHover(

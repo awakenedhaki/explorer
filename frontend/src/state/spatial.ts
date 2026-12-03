@@ -2,6 +2,7 @@ import { create } from 'zustand';
 
 import { api, fetchArray } from '../api/client';
 import type { components } from '../api/schema';
+import type { ImageInfo } from '../lib/imageTiles';
 import { computeColours } from '../lib/colourer';
 import type { Camera } from './view';
 import { useView } from './view';
@@ -24,11 +25,17 @@ interface SpatialState {
   /** 1 or 0 per drawn point; null when all are visible. */
   visible: Float32Array | null;
   camera: Camera | null;
+  /** The sample's tissue image; null when it has none. */
+  image: ImageInfo | null;
+  showImage: boolean;
+  imageOpacity: number;
   /** `performance.now()` of the first frame drawn with colours. */
   firstFrameAt: number | null;
   error: string | null;
   setSample: (name: string) => Promise<void>;
   setCamera: (camera: Camera) => void;
+  setShowImage: (show: boolean) => void;
+  setImageOpacity: (opacity: number) => void;
   markFrame: () => void;
 }
 
@@ -73,6 +80,9 @@ export const useSpatial = create<SpatialState>((set, get) => {
     cells: null,
     visible: null,
     camera: null,
+    image: null,
+    showImage: true,
+    imageOpacity: 1,
     firstFrameAt: null,
     error: null,
 
@@ -85,12 +95,16 @@ export const useSpatial = create<SpatialState>((set, get) => {
           fetchArray('/api/spatial/{sample}/indices', { path }),
           api.GET('/api/spatial/{sample}/info', { params: { path } }),
         ]);
+        const image = info.data?.has_image
+          ? await api.GET('/api/images/{sample}/info', { params: { path } })
+          : { data: undefined };
         if (get().sample !== name) return;
         if (info.data === undefined) throw new Error(`no information for sample ${name}`);
         set({
           coords: coords.data as Float32Array,
           indices: indices.data as Int32Array,
           info: info.data,
+          image: image.data ?? null,
           colours: null,
           positions: null,
           cells: null,
@@ -101,6 +115,8 @@ export const useSpatial = create<SpatialState>((set, get) => {
       }
     },
     setCamera: (camera) => set({ camera }),
+    setShowImage: (showImage) => set({ showImage }),
+    setImageOpacity: (imageOpacity) => set({ imageOpacity }),
     markFrame: () => {
       if (get().firstFrameAt === null && get().colours !== null) {
         set({ firstFrameAt: performance.now() });

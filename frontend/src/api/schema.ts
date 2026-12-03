@@ -673,7 +673,8 @@ export interface components {
          *
          *     ``bounds`` is ``[x_min, y_min, x_max, y_max]``; ``radius`` is a
          *     suggested point radius in coordinate units. ``units`` is ``"µm"`` when
-         *     ``microns_per_unit`` is known, otherwise ``"units"``.
+         *     ``microns_per_unit`` is known, otherwise ``"units"``. ``has_image`` says
+         *     whether ``/api/images/{sample}`` has a tissue image.
          */
         SampleInfo: {
             /** Sample */
@@ -696,6 +697,8 @@ export interface components {
             microns_per_unit: number | null;
             /** Radius */
             radius: number;
+            /** Has Image */
+            has_image: boolean;
         };
         /**
          * Selection

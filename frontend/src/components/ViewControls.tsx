@@ -1,6 +1,7 @@
-import { Dropdown, Slider } from '@carbon/react';
+import { Dropdown, Slider, Toggle } from '@carbon/react';
 
 import { useDataset } from '../state/dataset';
+import { useSpatial } from '../state/spatial';
 import { useView } from '../state/view';
 import { ContinuousLegend } from './ContinuousLegend';
 import { GeneSearch } from './GeneSearch';
@@ -60,9 +61,37 @@ export function ViewControls() {
         value={opacity}
         onChange={({ value }) => setOpacity(value)}
       />
+      <ImageControls />
       <SelectionPanel />
       <Legend />
       <ContinuousLegend />
     </div>
+  );
+}
+
+/** Show or hide the tissue image, and set its opacity. */
+function ImageControls() {
+  const { image, showImage, imageOpacity, setShowImage, setImageOpacity } = useSpatial();
+  if (image === null) return null;
+  return (
+    <fieldset className="image-controls" aria-label="Tissue image">
+      <Toggle
+        id="show-image"
+        size="sm"
+        labelText={`Tissue image (${image.source})`}
+        toggled={showImage}
+        onToggle={setShowImage}
+      />
+      <Slider
+        id="image-opacity"
+        labelText="Image opacity"
+        min={0}
+        max={1}
+        step={0.05}
+        value={imageOpacity}
+        disabled={!showImage}
+        onChange={({ value }) => setImageOpacity(value)}
+      />
+    </fieldset>
   );
 }

@@ -45,3 +45,7 @@ All notable changes to this project are recorded here. The format follows
   selections (AUC and differences in mean and detection, no p-values)
   that runs as a cancellable job with progress and a fixed caveat; CSV
   export (P1-11).
+- Tissue image under the spatial view: `prepare` writes an 8-bit image
+  pyramid and its placement (store schema 2; prepare older stores again);
+  tiles align rotated and scaled images to the spots; a toggle and opacity
+  slider (P1-12).

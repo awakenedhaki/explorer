@@ -96,7 +96,8 @@ class SampleInfo(BaseModel):
 
     ``bounds`` is ``[x_min, y_min, x_max, y_max]``; ``radius`` is a
     suggested point radius in coordinate units. ``units`` is ``"µm"`` when
-    ``microns_per_unit`` is known, otherwise ``"units"``.
+    ``microns_per_unit`` is known, otherwise ``"units"``. ``has_image`` says
+    whether ``/api/images/{sample}`` has a tissue image.
     """
 
     sample: str
@@ -106,6 +107,7 @@ class SampleInfo(BaseModel):
     units: Literal["µm", "units"]
     microns_per_unit: float | None
     radius: float
+    has_image: bool
 
 
 def describe_sample(ds: Dataset, sample: str) -> SampleInfo:
@@ -128,6 +130,7 @@ def describe_sample(ds: Dataset, sample: str) -> SampleInfo:
         units="units" if info.microns_per_unit is None else "µm",
         microns_per_unit=info.microns_per_unit,
         radius=info.radius,
+        has_image=ds.image(sample) is not None,
     )
 
 
