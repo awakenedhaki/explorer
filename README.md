@@ -7,8 +7,28 @@ your own machine. Source data is never written.
 `explorer` is a placeholder for the package and command name until a name is
 chosen.
 
-**Status:** early development. Nothing here is usable yet. Version 0.1.0 will
-be the explorer; 0.2.0 adds the analysis workflow.
+![The interface: an embedding beside the tissue positions of the same cells](docs/guide/images/interface.png)
+
+**Status:** the explorer works from source and will be released as version
+0.1.0. Version 0.2.0 adds the analysis workflow.
+
+## Quick start
+
+Until the first release, run it from a copy of this repository. This needs
+[uv](https://docs.astral.sh/uv/) and Node.js 22.
+
+```sh
+export IBM_TELEMETRY_DISABLED=true   # Carbon's packages report installs otherwise
+uv sync
+npm --prefix frontend ci
+npm --prefix frontend run build
+uv run explorer prepare my_data.h5ad           # writes my_data.explorer.zarr
+uv run explorer launch my_data.explorer.zarr   # opens your browser
+```
+
+It reads AnnData (`.h5ad`, `.zarr`) and SpatialData (`.zarr`) files. The
+[user guide](docs/guide/index.md) covers preparing data, the interface,
+selections, sessions and export, and converting objects from R.
 
 ## Development
 
@@ -32,7 +52,9 @@ npm --prefix frontend run dev        # then open the printed address with ?token
 
 See [CLAUDE.md](CLAUDE.md) for conventions, [docs/phase-1-brief.md](docs/phase-1-brief.md)
 for the current plan, and [docs/specs/](docs/specs/) for the step-by-step specs.
+`uv run --group docs mkdocs serve` shows the user guide as it is edited.
 
 ## Licence
 
-GPL-3.0-or-later. See [LICENSE](LICENSE).
+GPL-3.0-or-later. See [LICENSE](LICENSE). The built interface includes
+`THIRD_PARTY_NOTICES.txt`, with the licences of the packages bundled into it.

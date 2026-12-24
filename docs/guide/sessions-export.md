@@ -1,0 +1,58 @@
+# Sessions and export
+
+## Sessions
+
+Explorer saves your work about 5 seconds after each change: the views,
+colouring, filters, current selection and saved sets. The next time you open the
+same dataset it offers to restore them.
+
+If you choose **Start fresh**, your next change replaces the saved session. To
+keep a session, use **Download session** first. **Open session** loads such a
+file.
+
+A session belongs to one dataset, recognised by its contents, so it still works
+if the file is moved, and for both a file and the store prepared from it. A
+session from another dataset is refused.
+
+Sessions are kept in your user data directory, never beside your data:
+
+| System | Folder |
+| --- | --- |
+| Linux | `~/.local/share/explorer/sessions` |
+| macOS | `~/Library/Application Support/explorer/sessions` |
+| Windows | `%LOCALAPPDATA%\explorer\sessions` |
+
+Set the environment variable `EXPLORER_DATA_DIR` to use another folder in place
+of `explorer`.
+
+## Exporting selections
+
+The download button beside a saved set gives a CSV with one column, `cell_id`.
+**Download all sets** gives one row per cell and a `TRUE` or `FALSE` column per
+set, which joins back to your data:
+
+```python
+import pandas as pd
+
+sets = pd.read_csv("annotations.csv", index_col="cell_id")
+adata.obs = adata.obs.join(sets)
+```
+
+```r
+sets <- read.csv("annotations.csv", row.names = "cell_id", check.names = FALSE)
+colData(sce) <- cbind(colData(sce), sets[colnames(sce), , drop = FALSE])
+```
+
+Here `annotations.csv` stands for the downloaded file, which is named after your
+dataset.
+
+## Exporting figures
+
+The image button in a view's header exports it with its title, legend and scale
+bar, as it is currently framed and coloured.
+
+- **PNG** at 1×, 2× or 4×. Use 4× for print.
+- **SVG** has the text, legend and scale bar as editable shapes and the cells as
+  an embedded image, so the file stays small however many cells there are.
+
+Figures use the light or dark colours you see on screen.

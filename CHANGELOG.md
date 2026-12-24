@@ -59,8 +59,13 @@ All notable changes to this project are recorded here. The format follows
   changed, draws a fixed random sample when zoomed out and every cell in view
   when zoomed in, and says which. Selections, summaries and exported figures
   always use every cell (P1-14).
+- A user guide, including how to convert Seurat and SingleCellExperiment
+  objects, and licence notices for the packages bundled into the interface
+  (P1-15).
 
 ### Fixed
 
+- `explorer info` no longer crashes on a file whose expression values are only
+  in layers; it says that there is no main matrix.
 - A dataset with spatial coordinates but no embedding now draws, colours and
   selects its cells; before, only the tissue image showed.

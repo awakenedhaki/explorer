@@ -28,3 +28,6 @@ benchmarks/fixtures/large.h5ad
 benchmarks/fixtures/xlarge.h5ad
 benchmarks/fixtures/*.tmp
 benchmarks/fixtures/*.explorer.zarr/
+
+# User guide build
+/site/

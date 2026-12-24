@@ -107,6 +107,7 @@ jobs:
         run: |
           "$EXPLORER_CMD" --version
           "$EXPLORER_CMD" info benchmarks/fixtures/small.h5ad
+          python -m zipfile -l dist/*.whl | grep THIRD_PARTY_NOTICES.txt
       - uses: actions/setup-node@v4
         with:
           node-version: 22
