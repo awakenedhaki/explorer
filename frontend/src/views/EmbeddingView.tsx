@@ -1,21 +1,17 @@
 import { Dropdown, IconButton } from '@carbon/react';
 import { Reset } from '@carbon/icons-react';
-import { OrthographicView, type PickingInfo } from '@deck.gl/core';
-import { ScatterplotLayer } from '@deck.gl/layers';
-import { DataFilterExtension } from '@deck.gl/extensions';
+import type { PickingInfo } from '@deck.gl/core';
 import DeckGL, { type DeckGLRef } from '@deck.gl/react';
 import { useMemo, useRef } from 'react';
 
+import { ExportMenu } from '../components/ExportMenu';
 import { MaximiseButton, type Maximising } from '../components/MaximiseButton';
 import { SelectionOverlay } from '../components/SelectionOverlay';
 import { Tooltip } from '../components/Tooltip';
 import { useDataset } from '../state/dataset';
 import { useView, type Camera } from '../state/view';
+import { embeddingLayers, pointData, VIEWS } from './layers';
 import { useFittedCamera } from './useFittedCamera';
-
-// y points up, as in scanpy plots.
-const FILTER = new DataFilterExtension({ filterSize: 1 });
-const VIEW = new OrthographicView({ id: 'embedding', flipY: false });
 
 /** A WebGL scatter of one stored embedding, fed binary attributes. */
 export function EmbeddingView(maximising: Maximising) {
@@ -23,38 +19,11 @@ export function EmbeddingView(maximising: Maximising) {
   const { embedding, coords, positions, order, colours, visible, pointSize, camera, setCamera } =
     useView();
   const { fit, setEmbedding, setHover, markFrame } = useView();
-  const { ref, reset } = useFittedCamera(coords, fit, setCamera);
+  const { ref, size, reset } = useFittedCamera(coords, fit, setCamera);
   const deck = useRef<DeckGLRef>(null);
 
-  const data = useMemo(() => {
-    if (!positions || !colours || positions.length / 2 !== colours.length / 4) return null;
-    return {
-      length: positions.length / 2,
-      attributes: {
-        getPosition: { value: positions, size: 2 },
-        getFillColor: { value: colours, size: 4 },
-        ...(visible ? { getFilterValue: { value: visible, size: 1 } } : {}),
-      },
-    };
-  }, [positions, colours, visible]);
-
-  const layers = data
-    ? [
-        new ScatterplotLayer({
-          id: 'cells',
-          data,
-          radiusUnits: 'pixels',
-          getRadius: pointSize,
-          stroked: false,
-          pickable: true,
-          // Hidden categories are left out of drawing and picking.
-          extensions: [FILTER],
-          getFilterValue: 1,
-          filterRange: [0.5, 1],
-          parameters: { depthCompare: 'always' },
-        }),
-      ]
-    : [];
+  const data = useMemo(() => pointData(positions, colours, visible), [positions, colours, visible]);
+  const layers = embeddingLayers(data, pointSize);
 
   // Points may be drawn in another order; picking returns the drawn position.
   const onHover = (picked: PickingInfo) =>
@@ -86,13 +55,14 @@ export function EmbeddingView(maximising: Maximising) {
         <IconButton kind="ghost" size="sm" label="Reset view" align="left" onClick={reset}>
           <Reset />
         </IconButton>
+        <ExportMenu view="embedding" size={size} />
         <MaximiseButton view="embedding" {...maximising} />
       </div>
       <div className="view-canvas" ref={ref} data-testid="embedding-canvas">
         {camera && (
           <DeckGL
             ref={deck}
-            views={VIEW}
+            views={VIEWS.embedding}
             viewState={camera}
             onViewStateChange={({ viewState: next }) => {
               const { target, zoom } = next as Camera;

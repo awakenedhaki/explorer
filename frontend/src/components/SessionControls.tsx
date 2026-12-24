@@ -48,7 +48,7 @@ export function SessionError() {
       className="session-error"
       kind="error"
       lowContrast
-      title="Session"
+      title="Error"
       subtitle={error}
       onCloseButtonClick={() => useSession.setState({ error: null })}
     />

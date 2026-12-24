@@ -94,6 +94,7 @@ All routes sit under `/api` and require the header `Authorization: Bearer <token
 | `POST /api/summaries/rank` | Exploratory ranking between two selections |
 | `GET /api/images/{sample}/{level}/{x}/{y}` | One image tile |
 | `GET` and `PUT /api/session` | The session file |
+| `POST /api/export/cells` and `/annotations` | Selection sets as CSV (P1-13) |
 
 Selections travel in request bodies as `uint32` index arrays.
 
@@ -395,6 +396,17 @@ Branch `p1/13-session-export`. Depends on P1-11 and P1-12. Covers P1-F17, P1-F18
 **Tests.** Session round trip with `hypothesis`; bitmask encoding; checksum mismatch. S7: the source's checksum and full file hash are identical before and after a scripted session that uses every export. Playwright: save, reload, restore, then compare camera, colouring and sets through the test hook; exported CSV equals the backend's cell names for that set.
 
 **Done when.** Reloading a session reproduces the view, and S7 passes.
+
+As built (P1-13):
+
+- `GET /api/session` returns null when nothing is saved. `PUT` refuses another dataset's session with status 409 and both checksums, and stamps the package version and the time. `EXPLORER_DATA_DIR` moves the user data directory, which tests use.
+- A session also holds the current selection, the image toggle and its opacity. Unknown fields and other schema versions are refused.
+- The interface writes and reads the bitmasks itself (zlib through `CompressionStream`), so a session of 1 million cells stays small. The export routes, `POST /api/export/cells` and `POST /api/export/annotations`, take the same bitmasks.
+- Nothing is saved until the user answers the offered session, or for the first view alone. Starting fresh replaces the saved session at the next change, and the dialog says so. Changes in the last 5 s before the page closes are not saved.
+- Annotations are written as `TRUE` and `FALSE`, which pandas and R both read as booleans. Two sets with the same name are refused with a message.
+- A prepared store has its source's checksum, so a session moves between the two. The store holds one layer, so a session that colours by another reports that it could not be restored in full.
+- Figures are drawn again off screen, larger rather than denser, so the tissue image comes from a suitable pyramid level. PNG and SVG share one layout; a PNG has the legend, scale bar and title too. The points inside an SVG are drawn at 2×. Figures follow the light or dark theme. Text falls back to Helvetica or Arial where IBM Plex Sans is not installed. A spatial figure's legend counts only the sample's cells.
+- The step is split over three pull requests (backend; sessions and CSV in the interface; figures) because it passed 600 hand-written lines.
 
 ### P1-14 Performance
 

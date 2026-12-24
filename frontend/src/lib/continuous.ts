@@ -181,3 +181,17 @@ export function formatValue(value: number): string {
   if (Number.isNaN(value)) return 'missing';
   return String(Number(value.toPrecision(4)));
 }
+
+/** Counts of cells beyond the range, at zero and missing, for the legend. */
+export function tallies(values: Float32Array | null, max: number | undefined) {
+  let above = 0;
+  let zeros = 0;
+  let missing = 0;
+  if (values === null || max === undefined) return { above, zeros, missing };
+  for (const v of values) {
+    if (Number.isNaN(v)) missing++;
+    else if (v === 0) zeros++;
+    else if (v > max) above++;
+  }
+  return { above, zeros, missing };
+}

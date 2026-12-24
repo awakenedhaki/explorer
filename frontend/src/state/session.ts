@@ -38,6 +38,8 @@ interface SessionState {
   open: (file: File) => Promise<void>;
   exportSet: (set: SelectionSet) => Promise<void>;
   exportSets: () => Promise<void>;
+  /** Run an action, showing its error if it fails. */
+  attempt: (action: () => Promise<unknown>) => Promise<void>;
 }
 
 function message(error: unknown): string {
@@ -177,6 +179,7 @@ export const useSession = create<SessionState>((set, get) => {
     offered: null,
     savedAt: null,
     error: null,
+    attempt,
 
     start: () =>
       attempt(async () => {

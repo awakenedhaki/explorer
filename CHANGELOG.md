@@ -53,3 +53,5 @@ All notable changes to this project are recorded here. The format follows
   change to the user data directory, are offered at the next launch of the
   same dataset, and download and open as files; another dataset's session is
   refused. Selection sets export as CSV, one set or all (P1-13).
+- Either view exports as a figure, PNG at 1×, 2× or 4× or SVG, with its
+  title, legend and scale bar (P1-13).

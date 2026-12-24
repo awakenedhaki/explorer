@@ -2,7 +2,7 @@ import { Button, Dropdown, NumberInput, Toggle } from '@carbon/react';
 import { useMemo } from 'react';
 
 import { COLOUR_MAPS, cssGradient, type ColourMap } from '../lib/colourmaps';
-import { formatValue, zeroColour } from '../lib/continuous';
+import { formatValue, tallies, zeroColour } from '../lib/continuous';
 import { MISSING } from '../lib/palettes';
 import { useView } from '../state/view';
 
@@ -12,27 +12,14 @@ function Swatch({ rgb }: { rgb: readonly number[] }) {
   return <span className="swatch" style={{ background: `rgb(${rgb.join(',')})` }} aria-hidden />;
 }
 
-/** Counts of cells beyond the range, at zero and missing, for the legend. */
-function useTallies(values: Float32Array | null, max: number | undefined) {
-  return useMemo(() => {
-    let above = 0;
-    let zeros = 0;
-    let missing = 0;
-    if (values === null || max === undefined) return { above, zeros, missing };
-    for (const v of values) {
-      if (Number.isNaN(v)) missing++;
-      else if (v === 0) zeros++;
-      else if (v > max) above++;
-    }
-    return { above, zeros, missing };
-  }, [values, max]);
-}
-
 /** Colour bar, range, colour map and zero handling for continuous colouring. */
 export function ContinuousLegend() {
   const { colourBy, colourKind, layer, values, colourMap, shownRange, zerosGrey, dark } = useView();
   const { setColourMap, setRange, setZerosGrey } = useView();
-  const { above, zeros, missing } = useTallies(values, shownRange?.max);
+  const { above, zeros, missing } = useMemo(
+    () => tallies(values, shownRange?.max),
+    [values, shownRange?.max],
+  );
   if (colourBy === null || values === null || shownRange === null) return null;
   const source =
     colourKind === 'gene' ? `${colourBy}, ${layer ?? 'main matrix'}` : `${colourBy} (cell column)`;

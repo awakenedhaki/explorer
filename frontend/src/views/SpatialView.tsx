@@ -1,11 +1,10 @@
 import { Dropdown, IconButton } from '@carbon/react';
 import { Reset } from '@carbon/icons-react';
-import { OrthographicView, type PickingInfo } from '@deck.gl/core';
-import { ScatterplotLayer } from '@deck.gl/layers';
-import { DataFilterExtension } from '@deck.gl/extensions';
+import type { PickingInfo } from '@deck.gl/core';
 import DeckGL, { type DeckGLRef } from '@deck.gl/react';
 import { useMemo, useRef } from 'react';
 
+import { ExportMenu } from '../components/ExportMenu';
 import { MaximiseButton, type Maximising } from '../components/MaximiseButton';
 import { SelectionOverlay } from '../components/SelectionOverlay';
 import { Tooltip } from '../components/Tooltip';
@@ -13,12 +12,8 @@ import { scaleBar } from '../lib/scalebar';
 import { useDataset } from '../state/dataset';
 import { useSpatial } from '../state/spatial';
 import { useView, type Camera } from '../state/view';
-import { imageLayer } from './imageLayer';
+import { pointData, spatialLayers, VIEWS } from './layers';
 import { useFittedCamera } from './useFittedCamera';
-
-// y points down, so tissue appears as in its image.
-const FILTER = new DataFilterExtension({ filterSize: 1 });
-const VIEW = new OrthographicView({ id: 'spatial', flipY: true });
 
 const NO_SAMPLES: string[] = [];
 const KIND_LABEL = { spots: 'spots', bins: 'bins', cells: 'cells' } as const;
@@ -31,44 +26,11 @@ export function SpatialView(maximising: Maximising) {
   const { image, showImage, imageOpacity } = useSpatial();
   const { fit, setSample, setCamera, markFrame } = useSpatial();
   const setHover = useView((s) => s.setHover);
-  const { ref, reset } = useFittedCamera(coords, fit, setCamera);
+  const { ref, size, reset } = useFittedCamera(coords, fit, setCamera);
   const deck = useRef<DeckGLRef>(null);
 
-  const data = useMemo(() => {
-    if (!positions || !colours || positions.length / 2 !== colours.length / 4) return null;
-    return {
-      length: positions.length / 2,
-      attributes: {
-        getPosition: { value: positions, size: 2 },
-        getFillColor: { value: colours, size: 4 },
-        ...(visible ? { getFilterValue: { value: visible, size: 1 } } : {}),
-      },
-    };
-  }, [positions, colours, visible]);
-
-  // Spots and bins are sized in tissue units, so they keep their true size.
-  const points =
-    data && info
-      ? [
-          new ScatterplotLayer({
-            id: 'points',
-            data,
-            radiusUnits: 'common',
-            getRadius: info.radius,
-            radiusMinPixels: 0.5,
-            stroked: false,
-            pickable: true,
-            // Hidden categories are left out of drawing and picking.
-            extensions: [FILTER],
-            getFilterValue: 1,
-            filterRange: [0.5, 1],
-            parameters: { depthCompare: 'always' },
-          }),
-        ]
-      : [];
-
-  // The tissue image, when there is one, goes under the points.
-  const layers = [...(image && showImage ? [imageLayer(image, imageOpacity)] : []), ...points];
+  const data = useMemo(() => pointData(positions, colours, visible), [positions, colours, visible]);
+  const layers = spatialLayers(data, info, showImage ? image : null, imageOpacity);
 
   const onHover = (picked: PickingInfo) =>
     setHover(
@@ -98,6 +60,7 @@ export function SpatialView(maximising: Maximising) {
             <IconButton kind="ghost" size="sm" label="Reset view" align="left" onClick={reset}>
               <Reset />
             </IconButton>
+            <ExportMenu view="spatial" size={size} />
           </>
         )}
         <MaximiseButton view="spatial" {...maximising} />
@@ -109,7 +72,7 @@ export function SpatialView(maximising: Maximising) {
           {camera && (
             <DeckGL
               ref={deck}
-              views={VIEW}
+              views={VIEWS.spatial}
               viewState={camera}
               onViewStateChange={({ viewState: next }) => {
                 const { target, zoom } = next as Camera;

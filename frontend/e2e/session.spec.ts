@@ -7,6 +7,7 @@ import AxeBuilder from '@axe-core/playwright';
 // Not from './test', which hides sessions.
 import { expect, test, type Download, type Page } from '@playwright/test';
 
+import { MARGIN, TITLE_HEIGHT } from '../src/lib/figure';
 import { TOKEN } from '../playwright.config';
 import { serve, type Server } from './serve';
 
@@ -86,6 +87,29 @@ async function saveDownload(download: Download) {
   await download.saveAs(file);
   return file;
 }
+
+async function exportFigure(page: Page, view: string, format: string) {
+  await page.getByRole('button', { name: `Export the ${view} view` }).click();
+  const downloading = page.waitForEvent('download');
+  await page.getByRole('menuitem', { name: format }).click();
+  return saveDownload(await downloading);
+}
+
+/** Decode a PNG, and read the pixel at each point. */
+const pixels = (page: Page, png: Buffer, points: [number, number][]) =>
+  page.evaluate(
+    async ({ base64, points }) => {
+      const blob = await (await fetch(`data:image/png;base64,${base64}`)).blob();
+      const bitmap = await createImageBitmap(blob);
+      const { width, height } = bitmap;
+      const ctx = new OffscreenCanvas(width, height).getContext('2d')!;
+      ctx.drawImage(bitmap, 0, 0);
+      const { data } = ctx.getImageData(0, 0, width, height);
+      const at = ([x, y]: [number, number]) => 4 * (Math.round(y) * width + Math.round(x));
+      return { width, height, colours: points.map((p) => [...data.slice(at(p), at(p) + 3)]) };
+    },
+    { base64: png.toString('base64'), points },
+  );
 
 test('a session autosaves, is offered at the next launch, and restores', async ({ page }) => {
   await open(page);
@@ -183,6 +207,57 @@ test('exports match the backend and leave the source unchanged', async ({ page }
   const inLeft = table.slice(1).filter((row) => row.split(',')[1] === 'TRUE');
   expect(inLeft.map((row) => row.split(',')[0])).toEqual(names);
 
+  for (const view of ['embedding', 'spatial']) {
+    for (const format of ['PNG, 1×', 'PNG, 2×', 'PNG, 4×', 'SVG']) {
+      await exportFigure(page, view, format);
+    }
+  }
+
   expect(sha256(dataset)).toBe(digest);
   expect(readdirSync(folder).filter((name) => !name.startsWith('data-'))).toEqual(['spots.h5ad']);
+});
+
+test('an exported figure shows each spot where it is, in its colour', async ({ page }) => {
+  await open(page);
+  await page.getByRole('button', { name: 'Start fresh' }).click();
+  await page.evaluate(() => window.__explorer!.view().setOpacity(1));
+  await page.waitForFunction(() => window.__explorer!.spatial().colours?.[3] === 255);
+  const box = (await page.getByTestId('spatial-canvas').boundingBox())!;
+  // Every spot's place in the view, in CSS pixels, y pointing down, and its colour.
+  const spots = await page.evaluate(({ width, height }) => {
+    const { positions, colours, camera } = window.__explorer!.spatial();
+    const k = 2 ** camera!.zoom;
+    return Array.from({ length: positions!.length / 2 }, (_, i) => ({
+      x: width / 2 + (positions![2 * i]! - camera!.target[0]) * k,
+      y: height / 2 + (positions![2 * i + 1]! - camera!.target[1]) * k,
+      rgb: [...colours!.slice(4 * i, 4 * i + 3)],
+    }));
+  }, box);
+  expect(spots.length).toBeGreaterThan(100);
+
+  let base = { width: 0, height: 0 };
+  for (const scale of [1, 4]) {
+    const png = readFileSync(await exportFigure(page, 'spatial', `PNG, ${scale}×`));
+    const points = spots.map(({ x, y }): [number, number] => [
+      (MARGIN + x) * scale,
+      (TITLE_HEIGHT + y) * scale,
+    ]);
+    const { width, height, colours } = await pixels(page, png, points);
+    if (scale === 1) base = { width, height };
+    expect([width, height]).toEqual([base.width * scale, base.height * scale]);
+    expect(colours).toEqual(spots.map((s) => s.rgb));
+  }
+
+  const svg = readFileSync(await exportFigure(page, 'spatial', 'SVG'), 'utf8');
+  expect(svg.match(/<image /g)).toHaveLength(1);
+  expect(svg).toContain('spots.h5ad: sample s1</text>');
+  expect(svg).toContain('µm</text>');
+  // The legend counts the sample's cells, not the dataset's.
+  const labels = await page.evaluate(() => {
+    const { categories, codes } = window.__explorer!.view();
+    const drawn = [...window.__explorer!.spatial().indices!].map((cell) => codes![cell]);
+    return categories.map((c, code) => `${c} (${drawn.filter((d) => d === code).length})`);
+  });
+  for (const label of labels) expect(svg).toContain(`>${label}</text>`);
+  await expect(page.locator('.session-error')).toBeHidden();
 });
