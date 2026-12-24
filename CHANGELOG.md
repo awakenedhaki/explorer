@@ -55,6 +55,10 @@ All notable changes to this project are recorded here. The format follows
   refused. Selection sets export as CSV, one set or all (P1-13).
 - Either view exports as a figure, PNG at 1×, 2× or 4× or SVG, with its
   title, legend and scale bar (P1-13).
+- Level of detail: a view with more points than its limit, 2 million unless
+  changed, draws a fixed random sample when zoomed out and every cell in view
+  when zoomed in, and says which. Selections, summaries and exported figures
+  always use every cell (P1-14).
 
 ### Fixed
 

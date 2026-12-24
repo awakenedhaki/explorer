@@ -2,9 +2,10 @@ import { Dropdown, IconButton } from '@carbon/react';
 import { Reset } from '@carbon/icons-react';
 import type { PickingInfo } from '@deck.gl/core';
 import DeckGL, { type DeckGLRef } from '@deck.gl/react';
-import { useMemo, useRef } from 'react';
+import { useRef } from 'react';
 
 import { ExportMenu } from '../components/ExportMenu';
+import { LodBadge } from '../components/LodBadge';
 import { MaximiseButton, type Maximising } from '../components/MaximiseButton';
 import { SelectionOverlay } from '../components/SelectionOverlay';
 import { Tooltip } from '../components/Tooltip';
@@ -12,8 +13,9 @@ import { scaleBar } from '../lib/scalebar';
 import { useDataset } from '../state/dataset';
 import { useSpatial } from '../state/spatial';
 import { useView, type Camera } from '../state/view';
-import { pointData, spatialLayers, VIEWS } from './layers';
+import { spatialLayers, VIEWS } from './layers';
 import { useFittedCamera } from './useFittedCamera';
+import { useLevelOfDetail } from './useLevelOfDetail';
 
 const NO_SAMPLES: string[] = [];
 const KIND_LABEL = { spots: 'spots', bins: 'bins', cells: 'cells' } as const;
@@ -29,13 +31,18 @@ export function SpatialView(maximising: Maximising) {
   const { ref, size, reset } = useFittedCamera(coords, fit, setCamera);
   const deck = useRef<DeckGLRef>(null);
 
-  const data = useMemo(() => pointData(positions, colours, visible), [positions, colours, visible]);
+  const { data, cells: drawnCells } = useLevelOfDetail(
+    'spatial',
+    { positions, colours, visible, cells },
+    camera,
+    size,
+  );
   const layers = spatialLayers(data, info, showImage ? image : null, imageOpacity);
 
   const onHover = (picked: PickingInfo) =>
     setHover(
-      picked.index >= 0 && cells
-        ? { view: 'spatial', index: cells[picked.index] as number, x: picked.x, y: picked.y }
+      picked.index >= 0 && drawnCells
+        ? { view: 'spatial', index: drawnCells[picked.index] as number, x: picked.x, y: picked.y }
         : null,
     );
 
@@ -81,7 +88,7 @@ export function SpatialView(maximising: Maximising) {
               controller
               layers={layers}
               onHover={onHover}
-              onAfterRender={markFrame}
+              onAfterRender={() => data && markFrame()}
             />
           )}
           {bar && (
@@ -93,6 +100,7 @@ export function SpatialView(maximising: Maximising) {
           {error && <div className="view-error">{error}</div>}
           <SelectionOverlay space="spatial" name={sample} deck={deck} />
           <Tooltip view="spatial" />
+          <LodBadge view="spatial" />
         </div>
       )}
     </section>

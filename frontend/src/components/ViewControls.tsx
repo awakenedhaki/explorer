@@ -1,6 +1,7 @@
 import { Dropdown, Slider, Toggle } from '@carbon/react';
 
 import { useDataset } from '../state/dataset';
+import { useLod } from '../state/lod';
 import { useSpatial } from '../state/spatial';
 import { useView } from '../state/view';
 import { ContinuousLegend } from './ContinuousLegend';
@@ -8,6 +9,7 @@ import { GeneSearch } from './GeneSearch';
 import { Legend } from './Legend';
 import { SelectionPanel } from './SelectionPanel';
 
+const number = new Intl.NumberFormat();
 const NONE = '(none)';
 const MAIN = 'main matrix';
 
@@ -61,11 +63,32 @@ export function ViewControls() {
         value={opacity}
         onChange={({ value }) => setOpacity(value)}
       />
+      <BudgetControl />
       <ImageControls />
       <SelectionPanel />
       <Legend />
       <ContinuousLegend />
     </div>
+  );
+}
+
+const BUDGETS = [1_000_000, 2_000_000, 5_000_000];
+
+/** The most points a view draws at once, for datasets that can exceed it. */
+function BudgetControl() {
+  const cells = useDataset((s) => s.info?.n_obs ?? 0);
+  const { budget, setBudget } = useLod();
+  if (cells <= Math.min(...BUDGETS)) return null;
+  return (
+    <Dropdown
+      id="point-budget"
+      titleText="Most points drawn at once"
+      label="Choose a limit"
+      items={BUDGETS}
+      itemToString={(n) => (n ? number.format(n) : '')}
+      selectedItem={budget}
+      onChange={({ selectedItem }) => selectedItem && setBudget(selectedItem)}
+    />
   );
 }
 

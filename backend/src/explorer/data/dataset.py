@@ -17,6 +17,9 @@ from explorer.data.images import SampleImage
 MAX_CATEGORIES = 1_000
 """String columns with more distinct values than this cannot be coloured."""
 
+LOD_SEED = 0
+"""Seed of the permutation that chooses which cells an overview draws."""
+
 ColumnKind = Literal["categorical", "continuous", "unsupported"]
 
 
@@ -139,9 +142,25 @@ class Dataset(Protocol):
         """Return one gene's values for every cell, ``float32``."""
         ...
 
+    def lod_order(self) -> np.ndarray:
+        """Return a seeded permutation of cells, ``uint32``, for subsampling."""
+        ...
+
     def close(self) -> None:
         """Release open files."""
         ...
+
+
+def make_lod_order(n_obs: int) -> np.ndarray:
+    """Shuffle the cells with ``LOD_SEED``.
+
+    Args:
+        n_obs: Number of cells.
+
+    Returns:
+        ``uint32`` permutation; any first part is an unbiased sample.
+    """
+    return np.random.default_rng(LOD_SEED).permutation(n_obs).astype(np.uint32)
 
 
 def open_dataset(path: str | Path, *, table: str | None = None) -> Dataset:

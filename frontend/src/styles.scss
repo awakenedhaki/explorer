@@ -324,6 +324,17 @@ body,
   background: var(--cds-text-primary);
 }
 
+.lod-badge {
+  position: absolute;
+  left: 1rem;
+  top: 0.5rem;
+  padding: 0.25rem 0.5rem;
+  background: var(--cds-layer-01);
+  color: var(--cds-text-primary);
+  font-size: 0.75rem;
+  pointer-events: none;
+}
+
 .view-error {
   position: absolute;
   inset: auto 1rem 1rem auto;

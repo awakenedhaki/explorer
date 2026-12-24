@@ -67,6 +67,15 @@ interface TestSelection {
   ) => Promise<void>;
 }
 
+interface TestLod {
+  budget: number;
+  drawn: Record<
+    'embedding' | 'spatial',
+    { cells: Uint32Array; mode: 'sample' | 'view'; total: number } | null
+  >;
+  setBudget: (budget: number) => void;
+}
+
 interface TestSession {
   status: 'checking' | 'offered' | 'restoring' | 'on';
   savedAt: string | null;
@@ -87,6 +96,7 @@ declare global {
       view: () => TestView;
       spatial: () => TestSpatial;
       selection: () => TestSelection;
+      lod: () => TestLod;
       session: () => TestSession;
       summaries: () => TestSummaries;
       frames: () => number;

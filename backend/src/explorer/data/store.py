@@ -41,14 +41,19 @@ import zarr
 from explorer import __version__
 from explorer.data.anndata_reader import AnnDataReader, ranges_by_entries
 from explorer.data.checksum import fast_checksum
-from explorer.data.dataset import Column, ColumnInfo, SpatialCoords
+from explorer.data.dataset import (
+    LOD_SEED,
+    Column,
+    ColumnInfo,
+    SpatialCoords,
+    make_lod_order,
+)
 from explorer.data.images import TILE, ImageLevel, SampleImage, region_reader
 
 SCHEMA_VERSION = 2
 """Version 2 adds tissue image pyramids."""
 MANIFEST = "manifest.json"
 SUFFIX = ".explorer.zarr"
-LOD_SEED = 0
 BLOCK_ENTRIES = 1 << 28
 """Values gathered in memory per pass over the source: about 2 GB."""
 
@@ -198,8 +203,7 @@ def _write_contents(
             sample_entry["image"] = _write_image(root, f"images/{i}", image)
         samples.append(sample_entry)
 
-    order = np.random.default_rng(LOD_SEED).permutation(dataset.n_obs)
-    root.create_array("lod/order", data=order.astype(np.uint32))
+    root.create_array("lod/order", data=make_lod_order(dataset.n_obs))
     nnz = _write_matrix(root, dataset, layer, chunk_entries)
 
     return {

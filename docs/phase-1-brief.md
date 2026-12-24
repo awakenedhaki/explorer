@@ -30,7 +30,7 @@ Binding for this phase. Rows marked **Open** are built as stated until the owner
 | Look | Carbon: light by default, dark when the system asks; IBM Plex Sans; Okabe–Ito colours for the first 8 categories. **Open:** keep Carbon. |
 | Wire format | Per-cell data travels as binary typed arrays. JSON carries metadata only. |
 | Network | None at run time, except a CellTypist model download the user starts and confirms. |
-| Speed targets | First view 10 s, 30 frames per second, gene recolour 1 s, backend 4 GB, on a laptop with 16 GB, 8 cores and integrated graphics. **Open:** the actual reference machine. |
+| Speed targets | First view 10 s, 30 frames per second, gene recolour 1 s, backend 4 GB, on a laptop with 16 GB, 8 cores and integrated graphics. The reference machine is the owner's MacBook Pro: Apple M1 Pro, 8 cores, 14-core integrated graphics, 16 GB (owner, 2026-12-24). |
 | Explorer gene ranking | Exploratory: AUC and differences only, no p-values, under a fixed banner. |
 | Cluster markers | Effect sizes only, modelled on `scran::scoreMarkers`. No p-values. **Open:** owner to confirm. |
 | Differential expression | Pseudobulk by sample, tested with PyDESeq2. One sample per condition is refused; two run with a warning. **Open:** owner to confirm. |
@@ -320,7 +320,7 @@ Each work package waits for the one before it, except WP11, which runs beside WP
 Recommended option first; the brief builds (a) until decided.
 
 - [ ] **Name.** (a) Choose one that is free on PyPI before WP1, so no placeholder is ever published. (b) Keep `explorer` until WP6. Changes every work package's paths and the release in WP6.
-- [ ] **Reference machine.** (a) The laptop you'll use every day, if it is near 16 GB, 8 cores and integrated graphics. (b) A defined spec on a shared machine. Changes the speed targets in WP1, WP4 and WP6.
+- [x] **Reference machine.** Decided 2026-12-24: (a), the owner's MacBook Pro (Apple M1 Pro, 8 cores, 16 GB). (a) The laptop you'll use every day, if it is near 16 GB, 8 cores and integrated graphics. (b) A defined spec on a shared machine. Changes the speed targets in WP1, WP4 and WP6.
 - [ ] **Fixture datasets.** (a) Small subsets of public 10x datasets for Visium, Visium HD and Xenium, plus one public tissue microarray, each with a licence that allows redistribution. (b) Synthetic data only, which can't catch vendor format quirks. Changes WP1, WP2 and WP11.
 - [ ] **Spatial platforms.** (a) Visium, Visium HD and Xenium. (b) Swap one for CosMx or MERSCOPE. Changes WP2.
 - [ ] **Workflow limits.** (a) Effect sizes only for markers; pseudobulk only for differential expression; one sample per condition refused. (b) Relax any of them. Changes WP9 and WP10.

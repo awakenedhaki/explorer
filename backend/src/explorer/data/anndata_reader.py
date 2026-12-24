@@ -28,6 +28,7 @@ from explorer.data.dataset import (
     Column,
     ColumnInfo,
     SpatialCoords,
+    make_lod_order,
 )
 from explorer.data.images import (
     SampleImage,
@@ -98,6 +99,14 @@ class AnnDataReader:
             The reader.
         """
         return cls(zarr.open_group(path, mode="r"), path)
+
+    def lod_order(self) -> np.ndarray:
+        """Return the seeded permutation of cells used for subsampling.
+
+        Returns:
+            ``uint32`` array, the same as a prepared store of this dataset has.
+        """
+        return make_lod_order(self.n_obs)
 
     def close(self) -> None:
         """Close the HDF5 file, if there is one."""
