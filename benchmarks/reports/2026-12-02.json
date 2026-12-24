@@ -1,0 +1,26 @@
+{
+  "rows": [
+    {
+      "target": "P1-10",
+      "metric": "select_all_max",
+      "value": 0.23430000001192092,
+      "unit": "s",
+      "threshold": 1,
+      "better": "lower",
+      "met": true,
+      "scope": "slowest of 5 selections of every cell, request to highlighted frame; 1,000,000 cells",
+      "status": "measured",
+      "size": "large.explorer.zarr",
+      "fixture": "benchmarks/fixtures/large.explorer.zarr",
+      "timestamp": "2026-12-02T01:06:16+00:00",
+      "commit": "0f80479",
+      "machine": {
+        "platform": "darwin-27.0.0-arm64",
+        "processor": "arm64",
+        "cpus": 8,
+        "memory_gib": 16,
+        "browser": "chromium (Playwright)"
+      }
+    }
+  ]
+}

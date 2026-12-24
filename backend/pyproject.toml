@@ -1,0 +1,68 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "explorer"
+dynamic = ["version"]
+description = "A local-first explorer for single-cell and spatial transcriptomics data."
+readme = "README.md"
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE"]
+requires-python = ">=3.12"
+classifiers = [
+    "Development Status :: 2 - Pre-Alpha",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Bio-Informatics",
+]
+dependencies = [
+    "anndata",
+    "fastapi",
+    "h5py",
+    "numpy",
+    "pandas",
+    "pillow>=11",
+    "platformdirs",
+    "scipy",
+    "shapely>=2.1",
+    "spatialdata",
+    "typer",
+    "uvicorn",
+    "zarr",
+]
+
+[project.optional-dependencies]
+readers = ["spatialdata-io"]
+
+[project.scripts]
+explorer = "explorer.cli:app"
+
+[dependency-groups]
+dev = [
+    "httpx",
+    "hypothesis",
+    "mypy",
+    "pandas-stubs",
+    "pre-commit",
+    "psutil",
+    "pytest",
+    "scipy-stubs",
+    "ruff",
+    "types-shapely>=2.2.0.20261122",
+]
+
+[tool.hatch.version]
+path = "src/explorer/__init__.py"
+
+[tool.hatch.build]
+# The built interface is git-ignored, so name it explicitly.
+artifacts = ["src/explorer/server/static/**"]
+
+[tool.hatch.build.hooks.custom]
+path = "hatch_build.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/explorer"]

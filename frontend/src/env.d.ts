@@ -1,0 +1,21 @@
+import type { useDataset } from './state/dataset';
+import type { useSelection } from './state/selection';
+import type { useSession } from './state/session';
+import type { useSpatial } from './state/spatial';
+import type { useSummaries } from './state/summaries';
+import type { useView } from './state/view';
+
+declare global {
+  interface Window {
+    /** Test hook, present only in builds made with `--mode e2e`. */
+    __explorer?: {
+      dataset: () => ReturnType<typeof useDataset.getState>;
+      view: () => ReturnType<typeof useView.getState>;
+      spatial: () => ReturnType<typeof useSpatial.getState>;
+      selection: () => ReturnType<typeof useSelection.getState>;
+      session: () => ReturnType<typeof useSession.getState>;
+      summaries: () => ReturnType<typeof useSummaries.getState>;
+      frames: () => number;
+    };
+  }
+}

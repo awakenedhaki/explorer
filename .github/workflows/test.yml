@@ -1,0 +1,162 @@
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  IBM_TELEMETRY_DISABLED: "true" # Carbon packages report installs otherwise
+
+jobs:
+  frontend:
+    name: front end
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - name: Generated API client matches backend/openapi.json
+        run: npm run check:api
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: interface
+          path: backend/src/explorer/server/static
+          if-no-files-found: error
+
+  backend:
+    name: ${{ matrix.os }} / Python ${{ matrix.python }}
+    needs: frontend
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        python: ["3.12", "3.13"]
+    env:
+      UV_PYTHON: ${{ matrix.python }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: interface
+          path: backend/src/explorer/server/static
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - name: Install
+        run: uv sync --locked
+      - name: Lint
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+      - name: Type check
+        run: uv run mypy backend/src
+      - name: Test
+        run: uv run pytest -m "not slow"
+
+  wheel:
+    name: wheel on ${{ matrix.os }}
+    needs: frontend
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: interface
+          path: backend/src/explorer/server/static
+      - uses: astral-sh/setup-uv@v6
+      - name: Build the wheel and install it in a clean environment
+        run: |
+          uv build --package explorer --wheel -o dist
+          uv venv wheel-env --python 3.12
+          uv pip install --python wheel-env dist/*.whl
+          if [ "$RUNNER_OS" = "Windows" ]; then bin=Scripts; else bin=bin; fi
+          echo "EXPLORER_CMD=$PWD/wheel-env/$bin/explorer" >> "$GITHUB_ENV"
+      - name: Smoke-test the installed command
+        run: |
+          "$EXPLORER_CMD" --version
+          "$EXPLORER_CMD" info benchmarks/fixtures/small.h5ad
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Smoke test against the installed wheel
+        working-directory: frontend
+        env:
+          E2E_HOOK: "0" # release builds carry no test hook
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npx playwright test smoke.spec.ts
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report-wheel-${{ matrix.os }}
+          path: frontend/playwright-report
+
+  e2e:
+    name: browser tests on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+        working-directory: .
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Build with the test hook and run every browser test
+        run: npm run e2e
+      # Screenshot baselines are per platform. A missing one is written on the
+      # first run; download it from here, check it, and commit it.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots-${{ matrix.os }}
+          path: frontend/e2e/__screenshots__
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report-${{ matrix.os }}
+          path: frontend/playwright-report

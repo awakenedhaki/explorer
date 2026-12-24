@@ -1,0 +1,95 @@
+/** The test hook, built in with `--mode e2e` (src/main.tsx), as tests use it. */
+export {};
+
+interface TestView {
+  coords: Float32Array | null;
+  codes: Int32Array | null;
+  values: Float32Array | null;
+  order: Uint32Array | null;
+  visible: Float32Array | null;
+  selected: Uint8Array | null;
+  hidden: boolean[];
+  zerosGrey: boolean;
+  colourMap: string;
+  range: { min: number; max: number } | null;
+  pointSize: number;
+  opacity: number;
+  embedding: string | null;
+  positions: Float32Array | null;
+  shownRange: { min: number; max: number } | null;
+  colourBy: string | null;
+  categories: string[];
+  colours: Uint8Array | null;
+  camera: { target: [number, number, number]; zoom: number } | null;
+  firstFrameAt: number | null;
+  setGene: (name: string) => Promise<void>;
+  setOpacity: (opacity: number) => void;
+  setPointSize: (size: number) => void;
+  setColourMap: (map: 'viridis' | 'cividis' | 'magma') => void;
+  setColourBy: (name: string | null) => Promise<void>;
+  setRange: (range: { min: number; max: number } | null) => void;
+  setZerosGrey: (on: boolean) => void;
+  toggleCategory: (code: number) => void;
+  setCamera: (camera: { target: [number, number, number]; zoom: number }) => void;
+}
+
+interface TestSpatial {
+  sample: string | null;
+  info: { kind: string; radius: number; units: string; microns_per_unit: number | null } | null;
+  coords: Float32Array | null;
+  indices: Int32Array | null;
+  colours: Uint8Array | null;
+  positions: Float32Array | null;
+  cells: Uint32Array | null;
+  visible: Float32Array | null;
+  camera: { target: [number, number, number]; zoom: number } | null;
+  firstFrameAt: number | null;
+  setSample: (name: string) => Promise<void>;
+  setCamera: (camera: { target: [number, number, number]; zoom: number }) => void;
+  image: { levels: unknown[]; source: string } | null;
+  showImage: boolean;
+  imageOpacity: number;
+  setShowImage: (show: boolean) => void;
+  setImageOpacity: (opacity: number) => void;
+}
+
+interface TestSelection {
+  cells: Uint32Array | null;
+  busy: boolean;
+  clear: () => void;
+  saveSet: (name: string) => void;
+  sets: { id: number; name: string; cells: Uint32Array }[];
+  select: (
+    space: 'embedding' | 'spatial',
+    name: string,
+    polygon: [number, number][],
+    mode: 'new' | 'add' | 'subtract' | 'intersect',
+  ) => Promise<void>;
+}
+
+interface TestSession {
+  status: 'checking' | 'offered' | 'restoring' | 'on';
+  savedAt: string | null;
+  error: string | null;
+}
+
+interface TestSummaries {
+  composition: Record<string, unknown> | null;
+  expression: Record<string, unknown> | null;
+  ranking: { auc: number[]; genes: string[]; caveat: string; exploratory: boolean } | null;
+  job: { state: string; progress: number } | null;
+}
+
+declare global {
+  interface Window {
+    __explorer?: {
+      dataset: () => { status: string; info: { samples: string[] } | null };
+      view: () => TestView;
+      spatial: () => TestSpatial;
+      selection: () => TestSelection;
+      session: () => TestSession;
+      summaries: () => TestSummaries;
+      frames: () => number;
+    };
+  }
+}

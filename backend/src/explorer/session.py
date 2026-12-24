@@ -1,0 +1,248 @@
+"""Session files: what the interface shows, saved apart from the source data.
+
+A session holds the views, the colouring and the selections of one dataset,
+named by its checksum. It is one JSON file in the user data directory, never
+beside the source. Sets of cells are stored as bitmasks, one bit per cell.
+"""
+
+from __future__ import annotations
+
+import base64
+import binascii
+import os
+import uuid
+import zlib
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Annotated, Literal
+
+import numpy as np
+from platformdirs import user_data_dir
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+
+from explorer import __version__
+
+DATA_DIR_VARIABLE = "EXPLORER_DATA_DIR"
+MAX_SETS = 50
+
+Finite = Annotated[float, Field(allow_inf_nan=False)]
+Fraction = Annotated[float, Field(ge=0, le=1)]
+
+
+class _Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class Camera(_Strict):
+    """Where a view looks: its centre in data coordinates, and log2 zoom."""
+
+    target: tuple[Finite, Finite, Finite]
+    zoom: Finite
+
+
+class EmbeddingState(_Strict):
+    """The embedding view."""
+
+    name: str | None
+    camera: Camera | None
+
+
+class SpatialState(_Strict):
+    """The spatial view."""
+
+    sample: str | None
+    camera: Camera | None
+    show_image: bool
+    image_opacity: Fraction
+
+
+class ColouringState(_Strict):
+    """What colours the cells, and how.
+
+    ``value_range`` is null for the default range. ``hidden`` lists the
+    categories filtered out.
+    """
+
+    kind: Literal["categorical", "continuous", "gene"] | None
+    name: str | None
+    layer: str | None
+    colour_map: Literal["viridis", "cividis", "magma"]
+    value_range: tuple[Finite, Finite] | None
+    zeros_grey: bool
+    hidden: list[str]
+
+
+class CellSet(_Strict):
+    """A named set of cells.
+
+    ``cells`` has one bit per cell, in the dataset's order, first cell in the
+    highest bit (``numpy.packbits``), compressed with zlib, in base64.
+    """
+
+    name: str = Field(min_length=1)
+    cells: str
+
+
+class Session(_Strict):
+    """One dataset's views, colouring and selections.
+
+    ``app_version`` and ``saved_at`` are set by the backend when it saves.
+    ``selection`` is the bitmask of the cells selected now, or null.
+    """
+
+    schema_version: Literal[1]
+    dataset_checksum: str
+    app_version: str | None = None
+    saved_at: datetime | None = None
+    embedding: EmbeddingState
+    spatial: SpatialState
+    colouring: ColouringState
+    point_size: float = Field(gt=0, le=100)
+    opacity: Fraction
+    selection: str | None
+    sets: list[CellSet] = Field(max_length=MAX_SETS)
+
+
+class ChecksumMismatchError(ValueError):
+    """The session belongs to another dataset, or to another version of it."""
+
+
+def encode_mask(cells: np.ndarray, n_obs: int) -> str:
+    """Encode a set of cells as a compressed bitmask.
+
+    Args:
+        cells: Cell indices, in any order.
+        n_obs: Number of cells in the dataset.
+
+    Returns:
+        The bitmask, as described in ``CellSet``.
+    """
+    mask = np.zeros(n_obs, dtype=bool)
+    mask[cells] = True
+    return base64.b64encode(zlib.compress(np.packbits(mask).tobytes())).decode()
+
+
+def decode_mask(encoded: str, n_obs: int) -> np.ndarray:
+    """Decode a bitmask written by ``encode_mask`` or by the interface.
+
+    Args:
+        encoded: The bitmask.
+        n_obs: Number of cells in the dataset.
+
+    Returns:
+        A boolean array, one value per cell.
+
+    Raises:
+        ValueError: If it is not a bitmask of ``n_obs`` cells.
+    """
+    size = (n_obs + 7) // 8
+    try:
+        # Never expand more than one byte past what the dataset needs.
+        packed = zlib.decompressobj().decompress(
+            base64.b64decode(encoded, validate=True), size + 1
+        )
+    except (binascii.Error, zlib.error) as error:
+        raise ValueError(f"not a set of cells: {error}") from error
+    if len(packed) != size:
+        raise ValueError(f"not a set of cells for a dataset of {n_obs:,} cells")
+    return np.unpackbits(np.frombuffer(packed, np.uint8), count=n_obs).astype(bool)
+
+
+def data_dir() -> Path:
+    """Return where sessions are kept.
+
+    Returns:
+        ``EXPLORER_DATA_DIR`` when set, otherwise the user data directory.
+    """
+    chosen = os.environ.get(DATA_DIR_VARIABLE)
+    return Path(chosen) if chosen else Path(user_data_dir("explorer", appauthor=False))
+
+
+def session_path(checksum: str) -> Path:
+    """Return the file that holds a dataset's session.
+
+    Args:
+        checksum: The dataset's checksum.
+
+    Returns:
+        The path; the file may not exist.
+    """
+    return data_dir() / "sessions" / f"{checksum}.json"
+
+
+def check_session(session: Session, checksum: str, n_obs: int) -> None:
+    """Refuse a session that does not belong to the open dataset.
+
+    Args:
+        session: The session.
+        checksum: The open dataset's checksum.
+        n_obs: Its number of cells.
+
+    Raises:
+        ChecksumMismatchError: If the checksums differ; the message has both.
+        ValueError: If a set of cells does not fit the dataset.
+    """
+    if session.dataset_checksum != checksum:
+        raise ChecksumMismatchError(
+            "this session is for another dataset, or the dataset has changed: the "
+            f"session has checksum {session.dataset_checksum}, the open dataset "
+            f"{checksum}"
+        )
+    if session.selection is not None:
+        decode_mask(session.selection, n_obs)
+    for cell_set in session.sets:
+        decode_mask(cell_set.cells, n_obs)
+
+
+def save_session(session: Session) -> Session:
+    """Write a session to the user data directory, replacing the last one.
+
+    Args:
+        session: A session that passed ``check_session`` for the open dataset.
+
+    Returns:
+        The session as saved, with the package version and the time.
+    """
+    saved = session.model_copy(
+        update={"app_version": __version__, "saved_at": datetime.now(UTC)}
+    )
+    path = session_path(saved.dataset_checksum)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    # Written beside it and renamed, so a crash cannot leave half a file.
+    partial = path.with_name(f"{path.name}.{uuid.uuid4().hex[:8]}.tmp")
+    try:
+        partial.write_text(saved.model_dump_json(indent=2), encoding="utf-8")
+        partial.replace(path)
+    finally:
+        partial.unlink(missing_ok=True)
+    return saved
+
+
+def load_session(checksum: str, n_obs: int) -> Session | None:
+    """Read a dataset's saved session.
+
+    Args:
+        checksum: The dataset's checksum.
+        n_obs: Its number of cells.
+
+    Returns:
+        The session, or ``None`` when none was saved.
+
+    Raises:
+        ValueError: If the file cannot be used; the message names it.
+    """
+    path = session_path(checksum)
+    if not path.is_file():
+        return None
+    try:
+        session = Session.model_validate_json(path.read_text(encoding="utf-8"))
+        check_session(session, checksum, n_obs)
+    except ValidationError as error:
+        first = error.errors()[0]
+        where = ".".join(str(part) for part in first["loc"])
+        raise ValueError(
+            f"{path}: not a session this version can read ({where}: {first['msg']})"
+        ) from error
+    except ValueError as error:
+        raise ValueError(f"{path}: {error}") from error
+    return session

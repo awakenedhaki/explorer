@@ -1,0 +1,328 @@
+import { create } from 'zustand';
+
+import { api, fetchArray, type Session } from '../api/client';
+import { lruCache } from '../lib/cache';
+import { computeColours } from '../lib/colourer';
+import type { ColourMap } from '../lib/colourmaps';
+import type { Range } from '../lib/continuous';
+import { useDataset } from './dataset';
+
+export interface Camera {
+  target: [number, number, number];
+  zoom: number;
+}
+
+export interface Hover {
+  /** The view the pointer is over; its tooltip shows there. */
+  view: 'embedding' | 'spatial';
+  /** The cell's index. */
+  index: number;
+  x: number;
+  y: number;
+}
+
+/** What colours the cells: a cell column of either kind, or a gene. */
+export type ColourKind = 'categorical' | 'continuous' | 'gene';
+
+interface ViewState {
+  embedding: string | null;
+  coords: Float32Array | null;
+  /** A column name or a gene symbol, as `colourKind` says. */
+  colourBy: string | null;
+  colourKind: ColourKind | null;
+  /** The expression layer genes are read from; null for the main matrix. */
+  layer: string | null;
+  codes: Int32Array | null;
+  /** Per-cell values when colouring by a gene or a continuous column. */
+  values: Float32Array | null;
+  colourMap: ColourMap;
+  /** The range chosen by the user; null for the default. */
+  range: Range | null;
+  /** The range the colours were drawn with. */
+  shownRange: Range | null;
+  zerosGrey: boolean;
+  categories: string[];
+  counts: number[];
+  missing: number;
+  hidden: boolean[];
+  pointSize: number;
+  opacity: number;
+  dark: boolean;
+  /** RGBA per drawn point. */
+  colours: Uint8Array | null;
+  /** x, y per drawn point: `coords`, reordered when `order` is set. */
+  positions: Float32Array | null;
+  /** The cell drawn in position k is `order[k]`; null when unordered. */
+  order: Uint32Array | null;
+  /** 1 or 0 per drawn point, for category filters; null when all are visible. */
+  visible: Float32Array | null;
+  /** 1 per selected cell; null when nothing is selected. */
+  selected: Uint8Array | null;
+  /** `performance.now()` of the first frame drawn with data, for benchmark S1. */
+  firstFrameAt: number | null;
+  hover: Hover | null;
+  /** The embedding view's camera; null until fitted to the data. */
+  camera: Camera | null;
+  /** Whether the camera should be fitted to `coords`, rather than kept. */
+  fit: boolean;
+  error: string | null;
+  /** Show an embedding, fitted to the view unless a camera is given. */
+  setEmbedding: (name: string, camera?: Camera | null) => Promise<void>;
+  /** Colour by a cell column, or by nothing when `name` is null. */
+  setColourBy: (name: string | null) => Promise<void>;
+  setGene: (name: string) => Promise<void>;
+  setLayer: (layer: string | null) => Promise<void>;
+  setColourMap: (map: ColourMap) => void;
+  setRange: (range: Range | null) => void;
+  setZerosGrey: (on: boolean) => void;
+  toggleCategory: (code: number) => void;
+  setPointSize: (size: number) => void;
+  setOpacity: (opacity: number) => void;
+  setDark: (dark: boolean) => void;
+  setHover: (hover: Hover | null) => void;
+  /** Highlight these cells in both views; null clears the highlight. */
+  setSelected: (selected: Uint8Array | null) => void;
+  setCamera: (camera: Camera) => void;
+  markFrame: () => void;
+  /** Show the embedding and colouring a session holds. */
+  restore: (session: Session) => Promise<void>;
+}
+
+/** Frames drawn so far; outside the store so counting does not re-render. */
+export const frameCounter = { count: 0 };
+
+/** The last 8 expression vectors, keyed by layer and gene. */
+const expressionCache = lruCache<Float32Array>(8);
+
+/** Latest-wins guards, so a slow earlier request cannot overwrite a newer one. */
+let recolourSeq = 0;
+let embeddingSeq = 0;
+let colourSeq = 0;
+
+const NO_COLOUR = {
+  codes: null,
+  values: null,
+  categories: [],
+  counts: [],
+  missing: 0,
+  hidden: [],
+  range: null,
+};
+
+export const useView = create<ViewState>((set, get) => {
+  async function recolour() {
+    const { codes, values, coords, hidden, selected, opacity, dark } = get();
+    if (coords === null) return;
+    const marks = { codes, hidden, selected };
+    const seq = ++recolourSeq;
+    const { colourMap: map, range, zerosGrey } = get();
+    const result =
+      values !== null && values.length === coords.length / 2
+        ? await computeColours({
+            kind: 'continuous',
+            values,
+            coords,
+            map,
+            range,
+            zerosGrey,
+            opacity,
+            dark,
+            ...marks,
+          })
+        : await computeColours({
+            kind: 'categorical',
+            n: coords.length / 2,
+            opacity,
+            dark,
+            ...marks,
+          });
+    if (seq !== recolourSeq) return;
+    set({
+      colours: result.colours,
+      positions: result.positions ?? coords,
+      order: result.order,
+      visible: result.visible,
+      shownRange: result.range,
+    });
+  }
+
+  async function expression(gene: string, layer: string | null): Promise<Float32Array> {
+    const key = `${layer ?? ''}\u0000${gene}`;
+    const cached = expressionCache.get(key);
+    if (cached !== undefined) return cached;
+    const query = layer === null ? {} : { layer };
+    const { data } = await fetchArray('/api/expression/{gene}', { path: { gene }, query });
+    expressionCache.set(key, data as Float32Array);
+    return data as Float32Array;
+  }
+
+  function fail(error: unknown) {
+    set({ error: error instanceof Error ? error.message : String(error) });
+  }
+
+  return {
+    embedding: null,
+    coords: null,
+    colourBy: null,
+    colourKind: null,
+    layer: null,
+    codes: null,
+    values: null,
+    colourMap: 'viridis',
+    range: null,
+    shownRange: null,
+    zerosGrey: false,
+    categories: [],
+    counts: [],
+    missing: 0,
+    hidden: [],
+    pointSize: 2,
+    opacity: 0.8,
+    dark: false,
+    colours: null,
+    positions: null,
+    order: null,
+    visible: null,
+    selected: null,
+    firstFrameAt: null,
+    hover: null,
+    camera: null,
+    fit: true,
+    error: null,
+
+    setEmbedding: async (name, camera = null) => {
+      const seq = ++embeddingSeq;
+      set({ embedding: name, error: null });
+      try {
+        const { data } = await fetchArray('/api/embeddings/{name}', { path: { name } });
+        if (seq !== embeddingSeq) return;
+        set({
+          coords: data as Float32Array,
+          hover: null,
+          fit: camera === null,
+          ...(camera && { camera }),
+        });
+        await recolour();
+      } catch (error) {
+        fail(error);
+      }
+    },
+
+    setColourBy: async (name) => {
+      const seq = ++colourSeq;
+      const kind =
+        name === null
+          ? null
+          : useDataset.getState().info?.columns.find((c) => c.name === name)?.kind;
+      if (kind === 'unsupported' || kind === undefined) {
+        set({ colourBy: null, colourKind: null, error: `cannot colour by ${name}` });
+        return;
+      }
+      set({ colourBy: name, colourKind: kind, error: null });
+      try {
+        if (name === null || kind === null) {
+          set(NO_COLOUR);
+        } else if (kind === 'continuous') {
+          const { data } = await fetchArray('/api/obs/{name}', { path: { name } });
+          if (seq !== colourSeq) return;
+          set({ ...NO_COLOUR, values: data as Float32Array, zerosGrey: false });
+        } else {
+          const [codes, info] = await Promise.all([
+            fetchArray('/api/obs/{name}', { path: { name } }),
+            api.GET('/api/obs/{name}/categories', { params: { path: { name } } }),
+          ]);
+          if (seq !== colourSeq) return;
+          if (info.data === undefined) throw new Error(`no categories for ${name}`);
+          set({
+            ...NO_COLOUR,
+            codes: codes.data as Int32Array,
+            categories: info.data.categories,
+            counts: info.data.counts,
+            missing: info.data.missing,
+            hidden: info.data.categories.map(() => false),
+          });
+        }
+        await recolour();
+      } catch (error) {
+        fail(error);
+      }
+    },
+
+    setGene: async (name) => {
+      const seq = ++colourSeq;
+      set({ colourBy: name, colourKind: 'gene', error: null });
+      try {
+        const values = await expression(name, get().layer);
+        if (seq !== colourSeq) return;
+        set({ ...NO_COLOUR, values, zerosGrey: true });
+        await recolour();
+      } catch (error) {
+        fail(error);
+      }
+    },
+
+    setLayer: async (layer) => {
+      set({ layer });
+      const { colourBy, colourKind } = get();
+      if (colourKind === 'gene' && colourBy !== null) await get().setGene(colourBy);
+    },
+
+    setColourMap: (colourMap) => {
+      set({ colourMap });
+      void recolour();
+    },
+    setRange: (range) => {
+      set({ range });
+      void recolour();
+    },
+    setZerosGrey: (zerosGrey) => {
+      set({ zerosGrey });
+      void recolour();
+    },
+
+    toggleCategory: (code) => {
+      const hidden = [...get().hidden];
+      hidden[code] = !hidden[code];
+      set({ hidden });
+      void recolour();
+    },
+    setPointSize: (pointSize) => set({ pointSize }),
+    setOpacity: (opacity) => {
+      set({ opacity });
+      void recolour();
+    },
+    setDark: (dark) => {
+      if (dark === get().dark) return;
+      set({ dark });
+      void recolour();
+    },
+    setHover: (hover) => set({ hover }),
+    setSelected: (selected) => {
+      set({ selected });
+      void recolour();
+    },
+    setCamera: (camera) => set({ camera }),
+    markFrame: () => {
+      frameCounter.count += 1;
+      if (get().firstFrameAt === null && get().colours !== null) {
+        set({ firstFrameAt: performance.now() });
+      }
+    },
+
+    restore: async ({ embedding, colouring, point_size, opacity }) => {
+      const { kind, name, layer, value_range, zeros_grey, hidden } = colouring;
+      set({ layer, colourMap: colouring.colour_map, pointSize: point_size, opacity });
+      if (embedding.name !== null) await get().setEmbedding(embedding.name, embedding.camera);
+      if (kind === 'gene' && name !== null) await get().setGene(name);
+      else await get().setColourBy(name);
+      if (get().error !== null) return;
+      // Choosing a colouring resets these, so they come last.
+      set({
+        range: value_range && { min: value_range[0], max: value_range[1] },
+        zerosGrey: zeros_grey,
+        hidden: get().categories.map((label) => hidden.includes(label)),
+      });
+      await recolour();
+    },
+  };
+});

@@ -1,0 +1,6 @@
+node_modules
+src/api/schema.ts
+.schema-check.ts
+playwright-report
+test-results
+package-lock.json

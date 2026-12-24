@@ -1,0 +1,13 @@
+core_id,patient,tissue_type,condition
+A1,P1,tumour,control
+A2,P1,normal,control
+A3,P2,tumour,control
+A4,P2,normal,control
+B1,P3,tumour,control
+B2,P3,normal,control
+B3,P4,tumour,treated
+B4,P4,normal,treated
+C1,P5,tumour,treated
+C2,P5,normal,treated
+C3,P6,tumour,treated
+C4,P6,normal,treated

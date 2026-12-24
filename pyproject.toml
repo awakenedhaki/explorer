@@ -1,0 +1,38 @@
+# Workspace root. The package itself is defined in backend/pyproject.toml;
+# this file holds the workspace and the tool settings shared across the repo.
+
+[tool.uv.workspace]
+members = ["backend"]
+
+[tool.ruff]
+line-length = 88
+target-version = "py312"
+extend-exclude = ["docs", "frontend", "desktop", "container"]
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "N", "UP", "B", "D", "SIM", "NPY", "RUF"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.per-file-ignores]
+"backend/tests/**" = ["D"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["explorer", "benchmarks"]
+
+[tool.mypy]
+strict = true
+python_version = "3.12"
+files = ["backend/src"]
+exclude = ["backend/hatch_build.py"]
+
+[[tool.mypy.overrides]]
+module = ["h5py", "h5py.*", "spatialdata", "spatialdata.*", "spatialdata_io"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["backend/tests"]
+pythonpath = ["."]
+addopts = ["--strict-markers"]
+markers = ["slow: needs the large fixture or a long run; deselect with -m 'not slow'"]

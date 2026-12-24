@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+build/
+dist/
+*.egg-info/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.hypothesis/
+.coverage
+
+# Built front end, copied into the package at build time (P1-06)
+backend/src/explorer/server/static/
+
+# Node
+node_modules/
+
+# Editors and OS
+.DS_Store
+.idea/
+.vscode/
+
+# Fixtures generated on demand (benchmarks/make_fixtures.py --size ...)
+benchmarks/fixtures/medium.h5ad
+benchmarks/fixtures/large.h5ad
+benchmarks/fixtures/xlarge.h5ad
+benchmarks/fixtures/*.tmp
+benchmarks/fixtures/*.explorer.zarr/

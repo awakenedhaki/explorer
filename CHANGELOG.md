@@ -1,0 +1,57 @@
+# Changelog
+
+All notable changes to this project are recorded here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
+[Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+### Added
+
+- Repository scaffold: package layout, `explorer --version`, lint, type check,
+  tests and continuous integration on Linux, macOS and Windows (P1-01).
+- Reproducible synthetic fixtures for single-cell, spots, bins, cells, an
+  orientation L, tissue images and a tissue microarray, with content
+  checksums; a benchmark harness for speed targets S1 to S4 (P1-02).
+- Data layer: the `Dataset` protocol and lazy, read-only readers for AnnData
+  (`.h5ad`, `.zarr`) and SpatialData stores, with a fast source checksum
+  (P1-03).
+- `explorer prepare` writes a gene-major prepared store in bounded memory,
+  never inside or over its input; `explorer info` describes any dataset;
+  10x Visium, Visium HD and Xenium folders with the `readers` extra (P1-04).
+- HTTP API over one dataset, with a per-launch token, binary per-cell arrays
+  and a committed OpenAPI schema; `explorer launch` serves it on 127.0.0.1
+  (P1-05).
+- The interface shell: React and Carbon, light or dark with the system, a
+  dataset summary, collapsible side panels, a generated API client; served
+  by `explorer launch` from inside the wheel (P1-06).
+- Embedding view: a WebGL scatter of any stored embedding with y up, coloured
+  by a categorical column (Okabe–Ito first), a legend with counts that hides
+  categories, point size and opacity, and hover tooltips (P1-07).
+- Expression colouring: find a gene by symbol or identifier, or choose a
+  numeric cell column; viridis, cividis or magma from the minimum to the
+  99th percentile, an editable range, zeros in grey, high values drawn on
+  top, and a colour bar with its source (P1-08).
+- Spatial view: cells, spots or bins in tissue coordinates with y down, one
+  sample at a time, sized from 10x scale factors or point spacing, coloured
+  as the embedding view, with a scale bar; either view can fill the screen
+  (P1-09).
+- Linked selection: box and lasso in either view, decided in Python with
+  shapely; new, add, subtract and intersect (also by Shift and Alt); both
+  views dim unselected cells together; legend toggles filter cells out of
+  drawing, picking and selection; up to 50 named sets (P1-10).
+- Selection summaries: composition by any category, a dot plot and violins
+  for up to 50 genes, and an exploratory gene ranking between two
+  selections (AUC and differences in mean and detection, no p-values)
+  that runs as a cancellable job with progress and a fixed caveat; CSV
+  export (P1-11).
+- Tissue image under the spatial view: `prepare` writes an 8-bit image
+  pyramid and its placement (store schema 2; prepare older stores again);
+  tiles align rotated and scaled images to the spots; a toggle and opacity
+  slider (P1-12).
+- Sessions: views, colouring, filters and selection sets save 5 s after a
+  change to the user data directory, are offered at the next launch of the
+  same dataset, and download and open as files; another dataset's session is
+  refused. Selection sets export as CSV, one set or all (P1-13).
+- Either view exports as a figure, PNG at 1×, 2× or 4× or SVG, with its
+  title, legend and scale bar (P1-13).

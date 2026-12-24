@@ -1,0 +1,4 @@
+node_modules/
+.schema-check.ts
+playwright-report/
+test-results/

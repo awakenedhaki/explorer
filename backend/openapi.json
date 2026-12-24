@@ -1,0 +1,2270 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Explorer",
+    "version": "0.0.0"
+  },
+  "paths": {
+    "/api/health": {
+      "get": {
+        "summary": "Health",
+        "description": "Report that the server is up. Needs no token.",
+        "operationId": "health_api_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dataset": {
+      "get": {
+        "summary": "Dataset Info",
+        "description": "Describe the open dataset: counts, columns, embeddings, samples, layers.",
+        "operationId": "dataset_info_api_dataset_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatasetInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/obs/{name}": {
+      "get": {
+        "summary": "Obs Column",
+        "description": "One cell column: ``int32`` codes (-1 missing) or ``float32`` (NaN missing).",
+        "operationId": "obs_column_api_obs__name__get",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Little-endian array; see the X-Dtype and X-Shape headers.",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "headers": {
+              "X-Dtype": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "float32",
+                    "int32",
+                    "uint32"
+                  ]
+                }
+              },
+              "X-Shape": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/obs/{name}/categories": {
+      "get": {
+        "summary": "Obs Categories",
+        "description": "The labels of a categorical column, so codes can be named.",
+        "operationId": "obs_categories_api_obs__name__categories_get",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Categories"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cells/{index}": {
+      "get": {
+        "summary": "Cell",
+        "description": "The name of the cell at ``index``, for tooltips.",
+        "operationId": "cell_api_cells__index__get",
+        "parameters": [
+          {
+            "name": "index",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Index"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Cell"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/embeddings/{name}": {
+      "get": {
+        "summary": "Embedding",
+        "description": "An embedding as ``float32``, shape ``(n_obs, 2)``.",
+        "operationId": "embedding_api_embeddings__name__get",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Little-endian array; see the X-Dtype and X-Shape headers.",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "headers": {
+              "X-Dtype": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "float32",
+                    "int32",
+                    "uint32"
+                  ]
+                }
+              },
+              "X-Shape": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/spatial/{sample}": {
+      "get": {
+        "summary": "Spatial Coords",
+        "description": "A sample's positions as ``float32``, shape ``(n, 2)``, x then y.",
+        "operationId": "spatial_coords_api_spatial__sample__get",
+        "parameters": [
+          {
+            "name": "sample",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Sample"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Little-endian array; see the X-Dtype and X-Shape headers.",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "headers": {
+              "X-Dtype": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "float32",
+                    "int32",
+                    "uint32"
+                  ]
+                }
+              },
+              "X-Shape": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/spatial/{sample}/indices": {
+      "get": {
+        "summary": "Spatial Indices",
+        "description": "The cell each of a sample's positions belongs to, ``int32``, shape ``(n,)``.",
+        "operationId": "spatial_indices_api_spatial__sample__indices_get",
+        "parameters": [
+          {
+            "name": "sample",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Sample"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Little-endian array; see the X-Dtype and X-Shape headers.",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "headers": {
+              "X-Dtype": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "float32",
+                    "int32",
+                    "uint32"
+                  ]
+                }
+              },
+              "X-Shape": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/spatial/{sample}/info": {
+      "get": {
+        "summary": "Spatial Sample Info",
+        "description": "A sample's kind, bounds, units and suggested point radius.",
+        "operationId": "spatial_sample_info_api_spatial__sample__info_get",
+        "parameters": [
+          {
+            "name": "sample",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Sample"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SampleInfo"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/genes": {
+      "get": {
+        "summary": "Genes",
+        "description": "Up to 20 genes matching ``query``.",
+        "operationId": "genes_api_genes_get",
+        "parameters": [
+          {
+            "name": "query",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Text to match against gene symbols and identifiers.",
+              "default": "",
+              "title": "Query"
+            },
+            "description": "Text to match against gene symbols and identifiers."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GeneMatches"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/expression/{gene}": {
+      "get": {
+        "summary": "Expression",
+        "description": "One gene's values for every cell, ``float32``, shape ``(n_obs,)``.",
+        "operationId": "expression_api_expression__gene__get",
+        "parameters": [
+          {
+            "name": "gene",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Gene"
+            }
+          },
+          {
+            "name": "layer",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Layer; the main matrix if omitted.",
+              "title": "Layer"
+            },
+            "description": "Layer; the main matrix if omitted."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Little-endian array; see the X-Dtype and X-Shape headers.",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "headers": {
+              "X-Dtype": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "float32",
+                    "int32",
+                    "uint32"
+                  ]
+                }
+              },
+              "X-Shape": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/images/{sample}/info": {
+      "get": {
+        "summary": "Image Info",
+        "description": "A sample's image pyramid: levels, tile size and the affine to the sample.",
+        "operationId": "image_info_api_images__sample__info_get",
+        "parameters": [
+          {
+            "name": "sample",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Sample"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImageInfo"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/images/{sample}/tiles/{level}/{col}/{row}": {
+      "get": {
+        "summary": "Image Tile",
+        "description": "One 256-pixel tile, JPEG at quality 90, smaller at the image edges.",
+        "operationId": "image_tile_api_images__sample__tiles__level___col___row__get",
+        "parameters": [
+          {
+            "name": "sample",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Sample"
+            }
+          },
+          {
+            "name": "level",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Level"
+            }
+          },
+          {
+            "name": "col",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Col"
+            }
+          },
+          {
+            "name": "row",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Row"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A JPEG tile.",
+            "content": {
+              "image/jpeg": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/select": {
+      "post": {
+        "summary": "Select",
+        "description": "Cells inside a polygon, ``uint32``, sorted. Points on the edge count.",
+        "operationId": "select_api_select_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Selection"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Little-endian array; see the X-Dtype and X-Shape headers.",
+            "headers": {
+              "X-Dtype": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "float32",
+                    "int32",
+                    "uint32"
+                  ]
+                }
+              },
+              "X-Shape": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/session": {
+      "get": {
+        "summary": "Get Session",
+        "description": "The session last saved for the open dataset; null when there is none.",
+        "operationId": "get_session_api_session_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Session"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Get Session Api Session Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Put Session",
+        "description": "Save a session, from the interface or from a session file.\n\nReturns it with the package version and the time it was saved. Refused with\nboth checksums when it belongs to another dataset.",
+        "operationId": "put_session_api_session_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Session"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Another dataset's session."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/export/cells": {
+      "post": {
+        "summary": "Export Cells",
+        "description": "One set's cell identifiers as CSV, column ``cell_id``.",
+        "operationId": "export_cells_api_export_cells_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CellSet"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "CSV text, UTF-8.",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/export/annotations": {
+      "post": {
+        "summary": "Export Annotations",
+        "description": "Every cell as CSV: ``cell_id``, then TRUE or FALSE for each set.",
+        "operationId": "export_annotations_api_export_annotations_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Annotations"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "CSV text, UTF-8.",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/summaries/composition": {
+      "post": {
+        "summary": "Summary Composition",
+        "description": "Cells per category, for the selection and for all cells.",
+        "operationId": "summary_composition_api_summaries_composition_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompositionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Composition"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/summaries/expression": {
+      "post": {
+        "summary": "Summary Expression",
+        "description": "Mean, fraction above zero and histograms per group and gene.",
+        "operationId": "summary_expression_api_summaries_expression_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExpressionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExpressionSummary"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/summaries/rank": {
+      "post": {
+        "summary": "Summary Rank",
+        "description": "Start an exploratory ranking; poll ``GET /api/jobs/{id}`` for it.",
+        "operationId": "summary_rank_api_summaries_rank_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RankRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobStatus"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/jobs/{job_id}": {
+      "get": {
+        "summary": "Job Status",
+        "description": "A job's state, progress and, when done, result.",
+        "operationId": "job_status_api_jobs__job_id__get",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobStatus"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Job Cancel",
+        "description": "Ask a job to stop.",
+        "operationId": "job_cancel_api_jobs__job_id__delete",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobStatus"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Annotations": {
+        "properties": {
+          "sets": {
+            "items": {
+              "$ref": "#/components/schemas/CellSet"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Sets"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sets"
+        ],
+        "title": "Annotations",
+        "description": "Selection sets to write as one boolean column each."
+      },
+      "Camera": {
+        "properties": {
+          "target": {
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array",
+            "maxItems": 3,
+            "minItems": 3,
+            "title": "Target"
+          },
+          "zoom": {
+            "type": "number",
+            "title": "Zoom"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "target",
+          "zoom"
+        ],
+        "title": "Camera",
+        "description": "Where a view looks: its centre in data coordinates, and log2 zoom."
+      },
+      "Categories": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "categories": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Categories"
+          },
+          "counts": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Counts"
+          },
+          "missing": {
+            "type": "integer",
+            "title": "Missing"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "categories",
+          "counts",
+          "missing"
+        ],
+        "title": "Categories",
+        "description": "Labels of a categorical column, indexed by code, with cell counts.\n\n``missing`` counts cells with code -1."
+      },
+      "Cell": {
+        "properties": {
+          "index": {
+            "type": "integer",
+            "title": "Index"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "index",
+          "name"
+        ],
+        "title": "Cell",
+        "description": "One cell's identity."
+      },
+      "CellSet": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Name"
+          },
+          "cells": {
+            "type": "string",
+            "title": "Cells"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "cells"
+        ],
+        "title": "CellSet",
+        "description": "A named set of cells.\n\n``cells`` has one bit per cell, in the dataset's order, first cell in the\nhighest bit (``numpy.packbits``), compressed with zlib, in base64."
+      },
+      "ColouringState": {
+        "properties": {
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "categorical",
+                  "continuous",
+                  "gene"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "layer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Layer"
+          },
+          "colour_map": {
+            "type": "string",
+            "enum": [
+              "viridis",
+              "cividis",
+              "magma"
+            ],
+            "title": "Colour Map"
+          },
+          "value_range": {
+            "anyOf": [
+              {
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "type": "array",
+                "maxItems": 2,
+                "minItems": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value Range"
+          },
+          "zeros_grey": {
+            "type": "boolean",
+            "title": "Zeros Grey"
+          },
+          "hidden": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Hidden"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "name",
+          "layer",
+          "colour_map",
+          "value_range",
+          "zeros_grey",
+          "hidden"
+        ],
+        "title": "ColouringState",
+        "description": "What colours the cells, and how.\n\n``value_range`` is null for the default range. ``hidden`` lists the\ncategories filtered out."
+      },
+      "ColumnModel": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "categorical",
+              "continuous",
+              "unsupported"
+            ],
+            "title": "Kind"
+          },
+          "n_categories": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "N Categories"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "kind"
+        ],
+        "title": "ColumnModel",
+        "description": "One cell metadata column."
+      },
+      "Composition": {
+        "properties": {
+          "column": {
+            "type": "string",
+            "title": "Column"
+          },
+          "categories": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Categories"
+          },
+          "selected": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Selected"
+          },
+          "total": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Total"
+          },
+          "selected_missing": {
+            "type": "integer",
+            "title": "Selected Missing"
+          },
+          "total_missing": {
+            "type": "integer",
+            "title": "Total Missing"
+          }
+        },
+        "type": "object",
+        "required": [
+          "column",
+          "categories",
+          "selected",
+          "total",
+          "selected_missing",
+          "total_missing"
+        ],
+        "title": "Composition",
+        "description": "Cells per category, for a selection and for all cells.\n\n``missing`` counts cells without a category, last in each list."
+      },
+      "CompositionRequest": {
+        "properties": {
+          "column": {
+            "type": "string",
+            "title": "Column"
+          },
+          "cells": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Cells",
+            "description": "Cell indices."
+          }
+        },
+        "type": "object",
+        "required": [
+          "column",
+          "cells"
+        ],
+        "title": "CompositionRequest",
+        "description": "Count a selection's cells in each category of a column."
+      },
+      "DatasetInfo": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "n_obs": {
+            "type": "integer",
+            "title": "N Obs"
+          },
+          "n_vars": {
+            "type": "integer",
+            "title": "N Vars"
+          },
+          "checksum": {
+            "type": "string",
+            "title": "Checksum"
+          },
+          "prepared": {
+            "type": "boolean",
+            "title": "Prepared"
+          },
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/ColumnModel"
+            },
+            "type": "array",
+            "title": "Columns"
+          },
+          "embeddings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Embeddings"
+          },
+          "samples": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Samples"
+          },
+          "layers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Layers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "n_obs",
+          "n_vars",
+          "checksum",
+          "prepared",
+          "columns",
+          "embeddings",
+          "samples",
+          "layers"
+        ],
+        "title": "DatasetInfo",
+        "description": "What the open dataset holds."
+      },
+      "EmbeddingState": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "camera": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Camera"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "camera"
+        ],
+        "title": "EmbeddingState",
+        "description": "The embedding view."
+      },
+      "ExpressionRequest": {
+        "properties": {
+          "genes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Genes"
+          },
+          "group_column": {
+            "type": "string",
+            "title": "Group Column"
+          },
+          "cells": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array",
+                "description": "Cell indices."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cells",
+            "description": "All cells when omitted."
+          },
+          "layer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Layer"
+          },
+          "bins": {
+            "type": "integer",
+            "maximum": 256.0,
+            "minimum": 2.0,
+            "title": "Bins",
+            "default": 64
+          }
+        },
+        "type": "object",
+        "required": [
+          "genes",
+          "group_column"
+        ],
+        "title": "ExpressionRequest",
+        "description": "Summarise up to 50 genes across the groups of a categorical column."
+      },
+      "ExpressionSummary": {
+        "properties": {
+          "groups": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Groups"
+          },
+          "genes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Genes"
+          },
+          "layer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Layer"
+          },
+          "n_cells": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "N Cells"
+          },
+          "mean": {
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "Mean"
+          },
+          "fraction": {
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "Fraction"
+          },
+          "edges": {
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "Edges"
+          },
+          "counts": {
+            "items": {
+              "items": {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "Counts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "groups",
+          "genes",
+          "layer",
+          "n_cells",
+          "mean",
+          "fraction",
+          "edges",
+          "counts"
+        ],
+        "title": "ExpressionSummary",
+        "description": "Per group and gene: cells, mean, fraction above zero and a histogram.\n\nArrays are indexed ``[group][gene]``; ``counts`` adds a bin axis, and\n``edges[gene]`` are the bin edges that gene's histograms share."
+      },
+      "Gene": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "gene_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gene Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "gene_id"
+        ],
+        "title": "Gene",
+        "description": "A gene's symbol, which names it in other routes, and its identifier."
+      },
+      "GeneMatches": {
+        "properties": {
+          "query": {
+            "type": "string",
+            "title": "Query"
+          },
+          "genes": {
+            "items": {
+              "$ref": "#/components/schemas/Gene"
+            },
+            "type": "array",
+            "title": "Genes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "query",
+          "genes"
+        ],
+        "title": "GeneMatches",
+        "description": "Genes matching a query: prefix matches first, then substrings."
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "Health": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "ok",
+            "title": "Status"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "version"
+        ],
+        "title": "Health",
+        "description": "Liveness."
+      },
+      "ImageInfo": {
+        "properties": {
+          "sample": {
+            "type": "string",
+            "title": "Sample"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "tile_size": {
+            "type": "integer",
+            "title": "Tile Size"
+          },
+          "levels": {
+            "items": {
+              "$ref": "#/components/schemas/ImageLevelInfo"
+            },
+            "type": "array",
+            "title": "Levels"
+          },
+          "to_sample": {
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "To Sample"
+          },
+          "cutoffs": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cutoffs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sample",
+          "source",
+          "tile_size",
+          "levels",
+          "to_sample",
+          "cutoffs"
+        ],
+        "title": "ImageInfo",
+        "description": "A sample's image pyramid, finest level first.\n\n``to_sample`` is the 3 x 3 affine from level-0 pixel edges (pixel\n``(col, row)`` spans ``[col, col + 1) x [row, row + 1)``) to the sample's\ncoordinates. ``cutoffs`` are the values mapped to 0 and 255 when the\nsource image had more than 8 bits."
+      },
+      "ImageLevelInfo": {
+        "properties": {
+          "width": {
+            "type": "integer",
+            "title": "Width"
+          },
+          "height": {
+            "type": "integer",
+            "title": "Height"
+          },
+          "scale_x": {
+            "type": "number",
+            "title": "Scale X"
+          },
+          "scale_y": {
+            "type": "number",
+            "title": "Scale Y"
+          }
+        },
+        "type": "object",
+        "required": [
+          "width",
+          "height",
+          "scale_x",
+          "scale_y"
+        ],
+        "title": "ImageLevelInfo",
+        "description": "One level: its size, and level-0 pixels per pixel along x and y."
+      },
+      "JobStatus": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "done",
+              "failed",
+              "cancelled"
+            ],
+            "title": "State"
+          },
+          "progress": {
+            "type": "number",
+            "title": "Progress"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Ranking"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "state",
+          "progress",
+          "message",
+          "error",
+          "result"
+        ],
+        "title": "JobStatus",
+        "description": "A job's state and progress; ``result`` is set once it is done."
+      },
+      "RankRequest": {
+        "properties": {
+          "a": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "A",
+            "description": "Cell indices."
+          },
+          "b": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array",
+                "description": "Cell indices."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "B"
+          },
+          "layer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Layer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "a"
+        ],
+        "title": "RankRequest",
+        "description": "Rank genes between selection A and B (every other cell when omitted)."
+      },
+      "Ranking": {
+        "properties": {
+          "genes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Genes"
+          },
+          "layer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Layer"
+          },
+          "n_a": {
+            "type": "integer",
+            "title": "N A"
+          },
+          "n_b": {
+            "type": "integer",
+            "title": "N B"
+          },
+          "mean_a": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Mean A"
+          },
+          "mean_b": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Mean B"
+          },
+          "mean_difference": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Mean Difference"
+          },
+          "fraction_a": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Fraction A"
+          },
+          "fraction_b": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Fraction B"
+          },
+          "fraction_difference": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Fraction Difference"
+          },
+          "auc": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Auc"
+          },
+          "exploratory": {
+            "type": "boolean",
+            "title": "Exploratory",
+            "default": true
+          },
+          "caveat": {
+            "type": "string",
+            "title": "Caveat",
+            "default": "Exploratory ranking. Cells are not independent replicates, so these numbers are not evidence of differential expression."
+          }
+        },
+        "type": "object",
+        "required": [
+          "genes",
+          "layer",
+          "n_a",
+          "n_b",
+          "mean_a",
+          "mean_b",
+          "mean_difference",
+          "fraction_a",
+          "fraction_b",
+          "fraction_difference",
+          "auc"
+        ],
+        "title": "Ranking",
+        "description": "Per gene effect sizes between selections A and B. No p-values."
+      },
+      "SampleInfo": {
+        "properties": {
+          "sample": {
+            "type": "string",
+            "title": "Sample"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "spots",
+              "bins",
+              "cells"
+            ],
+            "title": "Kind"
+          },
+          "n": {
+            "type": "integer",
+            "title": "N"
+          },
+          "bounds": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Bounds"
+          },
+          "units": {
+            "type": "string",
+            "enum": [
+              "µm",
+              "units"
+            ],
+            "title": "Units"
+          },
+          "microns_per_unit": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Microns Per Unit"
+          },
+          "radius": {
+            "type": "number",
+            "title": "Radius"
+          },
+          "has_image": {
+            "type": "boolean",
+            "title": "Has Image"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sample",
+          "kind",
+          "n",
+          "bounds",
+          "units",
+          "microns_per_unit",
+          "radius",
+          "has_image"
+        ],
+        "title": "SampleInfo",
+        "description": "How to draw one spatial sample.\n\n``bounds`` is ``[x_min, y_min, x_max, y_max]``; ``radius`` is a\nsuggested point radius in coordinate units. ``units`` is ``\"µm\"`` when\n``microns_per_unit`` is known, otherwise ``\"units\"``. ``has_image`` says\nwhether ``/api/images/{sample}`` has a tissue image."
+      },
+      "Selection": {
+        "properties": {
+          "space": {
+            "type": "string",
+            "enum": [
+              "embedding",
+              "spatial"
+            ],
+            "title": "Space"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "The embedding, or the spatial sample."
+          },
+          "polygon": {
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "array",
+            "maxItems": 5000,
+            "title": "Polygon",
+            "description": "Vertices [[x, y], ...], in order."
+          }
+        },
+        "type": "object",
+        "required": [
+          "space",
+          "name",
+          "polygon"
+        ],
+        "title": "Selection",
+        "description": "A polygon drawn in one view, in that view's data coordinates."
+      },
+      "Session": {
+        "properties": {
+          "schema_version": {
+            "type": "integer",
+            "const": 1,
+            "title": "Schema Version"
+          },
+          "dataset_checksum": {
+            "type": "string",
+            "title": "Dataset Checksum"
+          },
+          "app_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App Version"
+          },
+          "saved_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Saved At"
+          },
+          "embedding": {
+            "$ref": "#/components/schemas/EmbeddingState"
+          },
+          "spatial": {
+            "$ref": "#/components/schemas/SpatialState"
+          },
+          "colouring": {
+            "$ref": "#/components/schemas/ColouringState"
+          },
+          "point_size": {
+            "type": "number",
+            "maximum": 100.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Point Size"
+          },
+          "opacity": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Opacity"
+          },
+          "selection": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selection"
+          },
+          "sets": {
+            "items": {
+              "$ref": "#/components/schemas/CellSet"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Sets"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "schema_version",
+          "dataset_checksum",
+          "embedding",
+          "spatial",
+          "colouring",
+          "point_size",
+          "opacity",
+          "selection",
+          "sets"
+        ],
+        "title": "Session",
+        "description": "One dataset's views, colouring and selections.\n\n``app_version`` and ``saved_at`` are set by the backend when it saves.\n``selection`` is the bitmask of the cells selected now, or null."
+      },
+      "SpatialState": {
+        "properties": {
+          "sample": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sample"
+          },
+          "camera": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Camera"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "show_image": {
+            "type": "boolean",
+            "title": "Show Image"
+          },
+          "image_opacity": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Image Opacity"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "sample",
+          "camera",
+          "show_image",
+          "image_opacity"
+        ],
+        "title": "SpatialState",
+        "description": "The spatial view."
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  }
+}
