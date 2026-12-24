@@ -7,6 +7,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import anndata as ad
 import numpy as np
 import pytest
 import scipy.sparse as sp
@@ -320,6 +321,16 @@ def test_info_describes_source_and_store(source_dir: Path) -> None:
     assert result.exit_code == 0, result.output
     assert "prepared store (holds X)" in result.output
     assert "stored by cell" not in result.output
+
+
+def test_info_without_a_main_matrix_says_so(source_dir: Path, tmp_path: Path) -> None:
+    # anndataR writes files like this unless told what to put in X.
+    adata = ad.read_h5ad(source_dir / "small.h5ad")[:50, :20].copy()
+    adata.X = None
+    adata.write_h5ad(tmp_path / "layers.h5ad")
+    result = CliRunner().invoke(app, ["info", str(tmp_path / "layers.h5ad")])
+    assert result.exit_code == 0, result.output
+    assert "no main matrix X; choose a layer" in result.output
 
 
 def test_info_on_a_missing_path_is_a_plain_error(tmp_path: Path) -> None:

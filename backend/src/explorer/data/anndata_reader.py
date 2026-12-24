@@ -463,6 +463,14 @@ class AnnDataReader:
 
     # Whole-matrix access, for prepare -------------------------------------------
 
+    def has_main_matrix(self) -> bool:
+        """Say whether the file has a main matrix ``X``.
+
+        Returns:
+            False when expression is only in layers.
+        """
+        return "X" in self.root
+
     def matrix_encoding(self, layer: str | None = None) -> str:
         """Return how a matrix is stored.
 

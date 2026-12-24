@@ -161,10 +161,15 @@ def info(
         elif column.kind == "unsupported":
             detail = f"unsupported: {column.reason}"
         lines.append(f"    {column.name:<20} {detail}")
-    if isinstance(dataset, AnnDataReader) and dataset.matrix_encoding() == "csr_matrix":
-        lines.append(
-            "  note        stored by cell; `explorer prepare` makes gene reads fast"
-        )
+    if isinstance(dataset, AnnDataReader):
+        if not dataset.has_main_matrix():
+            lines.append(
+                "  note        no main matrix X; choose a layer to colour by genes"
+            )
+        elif dataset.matrix_encoding() == "csr_matrix":
+            lines.append(
+                "  note        stored by cell; `explorer prepare` makes gene reads fast"
+            )
     dataset.close()
     typer.echo("\n".join(lines))
 
