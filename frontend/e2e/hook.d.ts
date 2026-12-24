@@ -2,7 +2,6 @@
 export {};
 
 interface TestView {
-  embedding: string | null;
   coords: Float32Array | null;
   codes: Int32Array | null;
   values: Float32Array | null;
@@ -10,6 +9,12 @@ interface TestView {
   visible: Float32Array | null;
   selected: Uint8Array | null;
   hidden: boolean[];
+  zerosGrey: boolean;
+  colourMap: string;
+  range: { min: number; max: number } | null;
+  pointSize: number;
+  opacity: number;
+  embedding: string | null;
   positions: Float32Array | null;
   shownRange: { min: number; max: number } | null;
   colourBy: string | null;
@@ -19,6 +24,12 @@ interface TestView {
   firstFrameAt: number | null;
   setGene: (name: string) => Promise<void>;
   setOpacity: (opacity: number) => void;
+  setPointSize: (size: number) => void;
+  setColourMap: (map: 'viridis' | 'cividis' | 'magma') => void;
+  setColourBy: (name: string | null) => Promise<void>;
+  setRange: (range: { min: number; max: number } | null) => void;
+  setZerosGrey: (on: boolean) => void;
+  toggleCategory: (code: number) => void;
   setCamera: (camera: { target: [number, number, number]; zoom: number }) => void;
 }
 
@@ -38,12 +49,15 @@ interface TestSpatial {
   image: { levels: unknown[]; source: string } | null;
   showImage: boolean;
   imageOpacity: number;
+  setShowImage: (show: boolean) => void;
+  setImageOpacity: (opacity: number) => void;
 }
 
 interface TestSelection {
   cells: Uint32Array | null;
   busy: boolean;
   clear: () => void;
+  saveSet: (name: string) => void;
   sets: { id: number; name: string; cells: Uint32Array }[];
   select: (
     space: 'embedding' | 'spatial',
@@ -51,6 +65,12 @@ interface TestSelection {
     polygon: [number, number][],
     mode: 'new' | 'add' | 'subtract' | 'intersect',
   ) => Promise<void>;
+}
+
+interface TestSession {
+  status: 'checking' | 'offered' | 'restoring' | 'on';
+  savedAt: string | null;
+  error: string | null;
 }
 
 interface TestSummaries {
@@ -63,10 +83,11 @@ interface TestSummaries {
 declare global {
   interface Window {
     __explorer?: {
-      dataset: () => { status: string };
+      dataset: () => { status: string; info: { samples: string[] } | null };
       view: () => TestView;
       spatial: () => TestSpatial;
       selection: () => TestSelection;
+      session: () => TestSession;
       summaries: () => TestSummaries;
       frames: () => number;
     };

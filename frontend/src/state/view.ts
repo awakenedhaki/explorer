@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-import { api, fetchArray } from '../api/client';
+import { api, fetchArray, type Session } from '../api/client';
 import { lruCache } from '../lib/cache';
 import { computeColours } from '../lib/colourer';
 import type { ColourMap } from '../lib/colourmaps';
@@ -63,8 +63,11 @@ interface ViewState {
   hover: Hover | null;
   /** The embedding view's camera; null until fitted to the data. */
   camera: Camera | null;
+  /** Whether the camera should be fitted to `coords`, rather than kept. */
+  fit: boolean;
   error: string | null;
-  setEmbedding: (name: string) => Promise<void>;
+  /** Show an embedding, fitted to the view unless a camera is given. */
+  setEmbedding: (name: string, camera?: Camera | null) => Promise<void>;
   /** Colour by a cell column, or by nothing when `name` is null. */
   setColourBy: (name: string | null) => Promise<void>;
   setGene: (name: string) => Promise<void>;
@@ -81,6 +84,8 @@ interface ViewState {
   setSelected: (selected: Uint8Array | null) => void;
   setCamera: (camera: Camera) => void;
   markFrame: () => void;
+  /** Show the embedding and colouring a session holds. */
+  restore: (session: Session) => Promise<void>;
 }
 
 /** Frames drawn so far; outside the store so counting does not re-render. */
@@ -89,8 +94,10 @@ export const frameCounter = { count: 0 };
 /** The last 8 expression vectors, keyed by layer and gene. */
 const expressionCache = lruCache<Float32Array>(8);
 
-/** Latest-wins guard, so a slow earlier request cannot overwrite a newer one. */
+/** Latest-wins guards, so a slow earlier request cannot overwrite a newer one. */
 let recolourSeq = 0;
+let embeddingSeq = 0;
+let colourSeq = 0;
 
 const NO_COLOUR = {
   codes: null,
@@ -180,14 +187,21 @@ export const useView = create<ViewState>((set, get) => {
     firstFrameAt: null,
     hover: null,
     camera: null,
+    fit: true,
     error: null,
 
-    setEmbedding: async (name) => {
+    setEmbedding: async (name, camera = null) => {
+      const seq = ++embeddingSeq;
       set({ embedding: name, error: null });
       try {
         const { data } = await fetchArray('/api/embeddings/{name}', { path: { name } });
-        if (get().embedding !== name) return;
-        set({ coords: data as Float32Array, hover: null });
+        if (seq !== embeddingSeq) return;
+        set({
+          coords: data as Float32Array,
+          hover: null,
+          fit: camera === null,
+          ...(camera && { camera }),
+        });
         await recolour();
       } catch (error) {
         fail(error);
@@ -195,6 +209,7 @@ export const useView = create<ViewState>((set, get) => {
     },
 
     setColourBy: async (name) => {
+      const seq = ++colourSeq;
       const kind =
         name === null
           ? null
@@ -209,14 +224,14 @@ export const useView = create<ViewState>((set, get) => {
           set(NO_COLOUR);
         } else if (kind === 'continuous') {
           const { data } = await fetchArray('/api/obs/{name}', { path: { name } });
-          if (get().colourBy !== name) return;
+          if (seq !== colourSeq) return;
           set({ ...NO_COLOUR, values: data as Float32Array, zerosGrey: false });
         } else {
           const [codes, info] = await Promise.all([
             fetchArray('/api/obs/{name}', { path: { name } }),
             api.GET('/api/obs/{name}/categories', { params: { path: { name } } }),
           ]);
-          if (get().colourBy !== name) return;
+          if (seq !== colourSeq) return;
           if (info.data === undefined) throw new Error(`no categories for ${name}`);
           set({
             ...NO_COLOUR,
@@ -234,10 +249,11 @@ export const useView = create<ViewState>((set, get) => {
     },
 
     setGene: async (name) => {
+      const seq = ++colourSeq;
       set({ colourBy: name, colourKind: 'gene', error: null });
       try {
         const values = await expression(name, get().layer);
-        if (get().colourBy !== name || get().colourKind !== 'gene') return;
+        if (seq !== colourSeq) return;
         set({ ...NO_COLOUR, values, zerosGrey: true });
         await recolour();
       } catch (error) {
@@ -291,6 +307,22 @@ export const useView = create<ViewState>((set, get) => {
       if (get().firstFrameAt === null && get().colours !== null) {
         set({ firstFrameAt: performance.now() });
       }
+    },
+
+    restore: async ({ embedding, colouring, point_size, opacity }) => {
+      const { kind, name, layer, value_range, zeros_grey, hidden } = colouring;
+      set({ layer, colourMap: colouring.colour_map, pointSize: point_size, opacity });
+      if (embedding.name !== null) await get().setEmbedding(embedding.name, embedding.camera);
+      if (kind === 'gene' && name !== null) await get().setGene(name);
+      else await get().setColourBy(name);
+      if (get().error !== null) return;
+      // Choosing a colouring resets these, so they come last.
+      set({
+        range: value_range && { min: value_range[0], max: value_range[1] },
+        zerosGrey: zeros_grey,
+        hidden: get().categories.map((label) => hidden.includes(label)),
+      });
+      await recolour();
     },
   };
 });

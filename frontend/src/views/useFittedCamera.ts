@@ -4,7 +4,8 @@ import { boundsOf, fitBounds } from '../lib/bounds';
 import type { Camera } from '../state/view';
 
 /**
- * Track a canvas's size and fit the camera to `coords` once per array.
+ * Track a canvas's size and fit the camera to `coords` once per array,
+ * unless `fit` is false because a session set the camera.
  *
  * A hidden canvas (size zero) keeps its last size, so a maximised neighbour
  * does not leave this view with an unusable camera.
@@ -12,7 +13,11 @@ import type { Camera } from '../state/view';
  * @returns A ref for the canvas element, its size, and a function that
  *   refits the camera.
  */
-export function useFittedCamera(coords: Float32Array | null, setCamera: (camera: Camera) => void) {
+export function useFittedCamera(
+  coords: Float32Array | null,
+  fit: boolean,
+  setCamera: (camera: Camera) => void,
+) {
   // A callback ref, so a canvas that mounts later is still observed.
   const [element, ref] = useState<HTMLDivElement | null>(null);
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
@@ -32,9 +37,9 @@ export function useFittedCamera(coords: Float32Array | null, setCamera: (camera:
   useEffect(() => {
     if (bounds && size && fittedFor.current !== coords) {
       fittedFor.current = coords;
-      setCamera(fitBounds(bounds, size.width, size.height));
+      if (fit) setCamera(fitBounds(bounds, size.width, size.height));
     }
-  }, [bounds, size, coords, setCamera]);
+  }, [bounds, size, coords, fit, setCamera]);
 
   const reset = () => {
     if (bounds && size) setCamera(fitBounds(bounds, size.width, size.height));

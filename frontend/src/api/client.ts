@@ -42,9 +42,17 @@ export class ApiError extends Error {
 function fail(response: Response, error: unknown): never {
   const detail =
     typeof error === 'object' && error !== null && 'detail' in error
-      ? String(error.detail)
+      ? describe(error.detail)
       : response.statusText;
   throw new ApiError(response.status, detail);
+}
+
+/** The backend's message; for a body that fails validation, each problem. */
+function describe(detail: unknown): string {
+  if (!Array.isArray(detail)) return String(detail);
+  return (detail as components['schemas']['ValidationError'][])
+    .map(({ loc, msg }) => `${loc.slice(1).join('.')}: ${msg}`)
+    .join('; ');
 }
 
 export async function fetchDataset(): Promise<DatasetInfo> {
@@ -99,4 +107,39 @@ export async function selectCells(body: SelectionRequest): Promise<Uint32Array> 
     response.headers.get('X-Shape') ?? '',
   );
   return decoded.data as Uint32Array;
+}
+
+export type Session = components['schemas']['Session'];
+export type CellSet = components['schemas']['CellSet'];
+
+/** The session last saved for this dataset, or null. */
+export async function getSession(): Promise<Session | null> {
+  const { data, error, response } = await api.GET('/api/session');
+  if (data === undefined) fail(response, error);
+  // openapi-fetch widens the camera's tuple to number[]; hence the cast.
+  return data as Session | null;
+}
+
+/** Save a session; the backend checks it and stamps the version and time. */
+export async function putSession(session: Session): Promise<Session> {
+  const { data, error, response } = await api.PUT('/api/session', { body: session });
+  if (data === undefined) fail(response, error);
+  return data as Session;
+}
+
+/** One set's cell identifiers, as CSV. */
+export async function exportCells(body: CellSet): Promise<Blob> {
+  const { data, error, response } = await api.POST('/api/export/cells', { body, parseAs: 'blob' });
+  if (data === undefined) fail(response, error);
+  return data;
+}
+
+/** Every cell with one boolean column per set, as CSV. */
+export async function exportAnnotations(sets: CellSet[]): Promise<Blob> {
+  const { data, error, response } = await api.POST('/api/export/annotations', {
+    body: { sets },
+    parseAs: 'blob',
+  });
+  if (data === undefined) fail(response, error);
+  return data;
 }

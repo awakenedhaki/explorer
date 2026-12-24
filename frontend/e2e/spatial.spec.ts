@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
 
 import { formatValue } from '../src/lib/continuous';
 import { TOKEN } from '../playwright.config';

@@ -1,9 +1,10 @@
 import { Button, ContentSwitcher, Dropdown, IconButton, Switch, TextInput } from '@carbon/react';
-import { Edit, TrashCan } from '@carbon/icons-react';
+import { Download, Edit, TrashCan } from '@carbon/icons-react';
 import { useMemo, useState } from 'react';
 
 import { MAX_SETS, type Mode } from '../lib/selection';
 import { useSelection, type Tool } from '../state/selection';
+import { useSession } from '../state/session';
 import { useSpatial } from '../state/spatial';
 import { useView } from '../state/view';
 
@@ -44,6 +45,7 @@ function useCounts() {
 export function SelectionPanel() {
   const { tool, mode, cells, sets, busy, error } = useSelection();
   const { setTool, setMode, clear, saveSet, renameSet, deleteSet, recallSet } = useSelection();
+  const { exportSet, exportSets } = useSession();
   const sample = useSpatial((s) => s.sample);
   const counts = useCounts();
   const [name, setName] = useState('');
@@ -138,6 +140,14 @@ export function SelectionPanel() {
               <IconButton
                 kind="ghost"
                 size="sm"
+                label={`Download ${s.name} as CSV`}
+                onClick={() => void exportSet(s)}
+              >
+                <Download />
+              </IconButton>
+              <IconButton
+                kind="ghost"
+                size="sm"
                 label={`Rename ${s.name}`}
                 onClick={() => setEditing(s.id)}
               >
@@ -154,6 +164,11 @@ export function SelectionPanel() {
             </li>
           ))}
         </ul>
+      )}
+      {sets.length > 0 && (
+        <Button size="sm" kind="tertiary" onClick={() => void exportSets()}>
+          Download all sets (CSV)
+        </Button>
       )}
     </fieldset>
   );

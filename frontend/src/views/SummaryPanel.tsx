@@ -20,6 +20,7 @@ import { Violins } from '../components/charts/Violins';
 import { DatasetSummary } from '../components/DatasetSummary';
 import { GeneComboBox } from '../components/GeneSearch';
 import { RankingTable } from '../components/RankingTable';
+import { downloadBlob } from '../lib/download';
 import { CAVEAT, rankingCsv, topGenes, type Direction } from '../lib/ranking';
 import { useDataset } from '../state/dataset';
 import { useSelection } from '../state/selection';
@@ -146,14 +147,8 @@ function RankingTab() {
 
   const download = () => {
     if (!ranking || !rankedSides) return;
-    const url = URL.createObjectURL(
-      new Blob([rankingCsv(ranking, rankedSides)], { type: 'text/csv' }),
-    );
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'exploratory-ranking.csv';
-    link.click();
-    URL.revokeObjectURL(url);
+    const csv = new Blob([rankingCsv(ranking, rankedSides)], { type: 'text/csv' });
+    downloadBlob(csv, 'exploratory-ranking.csv');
   };
 
   return (

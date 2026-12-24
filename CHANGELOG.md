@@ -49,3 +49,7 @@ All notable changes to this project are recorded here. The format follows
   pyramid and its placement (store schema 2; prepare older stores again);
   tiles align rotated and scaled images to the spots; a toggle and opacity
   slider (P1-12).
+- Sessions: views, colouring, filters and selection sets save 5 s after a
+  change to the user data directory, are offered at the next launch of the
+  same dataset, and download and open as files; another dataset's session is
+  refused. Selection sets export as CSV, one set or all (P1-13).

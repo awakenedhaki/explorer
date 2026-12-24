@@ -29,9 +29,9 @@ export function SpatialView(maximising: Maximising) {
   const samples = useDataset((s) => s.info?.samples) ?? NO_SAMPLES;
   const { sample, info, coords, positions, colours, cells, visible, camera, error } = useSpatial();
   const { image, showImage, imageOpacity } = useSpatial();
-  const { setSample, setCamera, markFrame } = useSpatial();
+  const { fit, setSample, setCamera, markFrame } = useSpatial();
   const setHover = useView((s) => s.setHover);
-  const { ref, reset } = useFittedCamera(coords, setCamera);
+  const { ref, reset } = useFittedCamera(coords, fit, setCamera);
   const deck = useRef<DeckGLRef>(null);
 
   const data = useMemo(() => {

@@ -22,8 +22,8 @@ export function EmbeddingView(maximising: Maximising) {
   const info = useDataset((s) => s.info);
   const { embedding, coords, positions, order, colours, visible, pointSize, camera, setCamera } =
     useView();
-  const { setEmbedding, setHover, markFrame } = useView();
-  const { ref, reset } = useFittedCamera(coords, setCamera);
+  const { fit, setEmbedding, setHover, markFrame } = useView();
+  const { ref, reset } = useFittedCamera(coords, fit, setCamera);
   const deck = useRef<DeckGLRef>(null);
 
   const data = useMemo(() => {

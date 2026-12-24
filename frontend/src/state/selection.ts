@@ -45,6 +45,12 @@ interface SelectionState {
   renameSet: (id: number, name: string) => void;
   deleteSet: (id: number) => void;
   recallSet: (id: number) => void;
+  /** Replace the selection and the sets with a session's. */
+  restore: (
+    cells: Uint32Array | null,
+    sets: { name: string; cells: Uint32Array }[],
+    n: number,
+  ) => void;
 }
 
 /** Cells not hidden by a category filter; null when none are hidden. */
@@ -113,6 +119,11 @@ export const useSelection = create<SelectionState>((set, get) => {
       const saved = get().sets.find((s) => s.id === id);
       const n = (useView.getState().coords?.length ?? 0) / 2;
       if (saved) apply(toMask(saved.cells, n));
+    },
+    restore: (cells, sets, n) => {
+      selectSeq++; // a request still running is out of date
+      set({ sets: sets.map((s) => ({ id: nextSetId++, ...s })), busy: false, error: null });
+      apply(cells && toMask(cells, n));
     },
   };
 });

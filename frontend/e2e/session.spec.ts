@@ -1,0 +1,188 @@
+import { createHash } from 'node:crypto';
+import { copyFileSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+import AxeBuilder from '@axe-core/playwright';
+// Not from './test', which hides sessions.
+import { expect, test, type Download, type Page } from '@playwright/test';
+
+import { TOKEN } from '../playwright.config';
+import { serve, type Server } from './serve';
+
+// The spots fixture has a tissue image; the tests share a server, in order.
+test.describe.configure({ mode: 'serial' });
+let folder: string;
+let dataset: string;
+let server: Server;
+
+const sha256 = (file: string) => createHash('sha256').update(readFileSync(file)).digest('hex');
+
+test.beforeAll(async () => {
+  folder = mkdtempSync(path.join(os.tmpdir(), 'explorer-session-'));
+  dataset = path.join(folder, 'spots.h5ad');
+  copyFileSync('../benchmarks/fixtures/spots.h5ad', dataset);
+  server = await serve(dataset, 8806, mkdtempSync(path.join(folder, 'data-')));
+});
+test.afterAll(() => {
+  server?.stop();
+  rmSync(folder, { recursive: true, force: true, maxRetries: 5 });
+});
+
+async function open(page: Page) {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`${server.url}/?token=${TOKEN}`);
+  await page.waitForFunction(
+    () =>
+      window.__explorer?.view().firstFrameAt != null &&
+      window.__explorer.spatial().firstFrameAt != null &&
+      window.__explorer.session().status !== 'checking',
+  );
+}
+
+/** Everything a session should bring back. */
+const state = (page: Page) =>
+  page.evaluate(() => {
+    const { view, spatial, selection } = window.__explorer!;
+    const v = view();
+    const s = spatial();
+    return {
+      embedding: [v.embedding, v.camera],
+      colouring: [v.colourBy, v.colourMap, v.range, v.shownRange, v.zerosGrey, v.hidden],
+      drawn: [v.pointSize, v.opacity],
+      spatial: [s.sample, s.camera, s.showImage, s.imageOpacity],
+      selection: [...(selection().cells ?? [])],
+      sets: selection().sets.map((x) => [x.name, [...x.cells]]),
+    };
+  });
+
+/** Change everything a session holds, away from the defaults. */
+async function work(page: Page) {
+  await page.evaluate(async () => {
+    const { view, spatial, selection } = window.__explorer!;
+    const xs = view().coords!.filter((_, i) => i % 2 === 0);
+    const middle = xs.toSorted()[xs.length >> 1]!;
+    const left: [number, number][] = [
+      [-1e4, -1e4],
+      [middle, -1e4],
+      [middle, 1e4],
+      [-1e4, 1e4],
+    ];
+    await selection().select('embedding', 'X_umap', left, 'new');
+    selection().saveSet('left, half');
+    await selection().select('embedding', 'X_umap', left.slice(0, 3), 'new');
+    selection().saveSet('corner');
+    await spatial().setSample(window.__explorer!.dataset().info!.samples.at(-1)!);
+    view().setPointSize(4);
+    view().setOpacity(0.6);
+    view().setCamera({ target: [1.5, -2, 0], zoom: 4.25 });
+    spatial().setCamera({ target: [900, 700, 0], zoom: -0.5 });
+    spatial().setImageOpacity(0.4);
+  });
+}
+
+async function saveDownload(download: Download) {
+  const file = path.join(folder, 'data-downloads', download.suggestedFilename());
+  await download.saveAs(file);
+  return file;
+}
+
+test('a session autosaves, is offered at the next launch, and restores', async ({ page }) => {
+  await open(page);
+  await expect(page.getByRole('dialog')).toBeHidden(); // nothing saved yet
+  await work(page);
+  await page.evaluate(() => window.__explorer!.view().toggleCategory(1));
+  const before = await state(page);
+  await expect(page.getByTestId('session-saved')).toContainText('Session saved', {
+    timeout: 15_000,
+  });
+
+  await open(page);
+  const prompt = page.getByRole('dialog', { name: 'Restore your last session?' });
+  await expect(prompt).toContainText('2 saved selection sets');
+  const { violations } = await new AxeBuilder({ page }).include('[role=dialog]').analyze();
+  expect(violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
+  expect(await state(page)).not.toEqual(before);
+  await prompt.getByRole('button', { name: 'Restore' }).click();
+  await page.waitForFunction(() => window.__explorer!.session().status === 'on');
+  expect(await state(page)).toEqual(before);
+  expect(before.colouring.at(-1)).toContain(true);
+});
+
+test('a session file opens in a fresh session, with gene colouring', async ({ page }) => {
+  await open(page);
+  await page.getByRole('button', { name: 'Start fresh' }).click();
+  await work(page);
+  await page.evaluate(async () => {
+    const view = window.__explorer!.view();
+    await view.setGene('MT-CO1');
+    view.setColourMap('magma');
+    view.setZerosGrey(false);
+    view.setRange({ min: 0.5, max: 3 });
+  });
+  await page.waitForFunction(() => window.__explorer!.view().shownRange?.max === 3);
+  const before = await state(page);
+  const downloading = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download session' }).click();
+  const download = await downloading;
+  expect(download.suggestedFilename()).toBe('spots.h5ad.session.json');
+  const file = await saveDownload(download);
+
+  await open(page);
+  await page.getByRole('button', { name: 'Start fresh' }).click();
+  await page.locator('input[type=file]').setInputFiles(file);
+  await page.waitForFunction(() => window.__explorer!.selection().sets.length === 2);
+  await page.waitForFunction(() => window.__explorer!.session().status === 'on');
+  expect(await state(page)).toEqual(before);
+
+  // Another dataset's session is refused, with both checksums, and changes nothing.
+  const text = readFileSync(file, 'utf8');
+  const checksum = (JSON.parse(text) as { dataset_checksum: string }).dataset_checksum;
+  const other = text.replace(checksum, 'b'.repeat(64));
+  await page
+    .locator('input[type=file]')
+    .setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from(other) });
+  const error = page.locator('.session-error');
+  await expect(error).toContainText('b'.repeat(64));
+  await expect(error).toContainText(checksum);
+  expect(await state(page)).toEqual(before);
+  await page
+    .locator('input[type=file]')
+    .setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('no') });
+  await expect(error).toContainText('x.json is not a session file');
+});
+
+test('exports match the backend and leave the source unchanged', async ({ page }) => {
+  const digest = sha256(dataset);
+  await open(page);
+  await page.getByRole('button', { name: 'Restore' }).click();
+  await page.waitForFunction(() => window.__explorer!.selection().sets.length === 2);
+
+  let downloading = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download left, half as CSV' }).click();
+  const ids = readFileSync(await saveDownload(await downloading), 'utf8')
+    .trimEnd()
+    .split('\n');
+  const cells = await page.evaluate(() => [...window.__explorer!.selection().sets[0]!.cells]);
+  const names = await Promise.all(
+    cells.map(async (cell) => {
+      const response = await page.request.get(`${server.url}/api/cells/${cell}`, {
+        headers: { Authorization: `Bearer ${TOKEN}` },
+      });
+      return ((await response.json()) as { name: string }).name;
+    }),
+  );
+  expect(ids).toEqual(['cell_id', ...names]);
+
+  downloading = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download all sets (CSV)' }).click();
+  const table = readFileSync(await saveDownload(await downloading), 'utf8')
+    .trimEnd()
+    .split('\n');
+  expect(table[0]).toBe('cell_id,"left, half",corner');
+  const inLeft = table.slice(1).filter((row) => row.split(',')[1] === 'TRUE');
+  expect(inLeft.map((row) => row.split(',')[0])).toEqual(names);
+
+  expect(sha256(dataset)).toBe(digest);
+  expect(readdirSync(folder).filter((name) => !name.startsWith('data-'))).toEqual(['spots.h5ad']);
+});

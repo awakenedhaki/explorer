@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-import { api, fetchArray } from '../api/client';
+import { api, fetchArray, type Session } from '../api/client';
 import type { components } from '../api/schema';
 import type { ImageInfo } from '../lib/imageTiles';
 import { computeColours } from '../lib/colourer';
@@ -25,6 +25,8 @@ interface SpatialState {
   /** 1 or 0 per drawn point; null when all are visible. */
   visible: Float32Array | null;
   camera: Camera | null;
+  /** Whether the camera should be fitted to `coords`, rather than kept. */
+  fit: boolean;
   /** The sample's tissue image; null when it has none. */
   image: ImageInfo | null;
   showImage: boolean;
@@ -32,15 +34,19 @@ interface SpatialState {
   /** `performance.now()` of the first frame drawn with colours. */
   firstFrameAt: number | null;
   error: string | null;
-  setSample: (name: string) => Promise<void>;
+  /** Show a sample, fitted to the view unless a camera is given. */
+  setSample: (name: string, camera?: Camera | null) => Promise<void>;
   setCamera: (camera: Camera) => void;
   setShowImage: (show: boolean) => void;
   setImageOpacity: (opacity: number) => void;
   markFrame: () => void;
+  /** Show the sample and image settings a session holds. */
+  restore: (state: Session['spatial']) => Promise<void>;
 }
 
-/** Latest-wins guard for gathering. */
+/** Latest-wins guards for gathering, and for loading a sample. */
 let gatherSeq = 0;
+let sampleSeq = 0;
 
 export const useSpatial = create<SpatialState>((set, get) => {
   async function gather() {
@@ -80,13 +86,15 @@ export const useSpatial = create<SpatialState>((set, get) => {
     cells: null,
     visible: null,
     camera: null,
+    fit: true,
     image: null,
     showImage: true,
     imageOpacity: 1,
     firstFrameAt: null,
     error: null,
 
-    setSample: async (name) => {
+    setSample: async (name, camera = null) => {
+      const seq = ++sampleSeq;
       set({ sample: name, error: null });
       try {
         const path = { sample: name };
@@ -98,7 +106,7 @@ export const useSpatial = create<SpatialState>((set, get) => {
         const image = info.data?.has_image
           ? await api.GET('/api/images/{sample}/info', { params: { path } })
           : { data: undefined };
-        if (get().sample !== name) return;
+        if (seq !== sampleSeq) return;
         if (info.data === undefined) throw new Error(`no information for sample ${name}`);
         set({
           coords: coords.data as Float32Array,
@@ -108,6 +116,8 @@ export const useSpatial = create<SpatialState>((set, get) => {
           colours: null,
           positions: null,
           cells: null,
+          fit: camera === null,
+          ...(camera && { camera }),
         });
         await gather();
       } catch (error) {
@@ -121,6 +131,10 @@ export const useSpatial = create<SpatialState>((set, get) => {
       if (get().firstFrameAt === null && get().colours !== null) {
         set({ firstFrameAt: performance.now() });
       }
+    },
+    restore: async ({ sample, camera, show_image, image_opacity }) => {
+      set({ showImage: show_image, imageOpacity: image_opacity });
+      if (sample !== null) await get().setSample(sample, camera);
     },
   };
 });

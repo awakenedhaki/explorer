@@ -1,9 +1,11 @@
 import { Theme } from '@carbon/react';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 
+import { SessionControls, SessionError, SessionPrompt } from './components/SessionControls';
 import { SidePanel } from './components/SidePanel';
 import { ViewControls } from './components/ViewControls';
 import { useDataset } from './state/dataset';
+import { useSession } from './state/session';
 import { useView } from './state/view';
 import { useSpatial } from './state/spatial';
 import { EmbeddingView } from './views/EmbeddingView';
@@ -43,6 +45,7 @@ export function App() {
     void view.setColourBy(colourBy);
     const sample = info.samples[0];
     if (sample !== undefined) void useSpatial.getState().setSample(sample);
+    void useSession.getState().start();
   }, [info]);
 
   return (
@@ -50,7 +53,10 @@ export function App() {
       <header className="app-header">
         <h1>{info?.name ?? 'Explorer'}</h1>
         {info && <span>{number.format(info.n_obs)} cells</span>}
+        <SessionControls />
       </header>
+      <SessionError />
+      <SessionPrompt />
       <div className="app-body">
         <SidePanel title="Controls" side="left">
           <ViewControls />

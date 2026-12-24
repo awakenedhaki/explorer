@@ -1,0 +1,232 @@
+/**
+ * Saving and restoring what the interface shows.
+ *
+ * The other stores hold the state; this one reads it into a `Session`, saves
+ * it through the backend 5 s after the last change, and puts one back.
+ */
+import { create } from 'zustand';
+
+import {
+  exportAnnotations,
+  exportCells,
+  getSession,
+  putSession,
+  type Session,
+} from '../api/client';
+import { decodeCells, encodeCells } from '../lib/bitmask';
+import { downloadBlob, fileName } from '../lib/download';
+import { useDataset } from './dataset';
+import { useSelection, type SelectionSet } from './selection';
+import { useSpatial } from './spatial';
+import { useView } from './view';
+
+export const AUTOSAVE_MS = 5_000;
+
+interface SessionState {
+  /** Nothing is saved until the user has answered an offered session. */
+  status: 'checking' | 'offered' | 'restoring' | 'on';
+  offered: Session | null;
+  /** When the session was last saved or restored, as an ISO time. */
+  savedAt: string | null;
+  error: string | null;
+  /** Look for a session saved for this dataset, and offer it. */
+  start: () => Promise<void>;
+  restoreOffered: () => Promise<void>;
+  startFresh: () => void;
+  /** Save now, and download the session file. */
+  download: () => Promise<void>;
+  open: (file: File) => Promise<void>;
+  exportSet: (set: SelectionSet) => Promise<void>;
+  exportSets: () => Promise<void>;
+}
+
+function message(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function datasetInfo() {
+  const { info } = useDataset.getState();
+  if (info === null) throw new Error('no dataset is open');
+  return info;
+}
+
+function encodeSets(sets: SelectionSet[], n: number) {
+  return Promise.all(
+    sets.map(async ({ name, cells }) => ({ name, cells: await encodeCells(cells, n) })),
+  );
+}
+
+/** The interface's state as a session. */
+async function snapshot(): Promise<Session> {
+  const { checksum, n_obs } = datasetInfo();
+  const view = useView.getState();
+  const spatial = useSpatial.getState();
+  const { cells, sets } = useSelection.getState();
+  return {
+    schema_version: 1,
+    dataset_checksum: checksum,
+    embedding: { name: view.embedding, camera: view.camera },
+    spatial: {
+      sample: spatial.sample,
+      camera: spatial.camera,
+      show_image: spatial.showImage,
+      image_opacity: spatial.imageOpacity,
+    },
+    colouring: {
+      kind: view.colourKind,
+      name: view.colourBy,
+      layer: view.layer,
+      colour_map: view.colourMap,
+      value_range: view.range && [view.range.min, view.range.max],
+      zeros_grey: view.zerosGrey,
+      hidden: view.categories.filter((_, code) => view.hidden[code]),
+    },
+    point_size: view.pointSize,
+    opacity: view.opacity,
+    selection: cells && (await encodeCells(cells, n_obs)),
+    sets: await encodeSets(sets, n_obs),
+  };
+}
+
+/** Show a session the backend has accepted for this dataset. */
+async function apply(session: Session): Promise<void> {
+  const { n_obs } = datasetInfo();
+  const cells = session.selection ? await decodeCells(session.selection, n_obs) : null;
+  const sets = await Promise.all(
+    session.sets.map(async (s) => ({ name: s.name, cells: await decodeCells(s.cells, n_obs) })),
+  );
+  await Promise.all([
+    useView.getState().restore(session),
+    useSpatial.getState().restore(session.spatial),
+  ]);
+  useSelection.getState().restore(cells, sets, n_obs);
+  const problem = useView.getState().error ?? useSpatial.getState().error;
+  if (problem !== null) throw new Error(`Part of the session could not be restored: ${problem}`);
+}
+
+/** Everything a session holds; a change in any entry is saved. */
+function watched(): unknown[] {
+  const view = useView.getState();
+  const spatial = useSpatial.getState();
+  const { cells, sets } = useSelection.getState();
+  return [
+    ...[view.embedding, view.camera, view.colourBy, view.colourKind, view.layer, view.colourMap],
+    ...[view.range, view.zerosGrey, view.hidden, view.pointSize, view.opacity],
+    ...[spatial.sample, spatial.camera, spatial.showImage, spatial.imageOpacity],
+    ...[cells, sets],
+  ];
+}
+
+/** Whether the first view has loaded; until then, changes are not the user's. */
+function settled(): boolean {
+  const info = useDataset.getState().info;
+  if (info === null) return false;
+  if (info.embeddings.length === 0) return true;
+  const spatialReady = info.samples.length === 0 || useSpatial.getState().firstFrameAt !== null;
+  return useView.getState().firstFrameAt !== null && spatialReady;
+}
+
+export const useSession = create<SessionState>((set, get) => {
+  /** What was watched last; null until the first view has settled. */
+  let last: unknown[] | null = null;
+  let timer: number | undefined;
+
+  async function save(): Promise<Session> {
+    window.clearTimeout(timer);
+    const saved = await putSession(await snapshot());
+    set({ savedAt: saved.saved_at ?? null, error: null });
+    return saved;
+  }
+
+  function noticeChanges() {
+    if (get().status !== 'on') return;
+    if (last === null && !settled()) return;
+    const now = watched();
+    const changed = last !== null && now.some((value, i) => !Object.is(value, last?.[i]));
+    last = now;
+    if (!changed) return;
+    window.clearTimeout(timer);
+    timer = window.setTimeout(() => void attempt(save), AUTOSAVE_MS);
+  }
+  useView.subscribe(noticeChanges);
+  useSpatial.subscribe(noticeChanges);
+  useSelection.subscribe(noticeChanges);
+
+  async function attempt(action: () => Promise<unknown>) {
+    set({ error: null });
+    try {
+      await action();
+    } catch (error) {
+      set({ error: message(error) });
+    }
+  }
+
+  async function restore(session: Session) {
+    window.clearTimeout(timer);
+    set({ status: 'restoring', offered: null, savedAt: session.saved_at ?? null });
+    try {
+      await apply(session);
+    } finally {
+      last = watched(); // restoring is not a change to save
+      set({ status: 'on' });
+    }
+  }
+
+  return {
+    status: 'checking',
+    offered: null,
+    savedAt: null,
+    error: null,
+
+    start: () =>
+      attempt(async () => {
+        try {
+          const offered = await getSession();
+          set(offered === null ? { status: 'on' } : { status: 'offered', offered });
+        } catch (error) {
+          set({ status: 'on' });
+          throw error;
+        }
+        noticeChanges();
+      }),
+    restoreOffered: () =>
+      attempt(async () => {
+        const { offered } = get();
+        if (offered !== null) await restore(offered);
+      }),
+    startFresh: () => {
+      set({ status: 'on', offered: null });
+      noticeChanges();
+    },
+
+    download: () =>
+      attempt(async () => {
+        const text = JSON.stringify(await save(), null, 2);
+        const blob = new Blob([text], { type: 'application/json' });
+        downloadBlob(blob, `${fileName(datasetInfo().name)}.session.json`);
+      }),
+    open: (file) =>
+      attempt(async () => {
+        let session: Session;
+        try {
+          session = JSON.parse(await file.text()) as Session;
+        } catch {
+          throw new Error(`${file.name} is not a session file`);
+        }
+        // The backend checks its form and that it belongs to this dataset.
+        await restore(await putSession(session));
+      }),
+
+    exportSet: ({ name, cells }) =>
+      attempt(async () => {
+        const encoded = await encodeCells(cells, datasetInfo().n_obs);
+        downloadBlob(await exportCells({ name, cells: encoded }), `${fileName(name)}.csv`);
+      }),
+    exportSets: () =>
+      attempt(async () => {
+        const { name, n_obs } = datasetInfo();
+        const sets = await encodeSets(useSelection.getState().sets, n_obs);
+        downloadBlob(await exportAnnotations(sets), `${fileName(name)}.annotations.csv`);
+      }),
+  };
+});

@@ -14,6 +14,7 @@ body,
 .app {
   display: grid;
   grid-template-rows: 3rem 1fr;
+  position: relative;
   height: 100%;
   background: var(--cds-background);
   color: var(--cds-text-primary);
@@ -32,6 +33,23 @@ body,
   font-size: 1rem;
   font-weight: 600;
   margin: 0;
+}
+
+.session-controls {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+  font-size: 0.875rem;
+  color: var(--cds-text-secondary);
+}
+
+// Over the views, so an error does not move them.
+.session-error {
+  position: absolute;
+  z-index: 2;
+  top: 3.5rem;
+  left: 50%;
+  transform: translateX(-50%);
 }
 
 .app-body {
