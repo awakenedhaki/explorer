@@ -18,6 +18,11 @@ import { expect, test } from './test';
 import { TOKEN } from '../playwright.config';
 
 const PAN_SECONDS = 5;
+// S1 to S3 are set for 1 million cells; P1-14 asks 30 s and 20 fps of 5 million.
+const targetsFor = (cells: number) =>
+  cells > 1_000_000
+    ? { firstView: 30, fps: 20, recolour: null }
+    : { firstView: 10, fps: 30, recolour: 1 };
 const S3_GENES = 20;
 const REPORTS = path.resolve(import.meta.dirname, '../../benchmarks/reports');
 const dataset = process.env.EXPLORER_DATASET ?? '../benchmarks/fixtures/small.h5ad';
@@ -81,6 +86,7 @@ test('S1 first view and S2 pan frame rate', async ({ page }) => {
   const frames = (await page.evaluate(() => window.__explorer!.frames())) - before;
   await page.mouse.up();
   const fps = frames / elapsed;
+  const targets = targetsFor(cells);
 
   const scope = `${cells.toLocaleString('en')} cells; ${renderer}`;
   appendRow({
@@ -88,9 +94,9 @@ test('S1 first view and S2 pan frame rate', async ({ page }) => {
     metric: 'first_view',
     value: firstView,
     unit: 's',
-    threshold: 10,
+    threshold: targets.firstView,
     better: 'lower',
-    met: firstView <= 10,
+    met: firstView <= targets.firstView,
     scope: `navigation to first drawn frame; ${scope}`,
   });
   appendRow({
@@ -98,9 +104,9 @@ test('S1 first view and S2 pan frame rate', async ({ page }) => {
     metric: 'pan_fps',
     value: fps,
     unit: 'fps',
-    threshold: 30,
+    threshold: targets.fps,
     better: 'higher',
-    met: fps >= 30,
+    met: fps >= targets.fps,
     scope: `frames drawn during a scripted ${PAN_SECONDS} s pan; ${scope}`,
   });
   console.log(`S1 ${firstView.toFixed(2)} s, S2 ${fps.toFixed(1)} fps, ${scope}`);
@@ -149,9 +155,9 @@ test('S3 gene choice to drawn frame', async ({ page }) => {
     metric: 'recolour_p95',
     value: p95,
     unit: 's',
-    threshold: 1,
+    threshold: targetsFor(cells).recolour,
     better: 'lower',
-    met: p95 < 1,
+    met: cells > 1_000_000 ? null : p95 < 1,
     scope: `p95 of ${genes.length} genes, choice to drawn frame in the browser; ${cells.toLocaleString('en')} cells`,
   });
   console.log(`S3 p95 ${p95.toFixed(3)} s; each: ${times.map((t) => t.toFixed(3)).join(', ')}`);

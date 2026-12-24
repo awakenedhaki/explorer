@@ -5,18 +5,17 @@ ID     Target                                      Threshold  Measured from
 =====  ==========================================  =========  ================
 S1     First view of a prepared dataset            <= 10 s    bench.spec.ts
 S2     Frames per second while panning             >= 30      bench.spec.ts
-S3     Recolour by a gene, 95th percentile         <= 1 s     backend read now
-S4     Backend peak memory                         <= 4 GB    backend read now
+S3     Recolour by a gene, 95th percentile         <= 1 s     bench.spec.ts
+S4     Backend peak memory                         <= 4 GB    this script
 =====  ==========================================  =========  ================
 
-S1 and S2 are measured in the browser by ``frontend/e2e/bench.spec.ts``,
-which appends to the same report; here they write ``status: "stub"`` rows.
-S3 times only the backend part of a recolour, reading one gene's
-values from ``/api/expression`` in process; S4 is the peak resident memory
-of a separate process that opens the dataset and requests 20 genes. The
-browser's share of S1 to S3 arrives with the views (P1-07, P1-08).
+S1 to S3 are measured in the browser by ``frontend/e2e/bench.spec.ts``, which
+appends to the same report; here S1 and S2 write ``status: "stub"`` rows. This
+script adds the backend's part of S3, reading one gene through the API; the
+time ``explorer launch`` takes to answer; and S4, the peak memory of a real
+server during a scripted session (``benchmarks/session.py``).
 
-Each run appends one row per target to ``benchmarks/reports/<date>.json``.
+Each run appends its rows to ``benchmarks/reports/<date>.json``.
 
 Usage::
 
@@ -201,7 +200,7 @@ def s3_recolour(path: Path, n_genes: int) -> Row:
     p95 = float(np.percentile(read_genes(path, n_genes), 95))
     scope = (
         f"backend only: GET /api/expression in process, p95 of {n_genes} "
-        f"genes; colouring and drawing arrive in P1-08"
+        f"genes; bench.spec.ts measures choice to drawn frame"
     )
     return _row("S3", "gene_recolour_p95", p95, "s", 1.0, "lower", scope)
 
@@ -222,24 +221,33 @@ def peak_rss_bytes() -> int:
     return int(peak if sys.platform == "darwin" else peak * 1024)
 
 
-def s4_backend_memory(path: Path, n_genes: int = 20) -> Row:
-    """Peak memory of a fresh process that opens the file and reads genes.
+def s4_backend_memory(path: Path, n_genes: int = 20) -> list[Row]:
+    """Peak memory of a real server during a scripted session.
 
     Args:
-        path: Fixture file.
-        n_genes: Number of genes the process reads.
+        path: Fixture file or prepared store.
+        n_genes: Number of genes the session colours by.
 
     Returns:
-        A measured row, in GiB.
+        S4 with the exploratory ranking included, the peak before the ranking,
+        and the time from ``explorer launch`` to the first answer, which adds
+        to the browser's part of S1.
     """
-    probe = [sys.executable, __file__, "--memory-probe", str(path), str(n_genes)]
-    output = subprocess.run(probe, check=True, capture_output=True, text=True).stdout
-    peak = json.loads(output.strip().splitlines()[-1])["peak_rss_bytes"] / GIB
+    from benchmarks.session import scripted_session
+
+    result = scripted_session(path, n_genes)
     scope = (
-        f"separate process: import, open the dataset and read {n_genes} genes "
-        f"through the API in process"
+        f"psutil, every 20 ms, on `explorer launch`: every column and sample, "
+        f"{n_genes} genes, selecting every cell, composition, 10-gene summary"
     )
-    return _row("S4", "backend_peak_memory", peak, "GiB", 4.0, "lower", scope)
+    peak, before = result.peak_bytes / GIB, result.peak_before_ranking_bytes / GIB
+    ranked = f"{scope}, then a ranking ({result.rank_seconds:.0f} s)"
+    ready = "running `explorer launch` to the first answered request"
+    return [
+        _row("S4", "backend_peak_memory", peak, "GiB", 4.0, "lower", ranked),
+        _row("S4", "peak_before_ranking", before, "GiB", 4.0, "lower", scope),
+        _row("S1", "launch_ready", result.ready_seconds, "s", 10.0, "lower", ready),
+    ]
 
 
 def rank_timing(path: Path, n_selected: int = 100_000) -> list[Row]:
@@ -382,7 +390,7 @@ def run(
             lambda: [s1_first_view(fixture)],
             lambda: [s2_pan_fps(fixture)],
             lambda: [s3_recolour(fixture, n_genes)],
-            lambda: [s4_backend_memory(fixture)],
+            lambda: s4_backend_memory(fixture),
         ]
     )
     context = {
@@ -427,10 +435,6 @@ def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
     if args[:1] == ["--rank-probe"]:
         print(json.dumps(_rank_probe(Path(args[1]), int(args[2]))))
-        return 0
-    if args[:1] == ["--memory-probe"]:
-        read_genes(Path(args[1]), int(args[2]))
-        print(json.dumps({"peak_rss_bytes": peak_rss_bytes()}))
         return 0
 
     parser = argparse.ArgumentParser(description="Measure the Phase 1 targets.")

@@ -72,6 +72,11 @@ jobs:
         run: uv run mypy backend/src
       - name: Test
         run: uv run pytest -m "not slow"
+      # Fails when a timing is over twice this platform's baseline. Without a
+      # baseline it prints the entry to add to benchmarks/baselines.json.
+      - name: Speed guard
+        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.12'
+        run: uv run python benchmarks/guard.py
 
   wheel:
     name: wheel on ${{ matrix.os }}
