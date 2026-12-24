@@ -28,8 +28,8 @@ export interface ContinuousColours {
   order: Uint32Array;
   /** RGBA in drawn order, 4 bytes per cell. */
   colours: Uint8Array;
-  /** x, y in drawn order. */
-  positions: Float32Array;
+  /** x, y in drawn order; null without coordinates. */
+  positions: Float32Array | null;
   /** The range used, so the legend can show it. */
   range: Range;
 }
@@ -132,7 +132,7 @@ const FIRST_COLOUR = 2;
  */
 export function continuousColours(
   values: Float32Array,
-  coords: Float32Array,
+  coords: Float32Array | null,
   { map, range, zerosGrey, opacity, dark }: ContinuousOptions,
 ): ContinuousColours {
   const n = values.length;
@@ -163,13 +163,14 @@ export function continuousColours(
 
   const order = new Uint32Array(n);
   const colours = new Uint8Array(n * 4);
-  const positions = new Float32Array(n * 2);
+  const positions = coords && new Float32Array(n * 2);
   for (let i = 0; i < n; i++) {
     const b = bucket[i] as number;
     const k = sizes[b] as number;
     sizes[b] = k + 1;
     order[k] = i;
     colours.set(palette.subarray(b * 4, b * 4 + 4), k * 4);
+    if (positions === null || coords === null) continue;
     positions[2 * k] = coords[2 * i] as number;
     positions[2 * k + 1] = coords[2 * i + 1] as number;
   }

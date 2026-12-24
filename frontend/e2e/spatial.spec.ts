@@ -1,3 +1,8 @@
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
 import { expect, test, type Page } from './test';
 
 import { formatValue } from '../src/lib/continuous';
@@ -171,3 +176,56 @@ for (const { name, port, units } of KINDS) {
     });
   });
 }
+
+test.describe('without an embedding', () => {
+  let server: Server;
+  let folder: string;
+  test.beforeAll(async () => {
+    folder = mkdtempSync(path.join(os.tmpdir(), 'explorer-spatial-'));
+    const file = path.join(folder, 'spots.h5ad');
+    const script = path.join(folder, 'strip.py');
+    writeFileSync(
+      script,
+      [
+        'import sys, anndata',
+        'data = anndata.read_h5ad(sys.argv[1])',
+        "del data.obsm['X_umap'], data.obsm['X_pca']",
+        'data.write_h5ad(sys.argv[2])',
+      ].join('\n'),
+    );
+    execFileSync('uv', ['run', 'python', script, `${FIXTURES}/spots.h5ad`, file]);
+    server = await serve(file, 8815);
+  });
+  test.afterAll(() => {
+    server?.stop();
+    rmSync(folder, { recursive: true, force: true, maxRetries: 5 });
+  });
+
+  test('the spatial view draws, recolours and selects', async ({ page }) => {
+    await open(page, server.url);
+    await expect(page.getByText('This dataset has no embeddings.')).toBeVisible();
+    await page.evaluate(() => window.__explorer!.view().setGene('MT-CO1'));
+    await page.waitForFunction(() => window.__explorer!.spatial().cells !== null);
+    // Every point drawn, in ascending value: high values on top.
+    const drawn = await page.evaluate(() => {
+      const { cells, indices } = window.__explorer!.spatial();
+      const { values, shownRange } = window.__explorer!.view();
+      const shown = [...cells!].map((c) => Math.min(values![c]!, shownRange!.max));
+      return { shown, points: indices!.length };
+    });
+    expect(drawn.shown).toHaveLength(drawn.points);
+    expect(drawn.shown.at(-1)).toBe(Math.max(...drawn.shown));
+
+    const everywhere: [number, number][] = [
+      [-1e5, -1e5],
+      [1e5, -1e5],
+      [1e5, 1e5],
+      [-1e5, 1e5],
+    ];
+    const selected = await page.evaluate(async (box) => {
+      await window.__explorer!.selection().select('spatial', 's1', box, 'new');
+      return window.__explorer!.selection().cells!.length;
+    }, everywhere);
+    expect(selected).toBe(drawn.points);
+  });
+});

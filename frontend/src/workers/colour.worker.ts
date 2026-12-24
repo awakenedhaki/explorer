@@ -14,7 +14,7 @@ export type ColourRequest =
       id: number;
       kind: 'continuous';
       values: Float32Array;
-      coords: Float32Array;
+      coords: Float32Array | null;
     } & ContinuousOptions &
       HighlightOptions)
   | {
