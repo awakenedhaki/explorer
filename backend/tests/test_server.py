@@ -9,6 +9,7 @@ import time
 import urllib.request
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pytest
@@ -24,6 +25,7 @@ from explorer.server import binary, deps
 from explorer.server.app import create_app
 from explorer.server.launch import check_host, launch_url, make_token
 from explorer.server.routes.genes import search_genes
+from explorer.session import encode_mask
 
 ROOT = Path(__file__).resolve().parents[2]
 TOKEN = "test-token"
@@ -75,6 +77,7 @@ def test_health_needs_no_token(client: TestClient) -> None:
     assert response.json() == {"status": "ok", "version": __version__}
 
 
+SOME_CELLS = encode_mask(np.array([0, 1, 2]), 10_000)
 # A valid body for each route that takes one.
 BODIES: dict[str, object] = {
     "/api/summaries/composition": {"column": "cluster", "cells": [0, 1, 2]},
@@ -85,7 +88,37 @@ BODIES: dict[str, object] = {
         "name": "X_umap",
         "polygon": [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0]],
     },
+    "/api/export/cells": {"name": "a", "cells": SOME_CELLS},
+    "/api/export/annotations": {"sets": [{"name": "a", "cells": SOME_CELLS}]},
 }
+
+
+def blank_session(info: dict[str, Any]) -> dict[str, object]:
+    """A session with nothing chosen, for the dataset ``info`` describes."""
+    return {
+        "schema_version": 1,
+        "dataset_checksum": info["checksum"],
+        "embedding": {"name": None, "camera": None},
+        "spatial": {
+            "sample": None,
+            "camera": None,
+            "show_image": True,
+            "image_opacity": 1,
+        },
+        "colouring": {
+            "kind": None,
+            "name": None,
+            "layer": None,
+            "colour_map": "viridis",
+            "value_range": None,
+            "zeros_grey": False,
+            "hidden": [],
+        },
+        "point_size": 2,
+        "opacity": 0.8,
+        "selection": None,
+        "sets": [],
+    }
 
 
 def _secured_routes() -> list[tuple[str, str]]:
@@ -124,6 +157,8 @@ def test_every_other_route_needs_the_token(
     assert response.status_code == 401
     assert response.headers["www-authenticate"] == "Bearer"
     body = BODIES.get(url)
+    if method == "PUT" and url == "/api/session":
+        body = blank_session(client.get("/api/dataset", headers=AUTH).json())
     # No such job; the small fixture has no tissue image.
     expected = 404 if url.startswith(("/api/jobs/", "/api/images/")) else 200
     assert client.request(method, url, headers=AUTH, json=body).status_code == expected

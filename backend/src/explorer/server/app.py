@@ -19,7 +19,15 @@ from explorer.server.deps import (
     gone_response,
     require_token,
 )
-from explorer.server.routes import cells, genes, images, meta, select, summaries
+from explorer.server.routes import (
+    cells,
+    genes,
+    images,
+    meta,
+    select,
+    session,
+    summaries,
+)
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 """The built front end; ``npm --prefix frontend run build`` writes it here."""
@@ -68,6 +76,7 @@ def create_app(dataset: Dataset, token: str, static_dir: Path = STATIC_DIR) -> F
         genes.router,
         images.router,
         select.router,
+        session.router,
         summaries.router,
     )
     for router in routers:

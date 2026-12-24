@@ -284,6 +284,73 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Session
+         * @description The session last saved for the open dataset; null when there is none.
+         */
+        get: operations["get_session_api_session_get"];
+        /**
+         * Put Session
+         * @description Save a session, from the interface or from a session file.
+         *
+         *     Returns it with the package version and the time it was saved. Refused with
+         *     both checksums when it belongs to another dataset.
+         */
+        put: operations["put_session_api_session_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/export/cells": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export Cells
+         * @description One set's cell identifiers as CSV, column ``cell_id``.
+         */
+        post: operations["export_cells_api_export_cells_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/export/annotations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export Annotations
+         * @description Every cell as CSV: ``cell_id``, then TRUE or FALSE for each set.
+         */
+        post: operations["export_annotations_api_export_annotations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/summaries/composition": {
         parameters: {
             query?: never;
@@ -373,6 +440,28 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /**
+         * Annotations
+         * @description Selection sets to write as one boolean column each.
+         */
+        Annotations: {
+            /** Sets */
+            sets: components["schemas"]["CellSet"][];
+        };
+        /**
+         * Camera
+         * @description Where a view looks: its centre in data coordinates, and log2 zoom.
+         */
+        Camera: {
+            /** Target */
+            target: [
+                number,
+                number,
+                number
+            ];
+            /** Zoom */
+            zoom: number;
+        };
+        /**
          * Categories
          * @description Labels of a categorical column, indexed by code, with cell counts.
          *
@@ -397,6 +486,48 @@ export interface components {
             index: number;
             /** Name */
             name: string;
+        };
+        /**
+         * CellSet
+         * @description A named set of cells.
+         *
+         *     ``cells`` has one bit per cell, in the dataset's order, first cell in the
+         *     highest bit (``numpy.packbits``), compressed with zlib, in base64.
+         */
+        CellSet: {
+            /** Name */
+            name: string;
+            /** Cells */
+            cells: string;
+        };
+        /**
+         * ColouringState
+         * @description What colours the cells, and how.
+         *
+         *     ``value_range`` is null for the default range. ``hidden`` lists the
+         *     categories filtered out.
+         */
+        ColouringState: {
+            /** Kind */
+            kind: ("categorical" | "continuous" | "gene") | null;
+            /** Name */
+            name: string | null;
+            /** Layer */
+            layer: string | null;
+            /**
+             * Colour Map
+             * @enum {string}
+             */
+            colour_map: "viridis" | "cividis" | "magma";
+            /** Value Range */
+            value_range: [
+                number,
+                number
+            ] | null;
+            /** Zeros Grey */
+            zeros_grey: boolean;
+            /** Hidden */
+            hidden: string[];
         };
         /**
          * ColumnModel
@@ -471,6 +602,15 @@ export interface components {
             samples: string[];
             /** Layers */
             layers: string[];
+        };
+        /**
+         * EmbeddingState
+         * @description The embedding view.
+         */
+        EmbeddingState: {
+            /** Name */
+            name: string | null;
+            camera: components["schemas"]["Camera"] | null;
         };
         /**
          * ExpressionRequest
@@ -720,6 +860,50 @@ export interface components {
              * @description Vertices [[x, y], ...], in order.
              */
             polygon: number[][];
+        };
+        /**
+         * Session
+         * @description One dataset's views, colouring and selections.
+         *
+         *     ``app_version`` and ``saved_at`` are set by the backend when it saves.
+         *     ``selection`` is the bitmask of the cells selected now, or null.
+         */
+        Session: {
+            /**
+             * Schema Version
+             * @constant
+             */
+            schema_version: 1;
+            /** Dataset Checksum */
+            dataset_checksum: string;
+            /** App Version */
+            app_version?: string | null;
+            /** Saved At */
+            saved_at?: string | null;
+            embedding: components["schemas"]["EmbeddingState"];
+            spatial: components["schemas"]["SpatialState"];
+            colouring: components["schemas"]["ColouringState"];
+            /** Point Size */
+            point_size: number;
+            /** Opacity */
+            opacity: number;
+            /** Selection */
+            selection: string | null;
+            /** Sets */
+            sets: components["schemas"]["CellSet"][];
+        };
+        /**
+         * SpatialState
+         * @description The spatial view.
+         */
+        SpatialState: {
+            /** Sample */
+            sample: string | null;
+            camera: components["schemas"]["Camera"] | null;
+            /** Show Image */
+            show_image: boolean;
+            /** Image Opacity */
+            image_opacity: number;
         };
         /** ValidationError */
         ValidationError: {
@@ -1163,6 +1347,132 @@ export interface operations {
                 };
                 content: {
                     "application/octet-stream": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_session_api_session_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"] | null;
+                };
+            };
+        };
+    };
+    put_session_api_session_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Session"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"];
+                };
+            };
+            /** @description Another dataset's session. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_cells_api_export_cells_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CellSet"];
+            };
+        };
+        responses: {
+            /** @description CSV text, UTF-8. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_annotations_api_export_annotations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Annotations"];
+            };
+        };
+        responses: {
+            /** @description CSV text, UTF-8. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
                 };
             };
             /** @description Validation Error */

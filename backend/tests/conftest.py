@@ -1,10 +1,20 @@
 """Shared pytest fixtures."""
 
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
 
 FIXTURE_DIR = Path(__file__).resolve().parents[2] / "benchmarks" / "fixtures"
+
+
+@pytest.fixture(scope="session", autouse=True)
+def data_dir(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Path]:
+    """Keep sessions written by tests out of the user data directory."""
+    folder = tmp_path_factory.mktemp("data-dir")
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv("EXPLORER_DATA_DIR", str(folder))
+        yield folder
 
 
 @pytest.fixture(scope="session")

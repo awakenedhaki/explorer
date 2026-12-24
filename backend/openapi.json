@@ -674,6 +674,151 @@
         }
       }
     },
+    "/api/session": {
+      "get": {
+        "summary": "Get Session",
+        "description": "The session last saved for the open dataset; null when there is none.",
+        "operationId": "get_session_api_session_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Session"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Get Session Api Session Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Put Session",
+        "description": "Save a session, from the interface or from a session file.\n\nReturns it with the package version and the time it was saved. Refused with\nboth checksums when it belongs to another dataset.",
+        "operationId": "put_session_api_session_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Session"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Another dataset's session."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/export/cells": {
+      "post": {
+        "summary": "Export Cells",
+        "description": "One set's cell identifiers as CSV, column ``cell_id``.",
+        "operationId": "export_cells_api_export_cells_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CellSet"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "CSV text, UTF-8.",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/export/annotations": {
+      "post": {
+        "summary": "Export Annotations",
+        "description": "Every cell as CSV: ``cell_id``, then TRUE or FALSE for each set.",
+        "operationId": "export_annotations_api_export_annotations_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Annotations"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "CSV text, UTF-8.",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/summaries/composition": {
       "post": {
         "summary": "Summary Composition",
@@ -872,6 +1017,58 @@
   },
   "components": {
     "schemas": {
+      "Annotations": {
+        "properties": {
+          "sets": {
+            "items": {
+              "$ref": "#/components/schemas/CellSet"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Sets"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sets"
+        ],
+        "title": "Annotations",
+        "description": "Selection sets to write as one boolean column each."
+      },
+      "Camera": {
+        "properties": {
+          "target": {
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array",
+            "maxItems": 3,
+            "minItems": 3,
+            "title": "Target"
+          },
+          "zoom": {
+            "type": "number",
+            "title": "Zoom"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "target",
+          "zoom"
+        ],
+        "title": "Camera",
+        "description": "Where a view looks: its centre in data coordinates, and log2 zoom."
+      },
       "Categories": {
         "properties": {
           "name": {
@@ -925,6 +1122,123 @@
         ],
         "title": "Cell",
         "description": "One cell's identity."
+      },
+      "CellSet": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Name"
+          },
+          "cells": {
+            "type": "string",
+            "title": "Cells"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "cells"
+        ],
+        "title": "CellSet",
+        "description": "A named set of cells.\n\n``cells`` has one bit per cell, in the dataset's order, first cell in the\nhighest bit (``numpy.packbits``), compressed with zlib, in base64."
+      },
+      "ColouringState": {
+        "properties": {
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "categorical",
+                  "continuous",
+                  "gene"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "layer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Layer"
+          },
+          "colour_map": {
+            "type": "string",
+            "enum": [
+              "viridis",
+              "cividis",
+              "magma"
+            ],
+            "title": "Colour Map"
+          },
+          "value_range": {
+            "anyOf": [
+              {
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "type": "array",
+                "maxItems": 2,
+                "minItems": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value Range"
+          },
+          "zeros_grey": {
+            "type": "boolean",
+            "title": "Zeros Grey"
+          },
+          "hidden": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Hidden"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "name",
+          "layer",
+          "colour_map",
+          "value_range",
+          "zeros_grey",
+          "hidden"
+        ],
+        "title": "ColouringState",
+        "description": "What colours the cells, and how.\n\n``value_range`` is null for the default range. ``hidden`` lists the\ncategories filtered out."
       },
       "ColumnModel": {
         "properties": {
@@ -1108,6 +1422,39 @@
         ],
         "title": "DatasetInfo",
         "description": "What the open dataset holds."
+      },
+      "EmbeddingState": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "camera": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Camera"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "camera"
+        ],
+        "title": "EmbeddingState",
+        "description": "The embedding view."
       },
       "ExpressionRequest": {
         "properties": {
@@ -1741,6 +2088,142 @@
         ],
         "title": "Selection",
         "description": "A polygon drawn in one view, in that view's data coordinates."
+      },
+      "Session": {
+        "properties": {
+          "schema_version": {
+            "type": "integer",
+            "const": 1,
+            "title": "Schema Version"
+          },
+          "dataset_checksum": {
+            "type": "string",
+            "title": "Dataset Checksum"
+          },
+          "app_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App Version"
+          },
+          "saved_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Saved At"
+          },
+          "embedding": {
+            "$ref": "#/components/schemas/EmbeddingState"
+          },
+          "spatial": {
+            "$ref": "#/components/schemas/SpatialState"
+          },
+          "colouring": {
+            "$ref": "#/components/schemas/ColouringState"
+          },
+          "point_size": {
+            "type": "number",
+            "maximum": 100.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Point Size"
+          },
+          "opacity": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Opacity"
+          },
+          "selection": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selection"
+          },
+          "sets": {
+            "items": {
+              "$ref": "#/components/schemas/CellSet"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Sets"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "schema_version",
+          "dataset_checksum",
+          "embedding",
+          "spatial",
+          "colouring",
+          "point_size",
+          "opacity",
+          "selection",
+          "sets"
+        ],
+        "title": "Session",
+        "description": "One dataset's views, colouring and selections.\n\n``app_version`` and ``saved_at`` are set by the backend when it saves.\n``selection`` is the bitmask of the cells selected now, or null."
+      },
+      "SpatialState": {
+        "properties": {
+          "sample": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sample"
+          },
+          "camera": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Camera"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "show_image": {
+            "type": "boolean",
+            "title": "Show Image"
+          },
+          "image_opacity": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Image Opacity"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "sample",
+          "camera",
+          "show_image",
+          "image_opacity"
+        ],
+        "title": "SpatialState",
+        "description": "The spatial view."
       },
       "ValidationError": {
         "properties": {
