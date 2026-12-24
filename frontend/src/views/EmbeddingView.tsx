@@ -2,16 +2,18 @@ import { Dropdown, IconButton } from '@carbon/react';
 import { Reset } from '@carbon/icons-react';
 import type { PickingInfo } from '@deck.gl/core';
 import DeckGL, { type DeckGLRef } from '@deck.gl/react';
-import { useMemo, useRef } from 'react';
+import { useRef } from 'react';
 
 import { ExportMenu } from '../components/ExportMenu';
+import { LodBadge } from '../components/LodBadge';
 import { MaximiseButton, type Maximising } from '../components/MaximiseButton';
 import { SelectionOverlay } from '../components/SelectionOverlay';
 import { Tooltip } from '../components/Tooltip';
 import { useDataset } from '../state/dataset';
 import { useView, type Camera } from '../state/view';
-import { embeddingLayers, pointData, VIEWS } from './layers';
+import { embeddingLayers, VIEWS } from './layers';
 import { useFittedCamera } from './useFittedCamera';
+import { useLevelOfDetail } from './useLevelOfDetail';
 
 /** A WebGL scatter of one stored embedding, fed binary attributes. */
 export function EmbeddingView(maximising: Maximising) {
@@ -22,7 +24,12 @@ export function EmbeddingView(maximising: Maximising) {
   const { ref, size, reset } = useFittedCamera(coords, fit, setCamera);
   const deck = useRef<DeckGLRef>(null);
 
-  const data = useMemo(() => pointData(positions, colours, visible), [positions, colours, visible]);
+  const { data, cells } = useLevelOfDetail(
+    'embedding',
+    { positions, colours, visible, cells: order },
+    camera,
+    size,
+  );
   const layers = embeddingLayers(data, pointSize);
 
   // Points may be drawn in another order; picking returns the drawn position.
@@ -31,7 +38,7 @@ export function EmbeddingView(maximising: Maximising) {
       picked.index >= 0
         ? {
             view: 'embedding',
-            index: order ? (order[picked.index] as number) : picked.index,
+            index: cells ? (cells[picked.index] as number) : picked.index,
             x: picked.x,
             y: picked.y,
           }
@@ -78,11 +85,12 @@ export function EmbeddingView(maximising: Maximising) {
               controller
               layers={layers}
               onHover={onHover}
-              onAfterRender={markFrame}
+              onAfterRender={() => data && markFrame()}
             />
           )}
           <SelectionOverlay space="embedding" name={embedding} deck={deck} />
           <Tooltip view="embedding" />
+          <LodBadge view="embedding" />
         </div>
       )}
     </section>

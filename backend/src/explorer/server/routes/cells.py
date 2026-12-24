@@ -69,6 +69,12 @@ async def cell(index: int, request: Request) -> Cell:
     return Cell(index=index, name=str(names[index]))
 
 
+@router.get("/lod", response_class=Response, responses=BINARY_RESPONSE)
+async def lod_order(request: Request, ds: DatasetDep) -> Response:
+    """Every cell in a seeded random order, ``uint32``; an overview draws the first."""
+    return array_response(await read(request, ds.lod_order), request)
+
+
 @router.get("/embeddings/{name}", response_class=Response, responses=BINARY_RESPONSE)
 async def embedding(name: str, request: Request, ds: DatasetDep) -> Response:
     """An embedding as ``float32``, shape ``(n_obs, 2)``."""

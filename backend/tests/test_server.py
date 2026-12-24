@@ -178,6 +178,15 @@ def test_dataset_description(client: TestClient, ds: Dataset) -> None:
     assert info["prepared"] == ds.path.name.endswith(".explorer.zarr")
 
 
+def test_lod_order_is_the_same_permutation_for_source_and_store(
+    client: TestClient, ds: Dataset
+) -> None:
+    order = get_array(client, "/api/lod")
+    assert order.dtype == np.uint32
+    expected = np.random.default_rng(0).permutation(ds.n_obs)
+    np.testing.assert_array_equal(order, expected)
+
+
 def test_obs_columns(client: TestClient, ds: Dataset) -> None:
     codes = get_array(client, "/api/obs/cluster")
     assert codes.dtype == np.int32

@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { takeTokenFromUrl } from './api/token';
 import { App } from './App';
 import { useDataset } from './state/dataset';
+import { useLod } from './state/lod';
 import { useSelection } from './state/selection';
 import { useSession } from './state/session';
 import { useSpatial } from './state/spatial';
@@ -21,6 +22,7 @@ if (import.meta.env.MODE === 'e2e') {
     view: () => useView.getState(),
     spatial: () => useSpatial.getState(),
     selection: () => useSelection.getState(),
+    lod: () => useLod.getState(),
     session: () => useSession.getState(),
     summaries: () => useSummaries.getState(),
     frames: () => frameCounter.count,

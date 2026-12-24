@@ -62,6 +62,7 @@ export async function fetchDataset(): Promise<DatasetInfo> {
 }
 
 type BinaryPath =
+  | '/api/lod'
   | '/api/obs/{name}'
   | '/api/embeddings/{name}'
   | '/api/spatial/{sample}'

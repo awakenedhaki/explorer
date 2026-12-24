@@ -181,6 +181,43 @@
         }
       }
     },
+    "/api/lod": {
+      "get": {
+        "summary": "Lod Order",
+        "description": "Every cell in a seeded random order, ``uint32``; an overview draws the first.",
+        "operationId": "lod_order_api_lod_get",
+        "responses": {
+          "200": {
+            "description": "Little-endian array; see the X-Dtype and X-Shape headers.",
+            "headers": {
+              "X-Dtype": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "float32",
+                    "int32",
+                    "uint32"
+                  ]
+                }
+              },
+              "X-Shape": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/embeddings/{name}": {
       "get": {
         "summary": "Embedding",
