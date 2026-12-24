@@ -1,0 +1,58 @@
+# The interface
+
+Controls are on the left, the two views in the middle and summaries on the
+right. Both side panels collapse. Light or dark follows your system setting.
+
+## The two views
+
+**Embedding** shows one embedding, chosen from the list in its header.
+**Spatial** shows one sample's cells where they lie in the tissue, over the
+tissue image if there is one, with a scale bar. The scale bar is in micrometres
+when the file says how large a unit is, and in the file's own units otherwise.
+
+- Drag to pan and scroll to zoom.
+- Hover over a cell for its name, its index and the value it is coloured by.
+- The header buttons reset the view, export it as a figure, or let it fill the
+  screen.
+
+Both views share the same colours, filters and selection.
+
+## Colouring
+
+**Colour by cell column** uses any column of the file. **Colour by gene** finds
+genes by symbol or identifier. If the file has layers, **Expression layer**
+chooses which one gene values come from.
+
+### Categories
+
+The legend lists each category with its number of cells. Untick one to hide its
+cells: hidden cells are neither drawn nor selected. A warning appears when there
+are more categories than distinct colours.
+
+### Genes and numbers
+
+The colour scale runs from the lowest value to the 99th percentile, so a few
+extreme cells do not wash out the rest. Values above the maximum take the top
+colour, and the legend then marks the maximum with ≥. You can type another
+minimum or maximum, choose another colour map, and turn off the grey used for
+zeros.
+
+Cells with higher values are drawn on top. This makes a rare signal visible, but
+it can also make a gene look more widespread than it is. Check with the
+**Expression** tab, which counts every cell.
+
+## Points and images
+
+**Point size** and **Opacity** apply to both views. For a sample with a tissue
+image, a switch hides the image and a slider fades it.
+
+## Large datasets
+
+A view draws at most 2 million points at once. Above that it draws a random
+sample of the cells while you are zoomed out, and every cell in view once you
+zoom in far enough. A label in the corner says which: "Showing 2,000,000 of
+5,000,000 cells", or "Showing every cell in view".
+
+The sample is the same each time. Only the drawing is reduced: selections,
+summaries and exported figures use every cell. For datasets of over 1 million
+cells, **Most points drawn at once** changes the limit.

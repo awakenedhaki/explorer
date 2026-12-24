@@ -1,13 +1,26 @@
 /// <reference types="vitest/config" />
 import react from '@vitejs/plugin-react';
+import license from 'rollup-plugin-license';
 import { defineConfig } from 'vite';
+
+import { notices } from './scripts/notices';
 
 const backend = `http://127.0.0.1:${process.env.EXPLORER_DEV_PORT ?? '8799'}`;
 
 export default defineConfig({
   // Relative URLs everywhere, so the app also works under a path prefix.
   base: './',
-  plugins: [react()],
+  plugins: [
+    react(),
+    license({
+      thirdParty: {
+        output: {
+          file: '../backend/src/explorer/server/static/THIRD_PARTY_NOTICES.txt',
+          template: notices,
+        },
+      },
+    }),
+  ],
   build: {
     outDir: '../backend/src/explorer/server/static',
     emptyOutDir: true,

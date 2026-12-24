@@ -73,6 +73,7 @@ packages and overrides the specs where they disagree.
 - npm --prefix frontend test   unit tests
 - npm --prefix frontend run e2e
 - npm --prefix frontend run build
+- uv run --group docs mkdocs build --strict           user guide, with link check
 
 ## Pull request description
 List: step ID, requirement IDs covered, each Done-when check with its

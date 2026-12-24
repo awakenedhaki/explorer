@@ -443,4 +443,11 @@ Branch `p1/15-docs-release`. Depends on P1-14. Needs the final package name.
 - Release workflow on tags `v*`: build the front end; build wheel and sdist with `uv build`; install the wheel in a clean environment on each operating system and run `explorer info` and a headless launch smoke test; publish to TestPyPI, then PyPI, through trusted publishing; create a GitHub release from the changelog.
 - Docs published to GitHub Pages, with a link check in continuous integration.
 
+As built (P1-15, in part; the release waits for the package name):
+
+- The guide is in `docs/guide/`, so the specs beside it are not published.
+- The notices are `THIRD_PARTY_NOTICES.txt` in the built interface. Styles and fonts are added by name, because the plugin sees only JavaScript. A wheel cannot be built without the file.
+- The strict MkDocs build checks links within the guide; `lychee` checks links to other sites.
+- MkDocs Material's maintainers support it until 5 May 2027. Its successor, Zensical, reads the same `mkdocs.yml`.
+
 **Done when.** Installing from PyPI with one command and running `explorer launch` works on all three operating systems, and the Phase 1A acceptance in the requirements is met.

@@ -1,0 +1,39 @@
+site_name: Explorer
+site_description: A local-first explorer for single-cell and spatial transcriptomics data.
+repo_url: https://github.com/awakenedhaki/explorer
+edit_uri: ""
+# Only the user guide is published; specs and requirements sit beside it.
+docs_dir: docs/guide
+
+theme:
+  name: material
+  font: false # no fonts from outside
+  features: [navigation.footer, content.code.copy]
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+
+nav:
+  - Home: index.md
+  - Install: install.md
+  - Quick start: quick-start.md
+  - Preparing data: preparing-data.md
+  - The interface: interface.md
+  - Selections and summaries: selections.md
+  - Sessions and export: sessions-export.md
+  - From R: from-r.md
+  - Troubleshooting: troubleshooting.md
+
+markdown_extensions:
+  - admonition
+  - pymdownx.highlight
+  - pymdownx.superfences
+
+# With `mkdocs build --strict`, any of these fails the build.
+validation:
+  omitted_files: warn
+  absolute_links: warn
+  unrecognized_links: warn
+  anchors: warn

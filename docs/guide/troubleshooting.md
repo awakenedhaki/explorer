@@ -1,0 +1,55 @@
+# Troubleshooting
+
+Explorer's messages name the file and the problem. These are the questions that
+come up most.
+
+## The browser does not open
+
+Copy the address from the terminal, including everything after `?token=`.
+
+## The page says "missing or wrong token"
+
+Each launch has its own token, so a bookmark or a tab from an earlier launch
+stops working. Use the address from the current launch.
+
+## Colouring by a gene is slow
+
+The file is probably stored cell by cell. Run `explorer prepare` and open the
+store it writes. `explorer info` shows a note when this applies.
+
+## A column is missing from the lists
+
+`explorer info` gives the reason beside the column. The usual one is more than
+1,000 categories.
+
+## Clusters appear as a colour scale
+
+The column holds numbers. Convert it to a category and write the file again. In
+Python:
+
+```python
+adata.obs["cluster"] = adata.obs["cluster"].astype(str).astype("category")
+```
+
+In R, use `factor()`; see [From R](from-r.md).
+
+## "No main matrix X; choose a layer"
+
+The file keeps its expression values only in layers. Choose an **Expression layer**, or
+prepare the file with `--layer`. Files from anndataR need `x_mapping`; see
+[From R](from-r.md#with-anndatar).
+
+## The spatial view is empty or has one sample
+
+Positions must be in `obsm["spatial"]`, and samples in a categorical column
+named `library_id` or `sample`. See [Preparing data](preparing-data.md#anndata).
+
+## The views are blank or slow to move
+
+The views need WebGL 2. Check that hardware acceleration is on in the browser's
+settings. For very large datasets, lower **Most points drawn at once**.
+
+## Explorer refuses a session
+
+The session was made with another dataset, or the file has changed since. The
+message shows both checksums.

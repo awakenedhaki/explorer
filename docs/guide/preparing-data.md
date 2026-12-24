@@ -1,0 +1,77 @@
+# Preparing data
+
+`explorer prepare` writes a **prepared store**, a folder ending in
+`.explorer.zarr`, from any supported input. Matrices are usually stored cell by
+cell, so reading one gene means scanning all of them. A prepared store is
+arranged gene by gene.
+
+```sh
+explorer prepare my_data.h5ad
+explorer prepare my_data.h5ad --layer normalised --out ~/stores/my_data.explorer.zarr
+```
+
+| Option | What it does |
+| --- | --- |
+| `--out` | Where to write the store. By default, beside the input. |
+| `--layer` | Store this layer instead of the main matrix. |
+| `--table` | The SpatialData table to use, when there are several. |
+| `--force` | Replace an existing prepared store. |
+
+A prepared store holds **one** matrix, either the main one or the layer you
+name. Prepare it from the values you want to see: log-normalised values are
+usually easier to compare by colour than raw counts. The interface always names
+the matrix that values come from.
+
+The store is a copy, so it needs disk space of its own. Your input is only
+read, and `prepare` refuses to write inside it or over it.
+
+## What Explorer reads
+
+| Part of the file | Used for |
+| --- | --- |
+| `X`, `layers` | Gene expression |
+| `obsm`, except `spatial` | Embeddings; the first two dimensions are drawn |
+| `obs` | Cell columns to colour, group and summarise by |
+| `var` names | Gene search |
+
+### AnnData
+
+`.h5ad` files and AnnData `.zarr` stores work as they are. For spatial data:
+
+- Positions come from `obsm["spatial"]`.
+- Samples come from the categorical column `library_id`, or else `sample`.
+  Without either, all cells are treated as one sample.
+- The tissue image comes from `uns["spatial"][<sample>]`, laid out as `scanpy`
+  and `squidpy` do. The high-resolution image is used when there is one. The
+  sample names must match the entries of `uns["spatial"]`.
+
+### SpatialData
+
+Explorer reads the store's table, and treats each region the table annotates as
+a sample. Positions are the centres of the shapes, or the points, placed in the
+`global` coordinate system. When the store has several tables, name one with
+`--table`, unless one is called `table`.
+
+The tissue image is the one named after the region, such as
+`<region>_hires_image`, or the store's only image. Images with more than three
+channels show the first channel in grey.
+
+### 10x Visium, Visium HD and Xenium
+
+Give the output folder to `prepare`. This needs the `readers` extra; see
+[Install](install.md#10x-output-folders).
+
+```sh
+explorer prepare path/to/outs --out my_sample.explorer.zarr
+```
+
+!!! note
+    Reading these folders has not yet been tested on real 10x output. Check
+    that the image and the cells line up before relying on it.
+
+## Limits
+
+- Categorical columns with more than 1,000 categories cannot be used.
+- The matrix must be a dense, CSR or CSC matrix.
+- Stores written by an older version may have to be prepared again. Explorer
+  says so when it opens one.
