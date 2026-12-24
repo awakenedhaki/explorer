@@ -19,7 +19,7 @@ convention = "google"
 "backend/tests/**" = ["D"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["explorer", "benchmarks"]
+known-first-party = ["tessellum", "benchmarks"]
 
 [tool.mypy]
 strict = true

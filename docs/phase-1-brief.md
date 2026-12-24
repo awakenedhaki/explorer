@@ -1,8 +1,8 @@
-# Explorer: Phase 1 brief — an explorer first, then a workflow that shows its working
+# Tessellum: Phase 1 brief — an explorer first, then a workflow that shows its working
 
 Nov 30, 2026 · @Rodrigo
 
-Working title: **Explorer** (placeholder). Package and command: `explorer` (placeholder). Start from an empty repository. The [project and software requirements](https://claude.ai/artifact/DhPMHG6UMekmF1SGqev2gK) and the [implementation specs](https://claude.ai/artifact/Lup2hU79arZKUotPqsNXt4) apply. This brief groups their 30 Phase 1 steps into 12 work packages, sets what is binding, and records where it departs from them.
+Name: **Tessellum**, provisional (owner, 2026-12-24). Package and command: `tessellum`; before P1-15 they were `explorer`. Start from an empty repository. The [project and software requirements](https://claude.ai/artifact/DhPMHG6UMekmF1SGqev2gK) and the [implementation specs](https://claude.ai/artifact/Lup2hU79arZKUotPqsNXt4) apply. This brief groups their 30 Phase 1 steps into 12 work packages, sets what is binding, and records where it departs from them.
 
 ## What Phase 1 is for
 
@@ -23,8 +23,8 @@ Binding for this phase. Rows marked **Open** are built as stated until the owner
 | Reference | The requirements and the implementation specs (2026-11-15), and the mock-up (2026-11-25). The mock-up shows layout and hierarchy. Its colours aren't tokens and its numbers aren't data. |
 | Scope | One Python package, two releases: 0.1.0, the explorer (WP1–WP6), and 0.2.0, the workflow (WP7–WP12). The container image and the desktop app are Phases 2 and 3. |
 | Licence | GPL-3.0-or-later, because the Leiden and Louvain code in `python-igraph` is GPL (owner, 2026-11-15). |
-| Name | **Open.** `explorer` stands in for the distribution, the import name and the command until a name is chosen. Needed before the first publish in WP6. |
-| Inputs | AnnData (`.h5ad`, `.zarr`) and SpatialData (`.zarr`). 10x Visium, Visium HD and Xenium outputs through `explorer prepare`. Seurat and SingleCellExperiment objects by conversion only. |
+| Name | **Open.** `tessellum` stands in for the distribution, the import name and the command until a name is chosen. Needed before the first publish in WP6. |
+| Inputs | AnnData (`.h5ad`, `.zarr`) and SpatialData (`.zarr`). 10x Visium, Visium HD and Xenium outputs through `tessellum prepare`. Seurat and SingleCellExperiment objects by conversion only. |
 | Source data | Read-only, always. The app writes only to its cache, the prepared store and the analysis store. |
 | Stack | Python 3.12 or later, FastAPI, `anndata`, `zarr`, `scanpy`; React, TypeScript, deck.gl. |
 | Look | Carbon: light by default, dark when the system asks; IBM Plex Sans; Okabe–Ito colours for the first 8 categories. **Open:** keep Carbon. |
@@ -77,8 +77,8 @@ The repository, its checks on three operating systems, the test data every later
 
 - One `Dataset` protocol that every reader implements, and the only thing the server depends on.
 - Lazy, read-only readers for AnnData and SpatialData. No code path loads a full expression matrix.
-- `explorer prepare` writes a gene-major store, so one gene is one contiguous read. It refuses to overwrite or to write inside its input.
-- `explorer info` describes any supported input.
+- `tessellum prepare` writes a gene-major store, so one gene is one contiguous read. It refuses to overwrite or to write inside its input.
+- `tessellum info` describes any supported input.
 - Vendor readers for Visium, Visium HD and Xenium sit in an optional extra.
 
 **Checks to assert:**
@@ -106,7 +106,7 @@ The repository, its checks on three operating systems, the test data every later
 
 **Checks to assert:** decoded arrays equal the data layer; requests without the token get 401; a stale committed schema fails the build; an accessibility scan finds no serious violations.
 
-**Done when:** `explorer launch`, from a wheel built in continuous integration, shows the dataset summary on all three operating systems.
+**Done when:** `tessellum launch`, from a wheel built in continuous integration, shows the dataset summary on all three operating systems.
 
 ---
 
@@ -162,11 +162,11 @@ The repository, its checks on three operating systems, the test data every later
 - **Sessions.** Views, colouring and selection sets save automatically and restore on the next launch. A session for a different dataset is refused.
 - **Exports.** Selection sets and annotations as CSV; figures as PNG and SVG.
 - **Level of detail.** Above a 2-million-point budget, the overview draws a fixed subsample and the zoomed view draws every cell in view. Selections and summaries always use every cell.
-- **Release.** User guide, conversion notes for R users, release workflow, version 0.1.0 on PyPI.
+- **Release.** User guide, conversion notes for R users, release workflow, version 0.1.0 as a GitHub release (not on PyPI: owner, 2026-12-24).
 
 **Checks to assert:** image and spots align within 1 pixel on the fixture; the source file is byte-identical after a session that uses every export; the benchmark report meets the four speed targets, or lists each deviation for the owner to accept.
 
-**Done when:** installing from PyPI with one command and running `explorer launch` works on all three operating systems.
+**Done when:** installing the released wheel with one command and running `tessellum launch` works on all three operating systems.
 
 ---
 
@@ -291,7 +291,7 @@ Other diagnostics: cells per pseudobulk sample against the minimum, a sample-lev
 - **Script.** Every run exports as a Python script that reruns it into a new run, with every parameter and seed written out and the equivalent `scanpy` call beside each step.
 - **Report.** All diagnostics, records and flags of a run in one self-contained HTML file.
 - **Reading notes.** A short guide to each diagnostic, shown in its help panel and in the report.
-- **Release.** A workflow chapter in the user guide, including a page on the limits for markers and differential expression; version 0.2.0 on PyPI.
+- **Release.** A workflow chapter in the user guide, including a page on the limits for markers and differential expression; version 0.2.0 as a GitHub release.
 
 **Checks to assert:** the exported script reproduces every output of the original run; the full workflow on 100,000 cells finishes within 10 minutes; on 1 million cells it finishes within 16 GB, with the time reported.
 
@@ -319,7 +319,7 @@ Each work package waits for the one before it, except WP11, which runs beside WP
 
 Recommended option first; the brief builds (a) until decided.
 
-- [ ] **Name.** (a) Choose one that is free on PyPI before WP1, so no placeholder is ever published. (b) Keep `explorer` until WP6. Changes every work package's paths and the release in WP6.
+- [x] **Name.** Decided 2026-12-24: `tessellum`, provisional, with no PyPI release. (a) Choose one that is free on PyPI before WP1, so no placeholder is ever published. (b) Keep `explorer` until WP6. Changes every work package's paths and the release in WP6.
 - [x] **Reference machine.** Decided 2026-12-24: (a), the owner's MacBook Pro (Apple M1 Pro, 8 cores, 16 GB). (a) The laptop you'll use every day, if it is near 16 GB, 8 cores and integrated graphics. (b) A defined spec on a shared machine. Changes the speed targets in WP1, WP4 and WP6.
 - [ ] **Fixture datasets.** (a) Small subsets of public 10x datasets for Visium, Visium HD and Xenium, plus one public tissue microarray, each with a licence that allows redistribution. (b) Synthetic data only, which can't catch vendor format quirks. Changes WP1, WP2 and WP11.
 - [ ] **Spatial platforms.** (a) Visium, Visium HD and Xenium. (b) Swap one for CosMx or MERSCOPE. Changes WP2.
@@ -343,7 +343,7 @@ Recommended option first; the brief builds (a) until decided.
 
 ## Sources
 
-- [Single-cell and spatial explorer: project and software requirements](https://claude.ai/artifact/DhPMHG6UMekmF1SGqev2gK), 2026-11-15
+- [Single-cell and spatial tessellum: project and software requirements](https://claude.ai/artifact/DhPMHG6UMekmF1SGqev2gK), 2026-11-15
 - [Explorer implementation specs for Claude Code](https://claude.ai/artifact/Lup2hU79arZKUotPqsNXt4), 2026-11-15
 - [Explorer app mock-up](https://claude.ai/artifact/5qRLPs3tw8Qq7gx3L5VVz3), 2026-11-25
 - Owner decisions on licence and the p-value flag, 2026-11-15

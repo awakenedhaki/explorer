@@ -1,9 +1,9 @@
-# Explorer
+# Tessellum
 
-Explorer opens processed single-cell and spatial transcriptomics data in your
+Tessellum opens processed single-cell and spatial transcriptomics data in your
 browser. It runs entirely on your own machine and never changes your data.
 
-![Explorer showing an embedding beside the tissue positions of the same cells](images/interface.png)
+![Tessellum showing an embedding beside the tissue positions of the same cells](images/interface.png)
 
 With it you can:
 
@@ -23,5 +23,5 @@ your data is in R, see [From R](from-r.md).
 ## Privacy
 
 The server listens on `127.0.0.1`, so other machines cannot reach it, and each
-launch creates a new random token that every request must carry. Explorer sends
+launch creates a new random token that every request must carry. Tessellum sends
 nothing over the network.

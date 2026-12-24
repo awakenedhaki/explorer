@@ -1,4 +1,4 @@
-"""Command-line interface for Explorer."""
+"""Command-line interface for Tessellum."""
 
 import os
 import shutil
@@ -8,10 +8,10 @@ from typing import Annotated
 
 import typer
 
-from explorer import __version__
+from tessellum import __version__
 
 app = typer.Typer(
-    name="explorer",
+    name="tessellum",
     help="Explore single-cell and spatial data on your own machine.",
     no_args_is_help=True,
     add_completion=False,
@@ -30,7 +30,7 @@ def _print_version(value: bool) -> None:
         typer.Exit: Always, after printing, when ``value`` is true.
     """
     if value:
-        typer.echo(f"explorer {__version__}")
+        typer.echo(f"tessellum {__version__}")
         raise typer.Exit
 
 
@@ -60,7 +60,7 @@ def prepare(
     source: Annotated[Path, typer.Argument(help="Dataset or 10x output folder.")],
     out: Annotated[
         Path | None,
-        typer.Option(help="Store to write. Default: beside the input, .explorer.zarr."),
+        typer.Option(help="Store to write; by default beside the input."),
     ] = None,
     layer: Annotated[
         str | None, typer.Option(help="Layer to store instead of the main matrix.")
@@ -78,11 +78,11 @@ def prepare(
         typer.Exit: With status 1, and a message, when the input or output is
             refused.
     """
-    from explorer.data.anndata_reader import AnnDataReader
-    from explorer.data.dataset import open_dataset
-    from explorer.data.spatial_reader import SpatialDataReader
-    from explorer.data.store import check_output, default_output, write_store
-    from explorer.data.vendor import convert_vendor, detect_vendor
+    from tessellum.data.anndata_reader import AnnDataReader
+    from tessellum.data.dataset import open_dataset
+    from tessellum.data.spatial_reader import SpatialDataReader
+    from tessellum.data.store import check_output, default_output, write_store
+    from tessellum.data.vendor import convert_vendor, detect_vendor
 
     out = out or default_output(source)
     try:
@@ -123,10 +123,10 @@ def info(
     Raises:
         typer.Exit: With status 1, and a message, when the path cannot be read.
     """
-    from explorer.data.anndata_reader import AnnDataReader
-    from explorer.data.dataset import open_dataset
-    from explorer.data.spatial_reader import SpatialDataReader
-    from explorer.data.store import PreparedStore
+    from tessellum.data.anndata_reader import AnnDataReader
+    from tessellum.data.dataset import open_dataset
+    from tessellum.data.spatial_reader import SpatialDataReader
+    from tessellum.data.store import PreparedStore
 
     try:
         dataset = open_dataset(path, table=table)
@@ -168,7 +168,8 @@ def info(
             )
         elif dataset.matrix_encoding() == "csr_matrix":
             lines.append(
-                "  note        stored by cell; `explorer prepare` makes gene reads fast"
+                "  note        stored by cell; "
+                "`tessellum prepare` makes gene reads fast"
             )
     dataset.close()
     typer.echo("\n".join(lines))
@@ -190,7 +191,7 @@ def launch(
         bool,
         typer.Option(
             "--dev",
-            help="Front-end development: use the token in EXPLORER_DEV_TOKEN, "
+            help="Front-end development: use the token in TESSELLUM_DEV_TOKEN, "
             "open no browser.",
         ),
     ] = False,
@@ -200,14 +201,14 @@ def launch(
     Raises:
         typer.Exit: With status 1, and a message, when the path cannot be read.
     """
-    from explorer.data.dataset import open_dataset
-    from explorer.server.launch import serve
+    from tessellum.data.dataset import open_dataset
+    from tessellum.server.launch import serve
 
     token = None
     if dev:
-        token = os.environ.get("EXPLORER_DEV_TOKEN")
+        token = os.environ.get("TESSELLUM_DEV_TOKEN")
         if not token:
-            raise _fail(ValueError("--dev needs a token in EXPLORER_DEV_TOKEN"))
+            raise _fail(ValueError("--dev needs a token in TESSELLUM_DEV_TOKEN"))
     try:
         dataset = open_dataset(path, table=table)
     except USER_ERRORS as error:

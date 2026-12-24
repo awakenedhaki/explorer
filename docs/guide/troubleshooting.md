@@ -1,6 +1,6 @@
 # Troubleshooting
 
-Explorer's messages name the file and the problem. These are the questions that
+Tessellum's messages name the file and the problem. These are the questions that
 come up most.
 
 ## The browser does not open
@@ -14,12 +14,12 @@ stops working. Use the address from the current launch.
 
 ## Colouring by a gene is slow
 
-The file is probably stored cell by cell. Run `explorer prepare` and open the
-store it writes. `explorer info` shows a note when this applies.
+The file is probably stored cell by cell. Run `tessellum prepare` and open the
+store it writes. `tessellum info` shows a note when this applies.
 
 ## A column is missing from the lists
 
-`explorer info` gives the reason beside the column. The usual one is more than
+`tessellum info` gives the reason beside the column. The usual one is more than
 1,000 categories.
 
 ## Clusters appear as a colour scale
@@ -49,7 +49,7 @@ named `library_id` or `sample`. See [Preparing data](preparing-data.md#anndata).
 The views need WebGL 2. Check that hardware acceleration is on in the browser's
 settings. For very large datasets, lower **Most points drawn at once**.
 
-## Explorer refuses a session
+## Tessellum refuses a session
 
 The session was made with another dataset, or the file has changed since. The
 message shows both checksums.

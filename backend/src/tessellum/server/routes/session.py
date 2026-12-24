@@ -8,10 +8,10 @@ import numpy as np
 from fastapi import APIRouter, Body, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
-from explorer.data.dataset import Dataset
-from explorer.export import annotations_csv, cell_ids_csv
-from explorer.server.deps import DatasetDep, read
-from explorer.session import (
+from tessellum.data.dataset import Dataset
+from tessellum.export import annotations_csv, cell_ids_csv
+from tessellum.server.deps import DatasetDep, read
+from tessellum.session import (
     MAX_SETS,
     CellSet,
     ChecksumMismatchError,

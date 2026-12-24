@@ -18,9 +18,9 @@ from typing import Any
 import numpy as np
 import zarr
 
-from explorer.data.anndata_reader import AnnDataReader, _attr
-from explorer.data.dataset import SpatialCoords
-from explorer.data.images import (
+from tessellum.data.anndata_reader import AnnDataReader, _attr
+from tessellum.data.dataset import SpatialCoords
+from tessellum.data.images import (
     COARSEST,
     ImageLevel,
     SampleImage,

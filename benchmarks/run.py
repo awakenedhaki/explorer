@@ -12,7 +12,7 @@ S4     Backend peak memory                         <= 4 GB    this script
 S1 to S3 are measured in the browser by ``frontend/e2e/bench.spec.ts``, which
 appends to the same report; here S1 and S2 write ``status: "stub"`` rows. This
 script adds the backend's part of S3, reading one gene through the API; the
-time ``explorer launch`` takes to answer; and S4, the peak memory of a real
+time ``tessellum launch`` takes to answer; and S4, the peak memory of a real
 server during a scripted session (``benchmarks/session.py``).
 
 Each run appends its rows to ``benchmarks/reports/<date>.json``.
@@ -165,9 +165,9 @@ def read_genes(path: Path, n_genes: int, seed: int = 0) -> list[float]:
     """
     from fastapi.testclient import TestClient
 
-    from explorer.data.dataset import open_dataset
-    from explorer.server.app import create_app
-    from explorer.server.binary import decode
+    from tessellum.data.dataset import open_dataset
+    from tessellum.server.app import create_app
+    from tessellum.server.binary import decode
 
     dataset = open_dataset(path)
     client = TestClient(create_app(dataset, "bench"))
@@ -230,19 +230,19 @@ def s4_backend_memory(path: Path, n_genes: int = 20) -> list[Row]:
 
     Returns:
         S4 with the exploratory ranking included, the peak before the ranking,
-        and the time from ``explorer launch`` to the first answer, which adds
+        and the time from ``tessellum launch`` to the first answer, which adds
         to the browser's part of S1.
     """
     from benchmarks.session import scripted_session
 
     result = scripted_session(path, n_genes)
     scope = (
-        f"psutil, every 20 ms, on `explorer launch`: every column and sample, "
+        f"psutil, every 20 ms, on `tessellum launch`: every column and sample, "
         f"{n_genes} genes, selecting every cell, composition, 10-gene summary"
     )
     peak, before = result.peak_bytes / GIB, result.peak_before_ranking_bytes / GIB
     ranked = f"{scope}, then a ranking ({result.rank_seconds:.0f} s)"
-    ready = "running `explorer launch` to the first answered request"
+    ready = "running `tessellum launch` to the first answered request"
     return [
         _row("S4", "backend_peak_memory", peak, "GiB", 4.0, "lower", ranked),
         _row("S4", "peak_before_ranking", before, "GiB", 4.0, "lower", scope),
@@ -292,9 +292,9 @@ def rank_timing(path: Path, n_selected: int = 100_000) -> list[Row]:
 
 
 def _rank_probe(path: Path, n_selected: int) -> dict[str, float]:
-    from explorer.data.dataset import open_dataset
-    from explorer.jobs import JobRunner
-    from explorer.summaries import rank_genes
+    from tessellum.data.dataset import open_dataset
+    from tessellum.jobs import JobRunner
+    from tessellum.summaries import rank_genes
 
     dataset = open_dataset(path)
     cells = np.random.default_rng(0).choice(dataset.n_obs, n_selected, replace=False)

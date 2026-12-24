@@ -9,7 +9,7 @@ test fails when it no longer matches the code. Run after changing a route::
 import json
 from pathlib import Path
 
-from explorer.server.app import openapi_schema
+from tessellum.server.app import openapi_schema
 
 SCHEMA_PATH = Path(__file__).resolve().parents[1] / "openapi.json"
 

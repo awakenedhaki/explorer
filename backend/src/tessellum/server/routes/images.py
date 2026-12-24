@@ -8,9 +8,9 @@ from fastapi import APIRouter, Request, Response
 from PIL import Image
 from pydantic import BaseModel
 
-from explorer.data.dataset import Dataset
-from explorer.data.images import TILE, SampleImage, tile
-from explorer.server.deps import DatasetDep, read
+from tessellum.data.dataset import Dataset
+from tessellum.data.images import TILE, SampleImage, tile
+from tessellum.server.deps import DatasetDep, read
 
 router = APIRouter()
 JPEG_QUALITY = 90

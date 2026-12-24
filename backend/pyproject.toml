@@ -3,7 +3,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "explorer"
+name = "tessellum"
 dynamic = ["version"]
 description = "A local-first explorer for single-cell and spatial transcriptomics data."
 readme = "README.md"
@@ -38,7 +38,7 @@ dependencies = [
 readers = ["spatialdata-io"]
 
 [project.scripts]
-explorer = "explorer.cli:app"
+tessellum = "tessellum.cli:app"
 
 [dependency-groups]
 dev = [
@@ -58,14 +58,14 @@ docs = [
 ]
 
 [tool.hatch.version]
-path = "src/explorer/__init__.py"
+path = "src/tessellum/__init__.py"
 
 [tool.hatch.build]
 # The built interface is git-ignored, so name it explicitly.
-artifacts = ["src/explorer/server/static/**"]
+artifacts = ["src/tessellum/server/static/**"]
 
 [tool.hatch.build.hooks.custom]
 path = "hatch_build.py"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/explorer"]
+packages = ["src/tessellum"]

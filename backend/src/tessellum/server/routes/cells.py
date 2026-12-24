@@ -8,10 +8,10 @@ import numpy as np
 from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel
 
-from explorer.data.dataset import Column, Dataset
-from explorer.data.spatial_info import spatial_info
-from explorer.server.binary import BINARY_RESPONSE, array_response
-from explorer.server.deps import DatasetDep, read
+from tessellum.data.dataset import Column, Dataset
+from tessellum.data.spatial_info import spatial_info
+from tessellum.server.binary import BINARY_RESPONSE, array_response
+from tessellum.server.deps import DatasetDep, read
 
 router = APIRouter()
 

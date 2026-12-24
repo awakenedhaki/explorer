@@ -7,8 +7,8 @@ from typing import Annotated
 from fastapi import APIRouter, Query, Request, Response
 from pydantic import BaseModel
 
-from explorer.server.binary import BINARY_RESPONSE, array_response
-from explorer.server.deps import DatasetDep, read
+from tessellum.server.binary import BINARY_RESPONSE, array_response
+from tessellum.server.deps import DatasetDep, read
 
 router = APIRouter()
 MAX_MATCHES = 20

@@ -5,12 +5,12 @@ import { defineConfig, devices } from '@playwright/test';
 
 export const TOKEN = 'e2e-token';
 /** Keeps sessions out of the user data directory. */
-export const DATA_DIR = path.join(os.tmpdir(), 'explorer-e2e-data');
+export const DATA_DIR = path.join(os.tmpdir(), 'tessellum-e2e-data');
 const PORT = 8799;
-// CI points EXPLORER_CMD at an installed wheel; locally the dev environment.
-const explorer = process.env.EXPLORER_CMD ?? 'uv run explorer';
+// CI points TESSELLUM_CMD at an installed wheel; locally the dev environment.
+const tessellum = process.env.TESSELLUM_CMD ?? 'uv run tessellum';
 // The benchmark points this at a large prepared store.
-const dataset = process.env.EXPLORER_DATASET ?? '../benchmarks/fixtures/small.h5ad';
+const dataset = process.env.TESSELLUM_DATASET ?? '../benchmarks/fixtures/small.h5ad';
 
 export default defineConfig({
   testDir: 'e2e',
@@ -38,9 +38,9 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: `${explorer} launch ${dataset} --dev --port ${PORT}`,
+    command: `${tessellum} launch ${dataset} --dev --port ${PORT}`,
     url: `http://127.0.0.1:${PORT}/api/health`,
-    env: { EXPLORER_DEV_TOKEN: TOKEN, EXPLORER_DATA_DIR: DATA_DIR },
+    env: { TESSELLUM_DEV_TOKEN: TOKEN, TESSELLUM_DATA_DIR: DATA_DIR },
     reuseExistingServer: !process.env.CI,
     timeout: 60_000,
   },

@@ -2,7 +2,7 @@
 
 ## Context for every Phase 1A step
 
-Phase 1A builds a Python package whose `explorer launch <path>` command starts a local server and opens a browser interface for exploring processed single-cell and spatial data. It ends with version 0.1.0 on PyPI. It runs no analysis pipeline; that is Phase 1B.
+Phase 1A builds a Python package whose `tessellum launch <path>` command starts a local server and opens a browser interface for exploring processed single-cell and spatial data. It ends with version 0.1.0, released on GitHub. It runs no analysis pipeline; that is Phase 1B.
 
 ### Targets on the reference laptop (16 GB RAM, 8 cores, integrated graphics)
 
@@ -14,7 +14,7 @@ Phase 1A builds a Python package whose `explorer launch <path>` command starts a
 ### Backend modules
 
 ```text
-backend/src/explorer/
+backend/src/tessellum/
   cli.py                 Typer app: launch, prepare, info
   data/dataset.py        Dataset protocol and open_dataset(path)
   data/anndata_reader.py lazy reader for .h5ad and AnnData .zarr
@@ -55,10 +55,10 @@ class Dataset(Protocol):
 
 ### The prepared store
 
-`explorer prepare` writes this Zarr directory. Expression is stored column-compressed so one gene is one contiguous read.
+`tessellum prepare` writes this Zarr directory. Expression is stored column-compressed so one gene is one contiguous read.
 
 ```text
-<name>.explorer.zarr/
+<name>.tessellum.zarr/
   manifest.json      schema version, source path and checksum, package version
   obs/_index         cell IDs
   obs/<key>          values, or codes plus categories
@@ -121,16 +121,16 @@ Branch `p1/01-repo-scaffold`. Depends on nothing.
 **Build.**
 
 - The folder layout from the Start here tab, `LICENSE` (GPL-3.0-or-later), `README.md`, `CHANGELOG.md`, `CLAUDE.md`.
-- `backend/pyproject.toml`: `hatchling`, src layout, console script `explorer = explorer.cli:app`, dependency groups `dev` and extras `readers`.
+- `backend/pyproject.toml`: `hatchling`, src layout, console script `tessellum = tessellum.cli:app`, dependency groups `dev` and extras `readers`.
 - `ruff` configured for PEP 8, import sorting and the Google docstring convention; `mypy` in strict mode for `backend/src`.
-- `explorer/__init__.py` with `__version__`, and `cli.py` with a Typer app whose only command is `--version`.
+- `tessellum/__init__.py` with `__version__`, and `cli.py` with a Typer app whose only command is `--version`.
 - `.github/workflows/test.yml`: matrix of three operating systems and Python 3.12 and 3.13; runs lint, type check and `pytest`.
 - `.pre-commit-config.yaml` running `ruff`.
 - `docs/specs/` holding the exported spec tabs, and `docs/requirements.md`.
 
-**Tests.** One test that `explorer --version` prints the package version.
+**Tests.** One test that `tessellum --version` prints the package version.
 
-**Done when.** The workflow passes on all three operating systems, and `uv sync && uv run explorer --version` works from a clean clone.
+**Done when.** The workflow passes on all three operating systems, and `uv sync && uv run tessellum --version` works from a clean clone.
 
 ### P1-02 Fixtures and benchmark harness
 
@@ -183,9 +183,9 @@ Branch `p1/04-prepare-command`. Depends on P1-03. Covers P1-F3, P1-F4, P1-F6.
 - Conversion to column-compressed form in bounded memory: one pass to count entries per gene, then one pass per block of genes (up to about 2 GB of values) that gathers that block's `indices` and `data` in cell order and writes them contiguously. Filling the whole matrix by row chunk would scatter writes across every Zarr chunk; spilling to temporary files would need about three times the source's size in free disk. Column-compressed sources are copied directly.
 - `lod/order`: a permutation from `numpy.random.default_rng(0)`.
 - `manifest.json` with schema version 1, source path, source checksum, package version and creation time.
-- `explorer prepare <input> [--out PATH] [--layer NAME]`. Default output sits next to the input with the suffix `.explorer.zarr`. Refuse to overwrite without `--force`. Refuse an output path inside the input.
+- `tessellum prepare <input> [--out PATH] [--layer NAME]`. Default output sits next to the input with the suffix `.tessellum.zarr`. Refuse to overwrite without `--force`. Refuse an output path inside the input.
 - With the `readers` extra: accept a 10x Visium, Visium HD or Xenium output folder, read it with `spatialdata-io`, then write the store.
-- `explorer info <path>`: counts, columns with type, embeddings, samples, layers, and whether the path is a prepared store.
+- `tessellum info <path>`: counts, columns with type, embeddings, samples, layers, and whether the path is a prepared store.
 - `open_dataset` returns a `PreparedStore` when the manifest is present.
 
 **Tests.** Round trip on the small fixture: every protocol method on the store equals the source reader. Source checksum is unchanged after `prepare`. Overwrite and nested-path refusals. One recorded miniature fixture per vendor format, skipped when the extra is absent.
@@ -205,7 +205,7 @@ Branch `p1/05-api-server`. Depends on P1-04. Covers P1-F5, P1-N2, P1-N3, P1-N8, 
 - Routes for health, dataset, obs, categories, embeddings, spatial, genes and expression, as in the context table. Summary, image and session routes arrive in later steps.
 - Blocking reads run in a thread pool through `run_in_threadpool`; a request whose client disconnects is abandoned.
 - A small in-memory least-recently-used cache of the last 32 expression vectors.
-- `explorer launch <path> [--port N] [--no-browser]`: pick a free port, create a token with `secrets.token_urlsafe`, bind `127.0.0.1`, open the browser.
+- `tessellum launch <path> [--port N] [--no-browser]`: pick a free port, create a token with `secrets.token_urlsafe`, bind `127.0.0.1`, open the browser.
 - `scripts/export_openapi.py` writing `backend/openapi.json`; a test fails if the committed file is stale.
 - Errors return JSON with `detail` naming the file and the problem.
 
@@ -219,7 +219,7 @@ Branch `p1/05-api-server`. Depends on P1-04. Covers P1-F5, P1-N2, P1-N3, P1-N8, 
 
 Branch `p1/06-frontend-scaffold`. Depends on P1-05. Covers P1-N7, P1-N13.
 
-**Goal.** The React app shell, served by `explorer launch` and talking to the backend only through a generated client.
+**Goal.** The React app shell, served by `tessellum launch` and talking to the backend only through a generated client.
 
 **Build.**
 
@@ -230,16 +230,16 @@ Branch `p1/06-frontend-scaffold`. Depends on P1-05. Covers P1-N7, P1-N13.
 - `npm run gen:api` runs `openapi-typescript` on `backend/openapi.json` into `src/api/schema.ts`. `src/api/client.ts` wraps `openapi-fetch`, adds the bearer token, and decodes binary responses into typed arrays using the `X-Dtype` and `X-Shape` headers.
 - Token handling: read `token` from the URL on load, keep it in memory, and remove it from the address bar with `history.replaceState`.
 - Relative paths everywhere: Vite `base: './'`, and the API base taken from `new URL('api/', document.baseURI)`. This lets the app run under a path prefix, which Phase 2 needs.
-- Build output goes to `backend/src/explorer/server/static/` (git-ignored). The server serves it at `/`, with `index.html` as fallback. Hatch includes it in the wheel and sdist, and the build fails if `index.html` is missing.
-- Dev mode: `explorer launch <path> --dev` uses a fixed token from `EXPLORER_DEV_TOKEN` and opens no browser; the Vite dev server proxies `/api` to it.
-- A test hook `window.__explorer` exposing app state, compiled in only when the build mode is `e2e`.
+- Build output goes to `backend/src/tessellum/server/static/` (git-ignored). The server serves it at `/`, with `index.html` as fallback. Hatch includes it in the wheel and sdist, and the build fails if `index.html` is missing.
+- Dev mode: `tessellum launch <path> --dev` uses a fixed token from `TESSELLUM_DEV_TOKEN` and opens no browser; the Vite dev server proxies `/api` to it.
+- A test hook `window.__tessellum` exposing app state, compiled in only when the build mode is `e2e`.
 - Continuous integration: a front-end job runs lint, type check, unit tests and build, and passes the built assets to the Python jobs.
-- Playwright starts `explorer launch benchmarks/fixtures/small.h5ad --no-browser --port 8799` with a fixed token as its web server.
-- As built (P1-06): Playwright starts `explorer launch benchmarks/fixtures/small.h5ad --dev --port 8799`, the same thing through dev mode's fixed token. The client's base is the page's directory, `new URL('.', document.baseURI)`, because the generated paths already begin with `/api/`. Carbon's styles are compiled from Sass so IBM Plex is bundled from `@ibm/plex`; the prebuilt CSS loads it from IBM's CDN. TypeScript is 5.9, the newest that typescript-eslint and openapi-typescript support.
+- Playwright starts `tessellum launch benchmarks/fixtures/small.h5ad --no-browser --port 8799` with a fixed token as its web server.
+- As built (P1-06): Playwright starts `tessellum launch benchmarks/fixtures/small.h5ad --dev --port 8799`, the same thing through dev mode's fixed token. The client's base is the page's directory, `new URL('.', document.baseURI)`, because the generated paths already begin with `/api/`. Carbon's styles are compiled from Sass so IBM Plex is bundled from `@ibm/plex`; the prebuilt CSS loads it from IBM's CDN. TypeScript is 5.9, the newest that typescript-eslint and openapi-typescript support.
 
 **Tests.** Vitest: binary decoding for every dtype; token removal. Playwright: the page loads and shows the small fixture's cell count with no console errors; an `@axe-core/playwright` scan reports no serious accessibility violations.
 
-**Done when.** `explorer launch` from a wheel built in CI shows the summary on all three operating systems, and the smoke and accessibility tests pass.
+**Done when.** `tessellum launch` from a wheel built in CI shows the summary on all three operating systems, and the smoke and accessibility tests pass.
 
 ### P1-07 Embedding view
 
@@ -400,7 +400,7 @@ Branch `p1/13-session-export`. Depends on P1-11 and P1-12. Covers P1-F17, P1-F18
 
 As built (P1-13):
 
-- `GET /api/session` returns null when nothing is saved. `PUT` refuses another dataset's session with status 409 and both checksums, and stamps the package version and the time. `EXPLORER_DATA_DIR` moves the user data directory, which tests use.
+- `GET /api/session` returns null when nothing is saved. `PUT` refuses another dataset's session with status 409 and both checksums, and stamps the package version and the time. `TESSELLUM_DATA_DIR` moves the user data directory, which tests use.
 - A session also holds the current selection, the image toggle and its opacity. Unknown fields and other schema versions are refused.
 - The interface writes and reads the bitmasks itself (zlib through `CompressionStream`), so a session of 1 million cells stays small. The export routes, `POST /api/export/cells` and `POST /api/export/annotations`, take the same bitmasks.
 - Nothing is saved until the user answers the offered session, or for the first view alone. Starting fresh replaces the saved session at the next change, and the dialog says so. Changes in the last 5 s before the page closes are not saved.
@@ -432,7 +432,7 @@ Branch `p1/14-performance`. Depends on P1-13. Covers P1-F20 and P1-N1.
 
 Branch `p1/15-docs-release`. Depends on P1-14. Needs the final package name.
 
-**Goal.** Version 0.1.0 on PyPI, installable and documented.
+**Goal.** Version 0.1.0 released on GitHub, installable and documented.
 
 **Build.**
 
@@ -440,14 +440,15 @@ Branch `p1/15-docs-release`. Depends on P1-14. Needs the final package name.
 - A page on converting R objects: `zellkonverter` for SingleCellExperiment, and `anndataR` for Seurat and SingleCellExperiment.
 - `README.md` with quick start and a screenshot.
 - `THIRD_PARTY_NOTICES` for the bundled JavaScript, generated at build time with `rollup-plugin-license` and shipped in the wheel.
-- Release workflow on tags `v*`: build the front end; build wheel and sdist with `uv build`; install the wheel in a clean environment on each operating system and run `explorer info` and a headless launch smoke test; publish to TestPyPI, then PyPI, through trusted publishing; create a GitHub release from the changelog.
+- Release workflow on tags `v*`: build the front end; build wheel and sdist with `uv build`; install the wheel in a clean environment on each operating system and run `tessellum info` and a headless launch smoke test; create a GitHub release, with the wheel and sdist, from the changelog. The package is not published on PyPI (owner, 2026-12-24).
 - Docs published to GitHub Pages, with a link check in continuous integration.
 
-As built (P1-15, in part; the release waits for the package name):
+As built (P1-15, in part):
 
+- The package, command, `EXPLORER_*` variables and `.explorer.zarr` suffix became `tessellum`, `TESSELLUM_*` and `.tessellum.zarr`. Stores prepared earlier still open, because they are recognised by their manifest.
 - The guide is in `docs/guide/`, so the specs beside it are not published.
 - The notices are `THIRD_PARTY_NOTICES.txt` in the built interface. Styles and fonts are added by name, because the plugin sees only JavaScript. A wheel cannot be built without the file.
 - The strict MkDocs build checks links within the guide; `lychee` checks links to other sites.
 - MkDocs Material's maintainers support it until 5 May 2027. Its successor, Zensical, reads the same `mkdocs.yml`.
 
-**Done when.** Installing from PyPI with one command and running `explorer launch` works on all three operating systems, and the Phase 1A acceptance in the requirements is met.
+**Done when.** Installing the released wheel with one command and running `tessellum launch` works on all three operating systems, and the Phase 1A acceptance in the requirements is met.

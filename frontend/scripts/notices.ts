@@ -19,7 +19,7 @@ const STYLES = ['@carbon/react', '@carbon/styles', '@ibm/plex'];
 
 const HEADER = `Third-party notices
 
-The Explorer interface includes the packages below, each under its own licence.
+The Tessellum interface includes the packages below, each under its own licence.
 This file is generated when the interface is built.`;
 
 function fromFolder(name: string): Notice {

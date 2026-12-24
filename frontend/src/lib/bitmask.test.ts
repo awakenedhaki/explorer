@@ -5,7 +5,7 @@ import { decodeCells, encodeCells } from './bitmask';
 
 describe('bitmask', () => {
   it('reads what the backend writes', async () => {
-    // explorer.session.encode_mask(np.array([0, 9, 12, 20]), 21)
+    // tessellum.session.encode_mask(np.array([0, 9, 12, 20]), 21)
     expect([...(await decodeCells('eJxr8OAAAAIbANE=', 21))]).toEqual([0, 9, 12, 20]);
   });
 

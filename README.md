@@ -1,11 +1,10 @@
-# Explorer
+# Tessellum
 
 A local-first explorer and guided analysis workflow for single-cell and
 spatial transcriptomics data. One Python backend and one web interface, run on
 your own machine. Source data is never written.
 
-`explorer` is a placeholder for the package and command name until a name is
-chosen.
+The name is provisional. The package is not published on PyPI.
 
 ![The interface: an embedding beside the tissue positions of the same cells](docs/guide/images/interface.png)
 
@@ -22,8 +21,8 @@ export IBM_TELEMETRY_DISABLED=true   # Carbon's packages report installs otherwi
 uv sync
 npm --prefix frontend ci
 npm --prefix frontend run build
-uv run explorer prepare my_data.h5ad           # writes my_data.explorer.zarr
-uv run explorer launch my_data.explorer.zarr   # opens your browser
+uv run tessellum prepare my_data.h5ad           # writes my_data.tessellum.zarr
+uv run tessellum launch my_data.tessellum.zarr   # opens your browser
 ```
 
 It reads AnnData (`.h5ad`, `.zarr`) and SpatialData (`.zarr`) files. The
@@ -39,14 +38,14 @@ uv sync
 export IBM_TELEMETRY_DISABLED=true   # Carbon's packages report installs otherwise
 npm --prefix frontend ci
 npm --prefix frontend run build      # the interface, into the package
-uv run explorer launch benchmarks/fixtures/small.h5ad
+uv run tessellum launch benchmarks/fixtures/small.h5ad
 uv run pytest
 ```
 
 For front-end work, run the backend in dev mode and Vite beside it:
 
 ```sh
-EXPLORER_DEV_TOKEN=dev uv run explorer launch benchmarks/fixtures/small.h5ad --dev --port 8799
+TESSELLUM_DEV_TOKEN=dev uv run tessellum launch benchmarks/fixtures/small.h5ad --dev --port 8799
 npm --prefix frontend run dev        # then open the printed address with ?token=dev
 ```
 

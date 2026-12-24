@@ -20,10 +20,10 @@ from shapely.geometry import box
 from spatialdata.models import ShapesModel, TableModel
 from spatialdata.transformations import Identity, Scale, Sequence, Translation
 
-from explorer.data import anndata_reader
-from explorer.data.checksum import fast_checksum
-from explorer.data.dataset import MAX_CATEGORIES, Dataset, open_dataset
-from explorer.data.spatial_reader import SpatialDataReader
+from tessellum.data import anndata_reader
+from tessellum.data.checksum import fast_checksum
+from tessellum.data.dataset import MAX_CATEGORIES, Dataset, open_dataset
+from tessellum.data.spatial_reader import SpatialDataReader
 
 ROOT = Path(__file__).resolve().parents[2]
 SAMPLES = [f"s{i}" for i in range(1, 7)]
@@ -399,7 +399,7 @@ LARGE = ROOT / "benchmarks" / "fixtures" / "large.h5ad"
 PROBE = """
 import sys
 from benchmarks.run import peak_rss_bytes
-from explorer.data.dataset import open_dataset
+from tessellum.data.dataset import open_dataset
 ds = open_dataset(sys.argv[1])
 names = ds.var_names()
 for i in range(20):

@@ -13,9 +13,9 @@ const CAVEAT =
 async function openWithSelection(page: Page): Promise<number[]> {
   await page.setViewportSize({ width: 1600, height: 1000 });
   await page.goto(`/?token=${TOKEN}`);
-  await page.waitForFunction(() => window.__explorer?.view().firstFrameAt != null);
+  await page.waitForFunction(() => window.__tessellum?.view().firstFrameAt != null);
   await page.evaluate(async () => {
-    const { codes, coords, embedding } = window.__explorer!.view();
+    const { codes, coords, embedding } = window.__tessellum!.view();
     const cells: number[] = [];
     codes!.forEach((k, i) => k === 3 && cells.push(i));
     const xs = cells.map((i) => coords![2 * i]!);
@@ -27,9 +27,9 @@ async function openWithSelection(page: Page): Promise<number[]> {
       cx + r * Math.cos((2 * Math.PI * i) / 48),
       cy + r * Math.sin((2 * Math.PI * i) / 48),
     ]);
-    await window.__explorer!.selection().select('embedding', embedding!, ring, 'new');
+    await window.__tessellum!.selection().select('embedding', embedding!, ring, 'new');
   });
-  return page.evaluate(() => [...window.__explorer!.selection().cells!]);
+  return page.evaluate(() => [...window.__tessellum!.selection().cells!]);
 }
 
 async function choose(page: Page, label: string, option: string) {
@@ -41,8 +41,8 @@ test('composition equals the API', async ({ page }) => {
   const cells = await openWithSelection(page);
   await page.getByRole('tab', { name: 'Composition' }).click();
   await choose(page, 'Composition by', 'cluster');
-  await page.waitForFunction(() => window.__explorer!.summaries().composition !== null);
-  const shown = await page.evaluate(() => window.__explorer!.summaries().composition);
+  await page.waitForFunction(() => window.__tessellum!.summaries().composition !== null);
+  const shown = await page.evaluate(() => window.__tessellum!.summaries().composition);
   const api = await page.request.post('/api/summaries/composition', {
     headers: AUTH,
     data: { column: 'cluster', cells },
@@ -60,10 +60,10 @@ test('dot plot and violins equal the API', async ({ page }) => {
   }
   await choose(page, 'Groups', 'cluster');
   await page.waitForFunction(() => {
-    const summary = window.__explorer!.summaries().expression as { genes: string[] } | null;
+    const summary = window.__tessellum!.summaries().expression as { genes: string[] } | null;
     return summary?.genes.length === 2;
   });
-  const shown = await page.evaluate(() => window.__explorer!.summaries().expression);
+  const shown = await page.evaluate(() => window.__tessellum!.summaries().expression);
   const api = await page.request.post('/api/summaries/expression', {
     headers: AUTH,
     data: { genes: ['GENE0247', 'GENE0000'], group_column: 'cluster', bins: 64 },
@@ -80,10 +80,10 @@ test('the ranking carries the banner, equals the API and exports CSV', async ({ 
   // The banner is there before any ranking is run.
   await expect(page.getByTestId('ranking-banner')).toHaveText(CAVEAT);
   await page.getByRole('button', { name: 'Rank genes' }).click();
-  await page.waitForFunction(() => window.__explorer!.summaries().ranking !== null, null, {
+  await page.waitForFunction(() => window.__tessellum!.summaries().ranking !== null, null, {
     timeout: 60_000,
   });
-  const shown = await page.evaluate(() => window.__explorer!.summaries().ranking!);
+  const shown = await page.evaluate(() => window.__tessellum!.summaries().ranking!);
   expect(shown.exploratory).toBe(true);
   expect(shown.caveat).toBe(CAVEAT);
   expect(Object.keys(shown).some((k) => /p_?val|padj|^p$/i.test(k))).toBe(false);
@@ -124,7 +124,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await openWithSelection(page);
     await page.getByRole('tab', { name: 'Ranking' }).click();
     await page.getByRole('button', { name: 'Rank genes' }).click();
-    await page.waitForFunction(() => window.__explorer!.summaries().ranking !== null, null, {
+    await page.waitForFunction(() => window.__tessellum!.summaries().ranking !== null, null, {
       timeout: 60_000,
     });
     const results = await new AxeBuilder({ page })

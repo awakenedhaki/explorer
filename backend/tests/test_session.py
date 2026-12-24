@@ -15,11 +15,11 @@ from fastapi.testclient import TestClient
 from hypothesis import given
 from hypothesis import strategies as st
 
-from explorer import __version__
-from explorer.data.dataset import open_dataset
-from explorer.export import annotations_csv, cell_ids_csv
-from explorer.server.app import create_app
-from explorer.session import (
+from tessellum import __version__
+from tessellum.data.dataset import open_dataset
+from tessellum.export import annotations_csv, cell_ids_csv
+from tessellum.server.app import create_app
+from tessellum.session import (
     CellSet,
     ChecksumMismatchError,
     Session,
@@ -193,8 +193,8 @@ def test_saving_leaves_no_partial_files(session: Session) -> None:
 def test_data_dir_defaults_to_the_user_data_directory(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.delenv("EXPLORER_DATA_DIR")
-    assert data_dir().name == "explorer"
+    monkeypatch.delenv("TESSELLUM_DATA_DIR")
+    assert data_dir().name == "tessellum"
     assert Path.home() in data_dir().parents
 
 

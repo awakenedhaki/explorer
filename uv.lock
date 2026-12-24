@@ -18,7 +18,7 @@ resolution-markers = [
 
 [manifest]
 members = [
-    "explorer",
+    "tessellum",
 ]
 
 [[package]]
@@ -795,81 +795,6 @@ sdist = { url = "https://files.pythonhosted.org/packages/25/71/80cc718ff6d7abfba
 wheels = [
     { url = "https://files.pythonhosted.org/packages/0c/d5/c5db1ea3394c6e1732fb3286b3bd878b59507a8f77d32a2cebda7d7b7cd4/donfig-0.8.1.post1-py3-none-any.whl", hash = "sha256:2a3175ce74a06109ff9307d90a230f81215cbac9a751f4d1c6194644b8204f9d", size = 21592, upload-time = "2024-05-23T14:13:55.283Z" },
 ]
-
-[[package]]
-name = "explorer"
-source = { editable = "backend" }
-dependencies = [
-    { name = "anndata" },
-    { name = "fastapi" },
-    { name = "h5py" },
-    { name = "numpy" },
-    { name = "pandas" },
-    { name = "pillow" },
-    { name = "platformdirs" },
-    { name = "scipy" },
-    { name = "shapely" },
-    { name = "spatialdata" },
-    { name = "typer" },
-    { name = "uvicorn" },
-    { name = "zarr" },
-]
-
-[package.optional-dependencies]
-readers = [
-    { name = "spatialdata-io" },
-]
-
-[package.dev-dependencies]
-dev = [
-    { name = "httpx" },
-    { name = "hypothesis" },
-    { name = "mypy" },
-    { name = "pandas-stubs" },
-    { name = "pre-commit" },
-    { name = "psutil" },
-    { name = "pytest" },
-    { name = "ruff" },
-    { name = "scipy-stubs" },
-    { name = "types-shapely" },
-]
-docs = [
-    { name = "mkdocs-material" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "anndata" },
-    { name = "fastapi" },
-    { name = "h5py" },
-    { name = "numpy" },
-    { name = "pandas" },
-    { name = "pillow", specifier = ">=11" },
-    { name = "platformdirs" },
-    { name = "scipy" },
-    { name = "shapely", specifier = ">=2.1" },
-    { name = "spatialdata" },
-    { name = "spatialdata-io", marker = "extra == 'readers'" },
-    { name = "typer" },
-    { name = "uvicorn" },
-    { name = "zarr" },
-]
-provides-extras = ["readers"]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "httpx" },
-    { name = "hypothesis" },
-    { name = "mypy" },
-    { name = "pandas-stubs" },
-    { name = "pre-commit" },
-    { name = "psutil" },
-    { name = "pytest" },
-    { name = "ruff" },
-    { name = "scipy-stubs" },
-    { name = "types-shapely", specifier = ">=2.2.0.20261122" },
-]
-docs = [{ name = "mkdocs-material", specifier = ">=9.7" }]
 
 [[package]]
 name = "fast-array-utils"
@@ -4293,6 +4218,81 @@ sdist = { url = "https://files.pythonhosted.org/packages/f4/8a/14c15ae154895cc13
 wheels = [
     { url = "https://files.pythonhosted.org/packages/02/be/5d2d47b1fb58943194fb59dcf222f7c4e35122ec0ffe8c36e18b5d728f0b/tblib-3.2.2-py3-none-any.whl", hash = "sha256:26bdccf339bcce6a88b2b5432c988b266ebbe63a4e593f6b578b1d2e723d2b76", size = 12893, upload-time = "2025-11-12T12:21:14.407Z" },
 ]
+
+[[package]]
+name = "tessellum"
+source = { editable = "backend" }
+dependencies = [
+    { name = "anndata" },
+    { name = "fastapi" },
+    { name = "h5py" },
+    { name = "numpy" },
+    { name = "pandas" },
+    { name = "pillow" },
+    { name = "platformdirs" },
+    { name = "scipy" },
+    { name = "shapely" },
+    { name = "spatialdata" },
+    { name = "typer" },
+    { name = "uvicorn" },
+    { name = "zarr" },
+]
+
+[package.optional-dependencies]
+readers = [
+    { name = "spatialdata-io" },
+]
+
+[package.dev-dependencies]
+dev = [
+    { name = "httpx" },
+    { name = "hypothesis" },
+    { name = "mypy" },
+    { name = "pandas-stubs" },
+    { name = "pre-commit" },
+    { name = "psutil" },
+    { name = "pytest" },
+    { name = "ruff" },
+    { name = "scipy-stubs" },
+    { name = "types-shapely" },
+]
+docs = [
+    { name = "mkdocs-material" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "anndata" },
+    { name = "fastapi" },
+    { name = "h5py" },
+    { name = "numpy" },
+    { name = "pandas" },
+    { name = "pillow", specifier = ">=11" },
+    { name = "platformdirs" },
+    { name = "scipy" },
+    { name = "shapely", specifier = ">=2.1" },
+    { name = "spatialdata" },
+    { name = "spatialdata-io", marker = "extra == 'readers'" },
+    { name = "typer" },
+    { name = "uvicorn" },
+    { name = "zarr" },
+]
+provides-extras = ["readers"]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "httpx" },
+    { name = "hypothesis" },
+    { name = "mypy" },
+    { name = "pandas-stubs" },
+    { name = "pre-commit" },
+    { name = "psutil" },
+    { name = "pytest" },
+    { name = "ruff" },
+    { name = "scipy-stubs" },
+    { name = "types-shapely", specifier = ">=2.2.0.20261122" },
+]
+docs = [{ name = "mkdocs-material", specifier = ">=9.7" }]
 
 [[package]]
 name = "threadpoolctl"

@@ -11,10 +11,10 @@ import pytest
 import scipy.sparse as sp
 from scipy.stats import mannwhitneyu
 
-from explorer.data.dataset import open_dataset
-from explorer.data.store import default_output, write_store
-from explorer.jobs import CancelledError, JobContext, JobRunner
-from explorer.summaries import (
+from tessellum.data.dataset import open_dataset
+from tessellum.data.store import default_output, write_store
+from tessellum.jobs import CancelledError, JobContext, JobRunner
+from tessellum.summaries import (
     CAVEAT,
     composition,
     expression_summary,
@@ -212,7 +212,7 @@ def test_runner_states_and_cancel() -> None:
 def test_routes(small_dataset_path: Path) -> None:
     from fastapi.testclient import TestClient
 
-    from explorer.server.app import create_app
+    from tessellum.server.app import create_app
 
     auth = {"Authorization": "Bearer t"}
     with (

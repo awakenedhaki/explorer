@@ -4,7 +4,7 @@
 in which one gene is one contiguous read. ``PreparedStore`` reads it back
 through the ``Dataset`` protocol. Layout::
 
-    <name>.explorer.zarr/
+    <name>.tessellum.zarr/
       manifest.json      schema version, source, checksum, and what is stored
       obs/_index         cell IDs
       obs/<key>          float32 values, or int32 codes with categories in attrs
@@ -38,22 +38,22 @@ from typing import Any
 import numpy as np
 import zarr
 
-from explorer import __version__
-from explorer.data.anndata_reader import AnnDataReader, ranges_by_entries
-from explorer.data.checksum import fast_checksum
-from explorer.data.dataset import (
+from tessellum import __version__
+from tessellum.data.anndata_reader import AnnDataReader, ranges_by_entries
+from tessellum.data.checksum import fast_checksum
+from tessellum.data.dataset import (
     LOD_SEED,
     Column,
     ColumnInfo,
     SpatialCoords,
     make_lod_order,
 )
-from explorer.data.images import TILE, ImageLevel, SampleImage, region_reader
+from tessellum.data.images import TILE, ImageLevel, SampleImage, region_reader
 
 SCHEMA_VERSION = 2
 """Version 2 adds tissue image pyramids."""
 MANIFEST = "manifest.json"
-SUFFIX = ".explorer.zarr"
+SUFFIX = ".tessellum.zarr"
 BLOCK_ENTRIES = 1 << 28
 """Values gathered in memory per pass over the source: about 2 GB."""
 
@@ -77,7 +77,7 @@ def default_output(source: Path) -> Path:
         source: The input file or folder.
 
     Returns:
-        For ``data/x.h5ad`` or ``data/x.zarr``, ``data/x.explorer.zarr``.
+        For ``data/x.h5ad`` or ``data/x.zarr``, ``data/x.tessellum.zarr``.
     """
     name = source.name
     for suffix in (".h5ad", ".zarr"):
@@ -333,7 +333,7 @@ class PreparedStore:
         if version != SCHEMA_VERSION:
             raise ValueError(
                 f"{path}: store schema version {version}, but this version of "
-                f"explorer reads version {SCHEMA_VERSION}. Run `explorer prepare` "
+                f"tessellum reads version {SCHEMA_VERSION}. Run `tessellum prepare` "
                 "again on the source."
             )
         self.root: Any = zarr.open_group(path, mode="r")
@@ -546,7 +546,7 @@ class PreparedStore:
         if layer is not None and layer != stored:
             raise KeyError(
                 f"{self.path}: no layer {layer!r}; the store holds {stored!r}. "
-                f"Run `explorer prepare --layer {layer}` on the source."
+                f"Run `tessellum prepare --layer {layer}` on the source."
             )
 
     def expression(self, gene: str, layer: str | None = None) -> np.ndarray:

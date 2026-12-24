@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process';
 
 import { DATA_DIR, TOKEN } from '../playwright.config';
 
-const explorer = process.env.EXPLORER_CMD ?? 'uv run explorer';
+const tessellum = process.env.TESSELLUM_CMD ?? 'uv run tessellum';
 
 export interface Server {
   url: string;
@@ -11,15 +11,15 @@ export interface Server {
 }
 
 /**
- * Start `explorer launch <dataset> --dev` on `port` and wait until it answers.
+ * Start `tessellum launch <dataset> --dev` on `port` and wait until it answers.
  *
  * @param dataDir Where it keeps sessions; tests that save any give their own.
  */
 export async function serve(dataset: string, port: number, dataDir = DATA_DIR): Promise<Server> {
-  const child = spawn(`${explorer} launch ${dataset} --dev --port ${port}`, {
+  const child = spawn(`${tessellum} launch ${dataset} --dev --port ${port}`, {
     shell: true,
     detached: process.platform !== 'win32',
-    env: { ...process.env, EXPLORER_DEV_TOKEN: TOKEN, EXPLORER_DATA_DIR: dataDir },
+    env: { ...process.env, TESSELLUM_DEV_TOKEN: TOKEN, TESSELLUM_DATA_DIR: dataDir },
     stdio: 'ignore',
   });
   const stop = () => {
@@ -38,5 +38,5 @@ export async function serve(dataset: string, port: number, dataDir = DATA_DIR): 
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
   stop();
-  throw new Error(`explorer did not start on ${dataset}`);
+  throw new Error(`tessellum did not start on ${dataset}`);
 }

@@ -91,7 +91,7 @@ interface TestSummaries {
 
 declare global {
   interface Window {
-    __explorer?: {
+    __tessellum?: {
       dataset: () => { status: string; info: { samples: string[] } | null };
       view: () => TestView;
       spatial: () => TestSpatial;

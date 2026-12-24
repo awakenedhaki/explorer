@@ -12,7 +12,7 @@ dist/
 .coverage
 
 # Built front end, copied into the package at build time (P1-06)
-backend/src/explorer/server/static/
+backend/src/tessellum/server/static/
 
 # Node
 node_modules/
@@ -27,7 +27,7 @@ benchmarks/fixtures/medium.h5ad
 benchmarks/fixtures/large.h5ad
 benchmarks/fixtures/xlarge.h5ad
 benchmarks/fixtures/*.tmp
-benchmarks/fixtures/*.explorer.zarr/
+benchmarks/fixtures/*.tessellum.zarr/
 
 # User guide build
 /site/

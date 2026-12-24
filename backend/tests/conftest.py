@@ -13,7 +13,7 @@ def data_dir(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Path]:
     """Keep sessions written by tests out of the user data directory."""
     folder = tmp_path_factory.mktemp("data-dir")
     with pytest.MonkeyPatch.context() as patch:
-        patch.setenv("EXPLORER_DATA_DIR", str(folder))
+        patch.setenv("TESSELLUM_DATA_DIR", str(folder))
         yield folder
 
 

@@ -51,7 +51,7 @@ export function App() {
   return (
     <Theme theme={dark ? 'g100' : 'g10'} className="app">
       <header className="app-header">
-        <h1>{info?.name ?? 'Explorer'}</h1>
+        <h1>{info?.name ?? 'Tessellum'}</h1>
         {info && <span>{number.format(info.n_obs)} cells</span>}
         <SessionControls />
       </header>

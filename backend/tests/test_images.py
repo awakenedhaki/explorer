@@ -10,10 +10,10 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from explorer.data.dataset import open_dataset
-from explorer.data.images import COARSEST, TILE, cutoffs_for, halve, tile, to_rgb8
-from explorer.data.store import default_output, write_store
-from explorer.server.app import create_app
+from tessellum.data.dataset import open_dataset
+from tessellum.data.images import COARSEST, TILE, cutoffs_for, halve, tile, to_rgb8
+from tessellum.data.store import default_output, write_store
+from tessellum.server.app import create_app
 
 AUTH = {"Authorization": "Bearer t"}
 
@@ -171,12 +171,12 @@ def test_samples_without_images(small_dataset_path: Path) -> None:
 def test_older_stores_are_refused(store: Path, tmp_path: Path) -> None:
     import shutil
 
-    old = tmp_path / "old.explorer.zarr"
+    old = tmp_path / "old.tessellum.zarr"
     shutil.copytree(store, old)
     manifest = json.loads((old / "manifest.json").read_text())
     manifest["schema_version"] = 1
     (old / "manifest.json").write_text(json.dumps(manifest))
-    with pytest.raises(ValueError, match="Run `explorer prepare`"):
+    with pytest.raises(ValueError, match="Run `tessellum prepare`"):
         open_dataset(old)
 
 

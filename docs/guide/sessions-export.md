@@ -2,7 +2,7 @@
 
 ## Sessions
 
-Explorer saves your work about 5 seconds after each change: the views,
+Tessellum saves your work about 5 seconds after each change: the views,
 colouring, filters, current selection and saved sets. The next time you open the
 same dataset it offers to restore them.
 
@@ -18,12 +18,12 @@ Sessions are kept in your user data directory, never beside your data:
 
 | System | Folder |
 | --- | --- |
-| Linux | `~/.local/share/explorer/sessions` |
-| macOS | `~/Library/Application Support/explorer/sessions` |
-| Windows | `%LOCALAPPDATA%\explorer\sessions` |
+| Linux | `~/.local/share/tessellum/sessions` |
+| macOS | `~/Library/Application Support/tessellum/sessions` |
+| Windows | `%LOCALAPPDATA%\tessellum\sessions` |
 
-Set the environment variable `EXPLORER_DATA_DIR` to use another folder in place
-of `explorer`.
+Set the environment variable `TESSELLUM_DATA_DIR` to use another folder in place
+of `tessellum`.
 
 ## Exporting selections
 

@@ -1,12 +1,11 @@
 # Install
 
-Explorer needs Python 3.12 or later on Windows, macOS or Linux, and a browser
+Tessellum needs Python 3.12 or later on Windows, macOS or Linux, and a browser
 with WebGL 2, which current versions of Chrome, Edge, Firefox and Safari have.
 
-!!! warning "Not on PyPI yet"
-    Version 0.1.0 has not been released, and its package name is not chosen.
-    The package called `explorer` on PyPI is a different project, so
-    `pip install explorer` does not install this one.
+!!! note
+    Version 0.1.0 has not been released yet. Tessellum is not published on
+    PyPI, so `pip install tessellum` does not install it.
 
 ## From source
 
@@ -18,12 +17,12 @@ export IBM_TELEMETRY_DISABLED=true   # Carbon's packages report installs otherwi
 uv sync
 npm --prefix frontend ci
 npm --prefix frontend run build
-uv run explorer --version
+uv run tessellum --version
 ```
 
 In PowerShell, write the first line as `$env:IBM_TELEMETRY_DISABLED = "true"`.
 
-The other pages write commands as `explorer …`. From a source copy, put
+The other pages write commands as `tessellum …`. From a source copy, put
 `uv run` in front.
 
 ## 10x output folders
