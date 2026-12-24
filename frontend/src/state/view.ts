@@ -112,12 +112,15 @@ const NO_COLOUR = {
 export const useView = create<ViewState>((set, get) => {
   async function recolour() {
     const { codes, values, coords, hidden, selected, opacity, dark } = get();
-    if (coords === null) return;
+    const info = useDataset.getState().info;
+    // Without an embedding there is nothing to wait for: the spatial view
+    // still needs the colours.
+    if (info === null || (coords === null && info.embeddings.length > 0)) return;
     const marks = { codes, hidden, selected };
     const seq = ++recolourSeq;
     const { colourMap: map, range, zerosGrey } = get();
     const result =
-      values !== null && values.length === coords.length / 2
+      values !== null && values.length === info.n_obs
         ? await computeColours({
             kind: 'continuous',
             values,
@@ -131,7 +134,7 @@ export const useView = create<ViewState>((set, get) => {
           })
         : await computeColours({
             kind: 'categorical',
-            n: coords.length / 2,
+            n: info.n_obs,
             opacity,
             dark,
             ...marks,

@@ -123,9 +123,9 @@ function watched(): unknown[] {
 function settled(): boolean {
   const info = useDataset.getState().info;
   if (info === null) return false;
-  if (info.embeddings.length === 0) return true;
   const spatialReady = info.samples.length === 0 || useSpatial.getState().firstFrameAt !== null;
-  return useView.getState().firstFrameAt !== null && spatialReady;
+  const embeddingReady = info.embeddings.length === 0 || useView.getState().firstFrameAt !== null;
+  return embeddingReady && spatialReady;
 }
 
 export const useSession = create<SessionState>((set, get) => {

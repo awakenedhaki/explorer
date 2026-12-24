@@ -121,8 +121,8 @@ describe('continuousColours', () => {
 
   it('gathers positions through the permutation', () => {
     result.order.forEach((cell, k) => {
-      expect(result.positions[2 * k]).toBe(coords[2 * cell]);
-      expect(result.positions[2 * k + 1]).toBe(coords[2 * cell + 1]);
+      expect(result.positions?.[2 * k]).toBe(coords[2 * cell]);
+      expect(result.positions?.[2 * k + 1]).toBe(coords[2 * cell + 1]);
     });
   });
 

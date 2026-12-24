@@ -42,41 +42,49 @@ export function EmbeddingView(maximising: Maximising) {
     <section className="view-pane" data-pane="embedding" aria-label="Embedding view">
       <div className="view-pane-header">
         <h2>Embedding</h2>
-        <Dropdown
-          id="embedding-picker"
-          size="sm"
-          titleText="Embedding"
-          hideLabel
-          label="Choose an embedding"
-          items={info?.embeddings ?? []}
-          selectedItem={embedding}
-          onChange={({ selectedItem }) => selectedItem && void setEmbedding(selectedItem)}
-        />
-        <IconButton kind="ghost" size="sm" label="Reset view" align="left" onClick={reset}>
-          <Reset />
-        </IconButton>
-        <ExportMenu view="embedding" size={size} />
+        {info?.embeddings.length !== 0 && (
+          <>
+            <Dropdown
+              id="embedding-picker"
+              size="sm"
+              titleText="Embedding"
+              hideLabel
+              label="Choose an embedding"
+              items={info?.embeddings ?? []}
+              selectedItem={embedding}
+              onChange={({ selectedItem }) => selectedItem && void setEmbedding(selectedItem)}
+            />
+            <IconButton kind="ghost" size="sm" label="Reset view" align="left" onClick={reset}>
+              <Reset />
+            </IconButton>
+            <ExportMenu view="embedding" size={size} />
+          </>
+        )}
         <MaximiseButton view="embedding" {...maximising} />
       </div>
-      <div className="view-canvas" ref={ref} data-testid="embedding-canvas">
-        {camera && (
-          <DeckGL
-            ref={deck}
-            views={VIEWS.embedding}
-            viewState={camera}
-            onViewStateChange={({ viewState: next }) => {
-              const { target, zoom } = next as Camera;
-              setCamera({ target, zoom });
-            }}
-            controller
-            layers={layers}
-            onHover={onHover}
-            onAfterRender={markFrame}
-          />
-        )}
-        <SelectionOverlay space="embedding" name={embedding} deck={deck} />
-        <Tooltip view="embedding" />
-      </div>
+      {info?.embeddings.length === 0 ? (
+        <div className="view-placeholder">This dataset has no embeddings.</div>
+      ) : (
+        <div className="view-canvas" ref={ref} data-testid="embedding-canvas">
+          {camera && (
+            <DeckGL
+              ref={deck}
+              views={VIEWS.embedding}
+              viewState={camera}
+              onViewStateChange={({ viewState: next }) => {
+                const { target, zoom } = next as Camera;
+                setCamera({ target, zoom });
+              }}
+              controller
+              layers={layers}
+              onHover={onHover}
+              onAfterRender={markFrame}
+            />
+          )}
+          <SelectionOverlay space="embedding" name={embedding} deck={deck} />
+          <Tooltip view="embedding" />
+        </div>
+      )}
     </section>
   );
 }

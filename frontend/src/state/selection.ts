@@ -10,6 +10,7 @@ import {
   type Mode,
   type Point,
 } from '../lib/selection';
+import { useDataset } from './dataset';
 import { useView } from './view';
 
 export type Tool = 'pan' | 'box' | 'lasso';
@@ -85,7 +86,7 @@ export const useSelection = create<SelectionState>((set, get) => {
     setMode: (mode) => set({ mode }),
 
     select: async (space, name, polygon, mode) => {
-      const n = (useView.getState().coords?.length ?? 0) / 2;
+      const n = useDataset.getState().info?.n_obs ?? 0;
       const seq = ++selectSeq;
       set({ busy: true, error: null });
       try {
@@ -117,7 +118,7 @@ export const useSelection = create<SelectionState>((set, get) => {
     deleteSet: (id) => set({ sets: get().sets.filter((s) => s.id !== id) }),
     recallSet: (id) => {
       const saved = get().sets.find((s) => s.id === id);
-      const n = (useView.getState().coords?.length ?? 0) / 2;
+      const n = useDataset.getState().info?.n_obs ?? 0;
       if (saved) apply(toMask(saved.cells, n));
     },
     restore: (cells, sets, n) => {
