@@ -56,3 +56,6 @@ zoom in far enough. A label in the corner says which: "Showing 2,000,000 of
 The sample is the same each time. Only the drawing is reduced: selections,
 summaries and exported figures use every cell. For datasets of over 1 million
 cells, **Most points drawn at once** changes the limit.
+
+Speed and memory are measured up to 1 million cells, on a laptop with 16 GB of
+memory. Larger datasets should open, but have not been measured.

@@ -414,13 +414,13 @@ As built (P1-13):
 
 Branch `p1/14-performance`. Depends on P1-13. Covers P1-F20 and P1-N1.
 
-**Goal.** Meet S1 to S4 at 1 million cells, and stay usable at 5 million.
+**Goal.** Meet S1 to S4 at 500,000 and 1 million cells.
 
 **Build.**
 
 - Run the full benchmark on the large fixture on the reference laptop and commit the report.
 - Level of detail: a point budget, 2 million by default. Above it, the overview draws the first cells of `lod/order` up to the budget; once the viewport holds fewer cells than the budget, the worker computes the cells in view (debounced 100 ms) and draws all of them. Colouring, selection and summaries always use every cell. A badge reads "showing N of M cells".
-- A 5-million-cell fixture option in the generator. "Usable" means first view within 30 s and panning at 20 frames per second or more.
+- A 5-million-cell fixture option in the generator. It is not measured: the owner limited testing to 500,000 to 1 million cells (2026-12-24).
 - Fixes found by profiling, each with before and after numbers in the pull request.
 - Peak backend memory measured with `psutil` during a scripted session.
 - A regression guard in continuous integration on the small fixture that fails when a timing exceeds twice its baseline.
@@ -428,6 +428,22 @@ Branch `p1/14-performance`. Depends on P1-13. Covers P1-F20 and P1-N1.
 **Tests.** Level-of-detail subset counts; a lasso over a subsampled view still returns every cell inside the polygon.
 
 **Done when.** The benchmark report is committed with S1 to S4 met, or with each deviation listed and agreed by you.
+
+As built (P1-14):
+
+- On the reference machine, 2026-12-24 (`benchmarks/reports/2026-12-24.json`), S1 to S4 are met:
+
+| Target | 500,000 cells | 1 million cells |
+| --- | --- | --- |
+| S1, first view (at most 10 s) | 0.7 s, after 1.7 s to start | 0.9 s, after 1.7 s to start |
+| S2, panning (at least 30 fps) | 60 fps | 52 fps |
+| S3, recolour, 95th percentile (at most 1 s) | 0.24 s | 0.30 s |
+| S4, peak memory with a ranking (at most 4 GB) | 1.3 GiB | 3.0 GiB |
+| Peak memory without a ranking | 0.5 GiB | 0.6 GiB |
+
+- The first scripted session missed S4, at 4.2 to 4.8 GiB while ranking. Ranking one gene at a time fixed it, and cut the ranking from 59 to 24 s.
+- Above 2 million points, level of detail is tested with a lowered budget on the small fixture, not on a dataset of that size.
+- The speed guard has a baseline for this machine only. On Linux it passes and prints the entry to add to `benchmarks/baselines.json`.
 
 ### P1-15 Documentation and release 0.1.0
 

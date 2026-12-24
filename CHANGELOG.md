@@ -70,7 +70,7 @@ All notable changes to this project are recorded here. The format follows
   `TESSELLUM_`, and new stores end in `.tessellum.zarr`. Stores prepared
   before still open; sessions saved before are not found.
 - Ranking genes on 1 million cells takes 24 s instead of 59 s, and the server
-  peaks at 2.6 GiB instead of 4.8 (P1-14).
+  peaks at about 3 GiB instead of 4.8 (P1-14).
 
 ### Fixed
 
