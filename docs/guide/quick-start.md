@@ -3,11 +3,11 @@
 ## 1. Look at the file
 
 ```sh
-explorer info my_data.h5ad
+tessellum info my_data.h5ad
 ```
 
 This lists the cells, genes, layers, embeddings, samples and cell columns that
-Explorer can use. For one of the project's test files it prints:
+Tessellum can use. For one of the project's test files it prints:
 
 ```text
 benchmarks/fixtures/spots.h5ad
@@ -24,16 +24,16 @@ benchmarks/fixtures/spots.h5ad
     array_row            continuous
     array_col            continuous
     n_counts             continuous
-  note        stored by cell; `explorer prepare` makes gene reads fast
+  note        stored by cell; `tessellum prepare` makes gene reads fast
 ```
 
 ## 2. Prepare it
 
 ```sh
-explorer prepare my_data.h5ad
+tessellum prepare my_data.h5ad
 ```
 
-This writes `my_data.explorer.zarr` beside the file, arranged so that each gene
+This writes `my_data.tessellum.zarr` beside the file, arranged so that each gene
 is one fast read. Your file is not changed. You can skip this step for a small
 dataset, but colouring by a gene is slower without it. See
 [Preparing data](preparing-data.md).
@@ -41,7 +41,7 @@ dataset, but colouring by a gene is slower without it. See
 ## 3. Open it
 
 ```sh
-explorer launch my_data.explorer.zarr
+tessellum launch my_data.tessellum.zarr
 ```
 
 Your browser opens with the first embedding, or `X_umap` if there is one,

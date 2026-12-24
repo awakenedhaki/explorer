@@ -29,7 +29,7 @@ packages and overrides the specs where they disagree.
 - Fixed seeds wherever randomness is used; record the seed.
 
 ## Python
-- Python 3.12+, src layout under backend/src/explorer.
+- Python 3.12+, src layout under backend/src/tessellum.
 - PEP 8 via ruff format and ruff check. Google-style docstrings on all
   public functions, with Args, Returns and Raises.
 - Type hints on all function signatures; mypy must pass.

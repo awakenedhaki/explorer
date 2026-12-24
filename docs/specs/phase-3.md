@@ -16,10 +16,10 @@ desktop/
 ### Backend launch contract
 
 ```text
-<runtime>/python -m explorer serve --desktop --host 127.0.0.1 --port 0
+<runtime>/python -m tessellum serve --desktop --host 127.0.0.1 --port 0
     --parent-pid <electron pid> --ready-json
     --workspace <userData>/workspace --cache-dir <userCache>
-environment: EXPLORER_TOKEN=<random>   (never on the command line, where other users can see it)
+environment: TESSELLUM_TOKEN=<random>   (never on the command line, where other users can see it)
 stdout:      {"event": "ready", "port": 51234, "version": "1.0.0"}
 ```
 
@@ -27,7 +27,7 @@ stdout:      {"event": "ready", "port": 51234, "version": "1.0.0"}
 
 ### Preload API
 
-Exposed to the page as `window.explorerDesktop` through `contextBridge`; nothing else from Node reaches the page.
+Exposed to the page as `window.tessellumDesktop` through `contextBridge`; nothing else from Node reaches the page.
 
 | Function | Purpose |
 | --- | --- |
@@ -38,7 +38,7 @@ Exposed to the page as `window.explorerDesktop` through `contextBridge`; nothing
 | `appInfo()` | App and backend versions |
 | `connectRemote(url, token)` | Switches the window to a Phase 2 server |
 
-The front end shows desktop-only controls when `window.explorerDesktop` exists.
+The front end shows desktop-only controls when `window.tessellumDesktop` exists.
 
 ### P3-01 Runtime decision (high-risk)
 
@@ -50,7 +50,7 @@ Branch `p3/01-runtime-decision`. Can start any time after P1-05; must be merged 
 
 - Two prototypes in `desktop/prototypes/`:
   - **A.** A relocatable standalone CPython (the python-build-standalone builds that `uv python install` uses), with the package and its locked dependencies installed into it.
-  - **B.** A PyInstaller one-folder build of `explorer serve`.
+  - **B.** A PyInstaller one-folder build of `tessellum serve`.
 - Measure on each operating system: installer size, unpacked size, cold start to ready, warm start, a full workflow run on the small fixture (this exercises numba compilation, igraph and PyDESeq2, and exposes imports PyInstaller misses), and the number of nested binaries macOS signing must cover.
 - Check Windows path lengths: the deepest installed path must stay under 260 characters, or the installer must handle long paths.
 - `docs/decisions/0001-python-runtime.md`: options, measurements, choice and consequences. Prototype A is expected to win, because scanpy and numba load many modules dynamically, but the measurements decide.
@@ -68,7 +68,7 @@ Branch `p3/02-electron-shell`. Depends on P3-01. Covers P3-N3, P3-N4.
 - `desktop/` as a TypeScript project with the latest stable Electron, `electron-builder` and ESLint.
 - `window.ts`: `BrowserWindow` with `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true` and `webSecurity: true`; the preload script; `setWindowOpenHandler` denies new windows and opens web links in the system browser; `will-navigate` blocks any origin other than the backend's; the permission handler denies every request (camera, microphone, notifications and so on).
 - Backend change for all modes: a strict Content-Security-Policy header on the interface (`default-src 'self'`, with `blob:` allowed for workers and images and `data:` for images). Adjust only as far as Carbon and deck.gl need, and list each exception in the pull request.
-- Development: `npm run dev` with `EXPLORER_BACKEND_URL` pointing at a backend you started.
+- Development: `npm run dev` with `TESSELLUM_BACKEND_URL` pointing at a backend you started.
 - An application menu with the standard roles and a Help menu (documentation link, logs placeholder).
 
 **Tests.** Playwright's Electron support launches the app against a separate backend. The test reads the window's web preferences and asserts the security settings. Navigation to an outside origin is blocked.

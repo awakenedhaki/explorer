@@ -8,9 +8,9 @@ import pytest
 from fastapi.testclient import TestClient
 from scipy.spatial import cKDTree
 
-from explorer.data.dataset import open_dataset
-from explorer.data.spatial_info import neighbour_distance, spatial_info
-from explorer.server.app import create_app
+from tessellum.data.dataset import open_dataset
+from tessellum.data.spatial_info import neighbour_distance, spatial_info
+from tessellum.server.app import create_app
 
 TOKEN = "test-token"
 AUTH = {"Authorization": f"Bearer {TOKEN}"}

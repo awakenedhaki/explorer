@@ -1,4 +1,4 @@
-# Explorer implementation specs for Claude Code
+# Tessellum implementation specs for Claude Code
 
 Nov 15, 2026 · @Rodrigo
 
@@ -28,7 +28,7 @@ These apply to every step. Claude Code should not revisit them without asking.
 | Topic | Decision |
 | --- | --- |
 | Licence | GPL-3.0-or-later. `LICENSE` at the root; SPDX identifier in `pyproject.toml` and `package.json` |
-| Package name | Placeholder `explorer` for the distribution, import name and command. Replace everywhere once the real name is chosen |
+| Package name | `tessellum`, provisional, for the distribution, import name and command |
 | Python | 3.12 or later, standard build. `uv` for environments and locking; `hatchling` as build backend |
 | Backend libraries | `anndata`, `zarr`, `numpy`, `scipy`, `pandas`, `fastapi`, `uvicorn`, `typer`, `platformdirs`, `shapely` (from P1-10), `pillow` (from P1-12) |
 | Added in Phase 1B | `scanpy`, `scikit-learn`, `python-igraph` (its built-in Leiden and Louvain), `numba`, `pydeseq2`, `tifffile`; `celltypist` as the optional extra `celltypist` |
@@ -44,7 +44,7 @@ Repository layout:
 
 ```text
 backend/            Python package (src layout) and tests
-  src/explorer/
+  src/tessellum/
   tests/
 frontend/           React interface and tests
 benchmarks/         fixture generators, benchmark scripts, reports
@@ -89,7 +89,7 @@ Specs live in docs/specs/. Requirements live in docs/requirements.md.
 - Fixed seeds wherever randomness is used; record the seed.
 
 ## Python
-- Python 3.12+, src layout under backend/src/explorer.
+- Python 3.12+, src layout under backend/src/tessellum.
 - PEP 8 via ruff format and ruff check. Google-style docstrings on all
   public functions, with Args, Returns and Raises.
 - Type hints on all function signatures; mypy must pass.

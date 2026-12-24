@@ -9,7 +9,7 @@ import type { useView } from './state/view';
 declare global {
   interface Window {
     /** Test hook, present only in builds made with `--mode e2e`. */
-    __explorer?: {
+    __tessellum?: {
       dataset: () => ReturnType<typeof useDataset.getState>;
       view: () => ReturnType<typeof useView.getState>;
       spatial: () => ReturnType<typeof useSpatial.getState>;

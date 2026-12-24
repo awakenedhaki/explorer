@@ -63,14 +63,14 @@ def measure(fixture: Path = FIXTURE) -> dict[str, float]:
     Returns:
         Seconds by name.
     """
-    from explorer.data.dataset import open_dataset
-    from explorer.data.store import write_store
-    from explorer.jobs import JobContext
-    from explorer.selection import select_points
-    from explorer.summaries import expression_summary, rank_genes
+    from tessellum.data.dataset import open_dataset
+    from tessellum.data.store import write_store
+    from tessellum.jobs import JobContext
+    from tessellum.selection import select_points
+    from tessellum.summaries import expression_summary, rank_genes
 
     with tempfile.TemporaryDirectory() as folder:
-        path = Path(folder) / "small.explorer.zarr"
+        path = Path(folder) / "small.tessellum.zarr"
         source = open_dataset(fixture)
         started = time.perf_counter()
         write_store(source, path)  # type: ignore[arg-type]

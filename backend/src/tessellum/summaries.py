@@ -14,10 +14,10 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from explorer.data.anndata_reader import AnnDataReader
-from explorer.data.dataset import Dataset
-from explorer.data.store import PreparedStore
-from explorer.jobs import JobContext
+from tessellum.data.anndata_reader import AnnDataReader
+from tessellum.data.dataset import Dataset
+from tessellum.data.store import PreparedStore
+from tessellum.jobs import JobContext
 
 logger = logging.getLogger(__name__)
 
@@ -356,7 +356,7 @@ def gene_blocks(
     """Yield the matrix ``size`` genes at a time, gene by gene.
 
     Gene-major matrices (prepared stores, CSC files) are read in one pass.
-    Row-stored files are scanned once per block, with a warning; `explorer
+    Row-stored files are scanned once per block, with a warning; `tessellum
     prepare` avoids that.
 
     Args:
@@ -393,7 +393,7 @@ def gene_blocks(
         raise TypeError(f"cannot read {type(dataset).__name__} by gene")
     logger.warning(
         "%s stores expression by cell, so ranking scans it once per %d genes; "
-        "run `explorer prepare` to make this one pass",
+        "run `tessellum prepare` to make this one pass",
         dataset.path,
         size,
     )

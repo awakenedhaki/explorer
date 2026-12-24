@@ -1,7 +1,7 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "Explorer",
+    "title": "Tessellum",
     "version": "0.0.0"
   },
   "paths": {

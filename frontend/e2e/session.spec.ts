@@ -20,7 +20,7 @@ let server: Server;
 const sha256 = (file: string) => createHash('sha256').update(readFileSync(file)).digest('hex');
 
 test.beforeAll(async () => {
-  folder = mkdtempSync(path.join(os.tmpdir(), 'explorer-session-'));
+  folder = mkdtempSync(path.join(os.tmpdir(), 'tessellum-session-'));
   dataset = path.join(folder, 'spots.h5ad');
   copyFileSync('../benchmarks/fixtures/spots.h5ad', dataset);
   server = await serve(dataset, 8806, mkdtempSync(path.join(folder, 'data-')));
@@ -35,16 +35,16 @@ async function open(page: Page) {
   await page.goto(`${server.url}/?token=${TOKEN}`);
   await page.waitForFunction(
     () =>
-      window.__explorer?.view().firstFrameAt != null &&
-      window.__explorer.spatial().firstFrameAt != null &&
-      window.__explorer.session().status !== 'checking',
+      window.__tessellum?.view().firstFrameAt != null &&
+      window.__tessellum.spatial().firstFrameAt != null &&
+      window.__tessellum.session().status !== 'checking',
   );
 }
 
 /** Everything a session should bring back. */
 const state = (page: Page) =>
   page.evaluate(() => {
-    const { view, spatial, selection } = window.__explorer!;
+    const { view, spatial, selection } = window.__tessellum!;
     const v = view();
     const s = spatial();
     return {
@@ -60,7 +60,7 @@ const state = (page: Page) =>
 /** Change everything a session holds, away from the defaults. */
 async function work(page: Page) {
   await page.evaluate(async () => {
-    const { view, spatial, selection } = window.__explorer!;
+    const { view, spatial, selection } = window.__tessellum!;
     const xs = view().coords!.filter((_, i) => i % 2 === 0);
     const middle = xs.toSorted()[xs.length >> 1]!;
     const left: [number, number][] = [
@@ -73,7 +73,7 @@ async function work(page: Page) {
     selection().saveSet('left, half');
     await selection().select('embedding', 'X_umap', left.slice(0, 3), 'new');
     selection().saveSet('corner');
-    await spatial().setSample(window.__explorer!.dataset().info!.samples.at(-1)!);
+    await spatial().setSample(window.__tessellum!.dataset().info!.samples.at(-1)!);
     view().setPointSize(4);
     view().setOpacity(0.6);
     view().setCamera({ target: [1.5, -2, 0], zoom: 4.25 });
@@ -115,7 +115,7 @@ test('a session autosaves, is offered at the next launch, and restores', async (
   await open(page);
   await expect(page.getByRole('dialog')).toBeHidden(); // nothing saved yet
   await work(page);
-  await page.evaluate(() => window.__explorer!.view().toggleCategory(1));
+  await page.evaluate(() => window.__tessellum!.view().toggleCategory(1));
   const before = await state(page);
   await expect(page.getByTestId('session-saved')).toContainText('Session saved', {
     timeout: 15_000,
@@ -128,7 +128,7 @@ test('a session autosaves, is offered at the next launch, and restores', async (
   expect(violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
   expect(await state(page)).not.toEqual(before);
   await prompt.getByRole('button', { name: 'Restore' }).click();
-  await page.waitForFunction(() => window.__explorer!.session().status === 'on');
+  await page.waitForFunction(() => window.__tessellum!.session().status === 'on');
   expect(await state(page)).toEqual(before);
   expect(before.colouring.at(-1)).toContain(true);
 });
@@ -138,13 +138,13 @@ test('a session file opens in a fresh session, with gene colouring', async ({ pa
   await page.getByRole('button', { name: 'Start fresh' }).click();
   await work(page);
   await page.evaluate(async () => {
-    const view = window.__explorer!.view();
+    const view = window.__tessellum!.view();
     await view.setGene('MT-CO1');
     view.setColourMap('magma');
     view.setZerosGrey(false);
     view.setRange({ min: 0.5, max: 3 });
   });
-  await page.waitForFunction(() => window.__explorer!.view().shownRange?.max === 3);
+  await page.waitForFunction(() => window.__tessellum!.view().shownRange?.max === 3);
   const before = await state(page);
   const downloading = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download session' }).click();
@@ -155,8 +155,8 @@ test('a session file opens in a fresh session, with gene colouring', async ({ pa
   await open(page);
   await page.getByRole('button', { name: 'Start fresh' }).click();
   await page.locator('input[type=file]').setInputFiles(file);
-  await page.waitForFunction(() => window.__explorer!.selection().sets.length === 2);
-  await page.waitForFunction(() => window.__explorer!.session().status === 'on');
+  await page.waitForFunction(() => window.__tessellum!.selection().sets.length === 2);
+  await page.waitForFunction(() => window.__tessellum!.session().status === 'on');
   expect(await state(page)).toEqual(before);
 
   // Another dataset's session is refused, with both checksums, and changes nothing.
@@ -180,14 +180,14 @@ test('exports match the backend and leave the source unchanged', async ({ page }
   const digest = sha256(dataset);
   await open(page);
   await page.getByRole('button', { name: 'Restore' }).click();
-  await page.waitForFunction(() => window.__explorer!.selection().sets.length === 2);
+  await page.waitForFunction(() => window.__tessellum!.selection().sets.length === 2);
 
   let downloading = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download left, half as CSV' }).click();
   const ids = readFileSync(await saveDownload(await downloading), 'utf8')
     .trimEnd()
     .split('\n');
-  const cells = await page.evaluate(() => [...window.__explorer!.selection().sets[0]!.cells]);
+  const cells = await page.evaluate(() => [...window.__tessellum!.selection().sets[0]!.cells]);
   const names = await Promise.all(
     cells.map(async (cell) => {
       const response = await page.request.get(`${server.url}/api/cells/${cell}`, {
@@ -220,12 +220,12 @@ test('exports match the backend and leave the source unchanged', async ({ page }
 test('an exported figure shows each spot where it is, in its colour', async ({ page }) => {
   await open(page);
   await page.getByRole('button', { name: 'Start fresh' }).click();
-  await page.evaluate(() => window.__explorer!.view().setOpacity(1));
-  await page.waitForFunction(() => window.__explorer!.spatial().colours?.[3] === 255);
+  await page.evaluate(() => window.__tessellum!.view().setOpacity(1));
+  await page.waitForFunction(() => window.__tessellum!.spatial().colours?.[3] === 255);
   const box = (await page.getByTestId('spatial-canvas').boundingBox())!;
   // Every spot's place in the view, in CSS pixels, y pointing down, and its colour.
   const spots = await page.evaluate(({ width, height }) => {
-    const { positions, colours, camera } = window.__explorer!.spatial();
+    const { positions, colours, camera } = window.__tessellum!.spatial();
     const k = 2 ** camera!.zoom;
     return Array.from({ length: positions!.length / 2 }, (_, i) => ({
       x: width / 2 + (positions![2 * i]! - camera!.target[0]) * k,
@@ -254,8 +254,8 @@ test('an exported figure shows each spot where it is, in its colour', async ({ p
   expect(svg).toContain('µm</text>');
   // The legend counts the sample's cells, not the dataset's.
   const labels = await page.evaluate(() => {
-    const { categories, codes } = window.__explorer!.view();
-    const drawn = [...window.__explorer!.spatial().indices!].map((cell) => codes![cell]);
+    const { categories, codes } = window.__tessellum!.view();
+    const drawn = [...window.__tessellum!.spatial().indices!].map((cell) => codes![cell]);
     return categories.map((c, code) => `${c} (${drawn.filter((d) => d === code).length})`);
   });
   for (const label of labels) expect(svg).toContain(`>${label}</text>`);

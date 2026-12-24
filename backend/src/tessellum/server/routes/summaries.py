@@ -8,9 +8,9 @@ import numpy as np
 from fastapi import APIRouter, Body, Request
 from pydantic import BaseModel, Field
 
-from explorer.jobs import Job, JobRunner
-from explorer.server.deps import DatasetDep, read
-from explorer.summaries import (
+from tessellum.jobs import Job, JobRunner
+from tessellum.server.deps import DatasetDep, read
+from tessellum.summaries import (
     Composition,
     ExpressionSummary,
     Ranking,

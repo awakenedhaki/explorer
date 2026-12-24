@@ -12,7 +12,7 @@ import numpy as np
 from fastapi import Depends, HTTPException, Request, Response
 from starlette.concurrency import run_in_threadpool
 
-from explorer.data.dataset import Dataset
+from tessellum.data.dataset import Dataset
 
 CACHE_SIZE = 32
 

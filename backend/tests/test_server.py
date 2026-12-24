@@ -17,15 +17,15 @@ from fastapi.testclient import TestClient
 from httpx import Response
 from typer.testing import CliRunner
 
-from explorer import __version__
-from explorer.cli import app as cli
-from explorer.data.dataset import Dataset, open_dataset
-from explorer.data.store import default_output, write_store
-from explorer.server import binary, deps
-from explorer.server.app import create_app
-from explorer.server.launch import check_host, launch_url, make_token
-from explorer.server.routes.genes import search_genes
-from explorer.session import encode_mask
+from tessellum import __version__
+from tessellum.cli import app as cli
+from tessellum.data.dataset import Dataset, open_dataset
+from tessellum.data.store import default_output, write_store
+from tessellum.server import binary, deps
+from tessellum.server.app import create_app
+from tessellum.server.launch import check_host, launch_url, make_token
+from tessellum.server.routes.genes import search_genes
+from tessellum.session import encode_mask
 
 ROOT = Path(__file__).resolve().parents[2]
 TOKEN = "test-token"
@@ -175,7 +175,7 @@ def test_dataset_description(client: TestClient, ds: Dataset) -> None:
     assert info["samples"] == ds.samples()
     assert info["layers"] == ds.layers()
     assert [c["name"] for c in info["columns"]] == [c.name for c in ds.obs_columns()]
-    assert info["prepared"] == ds.path.name.endswith(".explorer.zarr")
+    assert info["prepared"] == ds.path.name.endswith(".tessellum.zarr")
 
 
 def test_lod_order_is_the_same_permutation_for_source_and_store(
@@ -398,7 +398,7 @@ def test_launch_serves_on_loopback_with_its_token(small_dataset_path: Path) -> N
         [
             sys.executable,
             "-m",
-            "explorer",
+            "tessellum",
             "launch",
             str(small_dataset_path),
             "--no-browser",
@@ -472,6 +472,6 @@ def test_missing_build_explains_how_to_build(ds: Dataset, tmp_path: Path) -> Non
 def test_dev_mode_needs_a_token(
     small_dataset_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.delenv("EXPLORER_DEV_TOKEN", raising=False)
+    monkeypatch.delenv("TESSELLUM_DEV_TOKEN", raising=False)
     result = CliRunner().invoke(cli, ["launch", str(small_dataset_path), "--dev"])
-    assert result.exit_code == 1 and "EXPLORER_DEV_TOKEN" in result.output
+    assert result.exit_code == 1 and "TESSELLUM_DEV_TOKEN" in result.output

@@ -11,10 +11,10 @@ from fastapi.testclient import TestClient
 from hypothesis import assume, given, settings
 from hypothesis import strategies as st
 
-from explorer.data.dataset import open_dataset
-from explorer.selection import MAX_VERTICES, select_points
-from explorer.server import binary
-from explorer.server.app import create_app
+from tessellum.data.dataset import open_dataset
+from tessellum.selection import MAX_VERTICES, select_points
+from tessellum.server import binary
+from tessellum.server.app import create_app
 
 TOKEN = "test-token"
 AUTH = {"Authorization": f"Bearer {TOKEN}"}

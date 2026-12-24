@@ -10,16 +10,16 @@ from typing import Any, cast
 from fastapi import Depends, FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
 
-from explorer import __version__
-from explorer.data.dataset import Dataset
-from explorer.jobs import JobRunner
-from explorer.server.deps import (
+from tessellum import __version__
+from tessellum.data.dataset import Dataset
+from tessellum.jobs import JobRunner
+from tessellum.server.deps import (
     ClientGoneError,
     ExpressionCache,
     gone_response,
     require_token,
 )
-from explorer.server.routes import (
+from tessellum.server.routes import (
     cells,
     genes,
     images,
@@ -56,7 +56,7 @@ def create_app(dataset: Dataset, token: str, static_dir: Path = STATIC_DIR) -> F
         yield
         jobs.shutdown()  # running jobs stop at their next check
 
-    app = FastAPI(title="Explorer", version=__version__, lifespan=lifespan)
+    app = FastAPI(title="Tessellum", version=__version__, lifespan=lifespan)
     app.state.jobs = jobs
     app.state.dataset = dataset
     app.state.token = token

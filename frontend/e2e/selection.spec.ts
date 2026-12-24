@@ -10,15 +10,15 @@ async function open(page: Page) {
   await page.goto(`/?token=${TOKEN}`);
   await page.waitForFunction(
     () =>
-      window.__explorer?.view().firstFrameAt != null &&
-      window.__explorer.spatial().firstFrameAt != null,
+      window.__tessellum?.view().firstFrameAt != null &&
+      window.__tessellum.spatial().firstFrameAt != null,
   );
 }
 
 /** A cluster's blob in the embedding: its cells, centre and radius. */
 async function blob(page: Page, code: number) {
   return page.evaluate((c) => {
-    const { codes, coords } = window.__explorer!.view();
+    const { codes, coords } = window.__tessellum!.view();
     const cells: number[] = [];
     codes!.forEach((k, i) => k === c && cells.push(i));
     const xs = cells.map((i) => coords![2 * i]!);
@@ -33,7 +33,7 @@ async function blob(page: Page, code: number) {
 /** Page coordinates of embedding data coordinates (y up). */
 async function toPage(page: Page, points: [number, number][]) {
   const box = (await page.getByTestId('embedding-canvas').boundingBox())!;
-  const { target, zoom } = await page.evaluate(() => window.__explorer!.view().camera!);
+  const { target, zoom } = await page.evaluate(() => window.__tessellum!.view().camera!);
   const scale = 2 ** zoom;
   return points.map(([x, y]) => ({
     x: box.x + box.width / 2 + (x - target[0]) * scale,
@@ -48,7 +48,7 @@ async function drag(page: Page, points: { x: number; y: number }[], keys: string
   for (const p of points.slice(1)) await page.mouse.move(p.x, p.y, { steps: 2 });
   await page.mouse.up();
   for (const key of keys) await page.keyboard.up(key);
-  await page.waitForFunction(() => !window.__explorer!.selection().busy);
+  await page.waitForFunction(() => !window.__tessellum!.selection().busy);
 }
 
 async function lassoAround(page: Page, code: number, keys: string[] = []) {
@@ -68,7 +68,7 @@ async function boxDrag(page: Page, a: [number, number], b: [number, number], key
 }
 
 const selected = (page: Page) =>
-  page.evaluate(() => [...(window.__explorer!.selection().cells ?? [])]);
+  page.evaluate(() => [...(window.__tessellum!.selection().cells ?? [])]);
 
 test('a lasso around one blob selects exactly that cluster', async ({ page }) => {
   await open(page);
@@ -83,11 +83,11 @@ test('a lasso around one blob selects exactly that cluster', async ({ page }) =>
 test('both views dim the same cells', async ({ page }) => {
   await open(page);
   await lassoAround(page, 3);
-  await page.waitForFunction(() => window.__explorer!.view().selected !== null);
+  await page.waitForFunction(() => window.__tessellum!.view().selected !== null);
   const result = await page.evaluate(() => {
-    const view = window.__explorer!.view();
-    const spatial = window.__explorer!.spatial();
-    const chosen = new Set(window.__explorer!.selection().cells);
+    const view = window.__tessellum!.view();
+    const spatial = window.__tessellum!.spatial();
+    const chosen = new Set(window.__tessellum!.selection().cells);
     const n = view.coords!.length / 2;
     const rank = new Uint32Array(n);
     for (let k = 0; k < n; k++) rank[view.order ? view.order[k]! : k] = k;
@@ -111,7 +111,7 @@ test('subtract, intersect and add combine with the selection', async ({ page }) 
   await lassoAround(page, 3);
   // Zoom out so every box corner lies on the canvas, where drags start.
   await page.evaluate(() => {
-    const view = window.__explorer!.view();
+    const view = window.__tessellum!.view();
     view.setCamera({ ...view.camera!, zoom: view.camera!.zoom - 1 });
   });
   const margin = c3.r * 0.05;

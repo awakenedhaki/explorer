@@ -13,12 +13,12 @@ import pytest
 import scipy.sparse as sp
 from typer.testing import CliRunner
 
-from explorer import __version__
-from explorer.cli import app
-from explorer.data import anndata_reader, store
-from explorer.data.checksum import fast_checksum
-from explorer.data.dataset import Dataset, open_dataset
-from explorer.data.store import PreparedStore, default_output, write_store
+from tessellum import __version__
+from tessellum.cli import app
+from tessellum.data import anndata_reader, store
+from tessellum.data.checksum import fast_checksum
+from tessellum.data.dataset import Dataset, open_dataset
+from tessellum.data.store import PreparedStore, default_output, write_store
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -112,7 +112,7 @@ def test_round_trip_with_many_passes(
     monkeypatch.setattr(anndata_reader, "SCAN_ENTRIES", 50_000)
     source = source_dir / "small.h5ad"
     with open_dataset(source) as reader:
-        out = write_store(reader, source_dir / "passes.explorer.zarr", chunk_mb=1)
+        out = write_store(reader, source_dir / "passes.tessellum.zarr", chunk_mb=1)
         assert_same_dataset(open_dataset(out), reader)
 
 
@@ -126,7 +126,7 @@ def test_round_trip_other_encodings(
     adata.X = sp.csc_matrix(adata.X) if encoding == "csc" else adata.X.toarray()
     adata.write_h5ad(tmp_path / f"{encoding}.h5ad")
     with open_dataset(tmp_path / f"{encoding}.h5ad") as reader:
-        out = write_store(reader, tmp_path / "out.explorer.zarr")
+        out = write_store(reader, tmp_path / "out.tessellum.zarr")
         assert_same_dataset(open_dataset(out), reader)
 
 
@@ -196,7 +196,7 @@ def test_source_unchanged_after_prepare(source_dir: Path) -> None:
     after = (_sha256(source), source.stat().st_mtime_ns)
     assert after == before[:2]
     assert sorted(source_dir.iterdir()) == sorted(
-        [*before[2], source_dir / "small.explorer.zarr"]
+        [*before[2], source_dir / "small.tessellum.zarr"]
     )
 
 
@@ -211,7 +211,7 @@ def test_zarr_source_unchanged_after_prepare(
     result = CliRunner().invoke(app, ["prepare", str(source)])
     assert result.exit_code == 0, result.output
     assert _sha256(source) == before
-    assert (tmp_path / "small.explorer.zarr" / "manifest.json").exists()
+    assert (tmp_path / "small.tessellum.zarr" / "manifest.json").exists()
 
 
 # Refusals ---------------------------------------------------------------------
@@ -221,7 +221,7 @@ def test_refuses_to_overwrite_without_force(source_dir: Path) -> None:
     source = str(source_dir / "small.h5ad")
     runner = CliRunner()
     assert runner.invoke(app, ["prepare", source]).exit_code == 0
-    store_path = source_dir / "small.explorer.zarr"
+    store_path = source_dir / "small.tessellum.zarr"
     created = json.loads((store_path / "manifest.json").read_text())["created"]
     result = runner.invoke(app, ["prepare", source])
     assert result.exit_code == 1
@@ -253,23 +253,23 @@ def test_refuses_output_inside_or_around_the_input(
     ad.read_h5ad(small_dataset_path)[:50].copy().write_zarr(source)
     runner = CliRunner()
     inside = runner.invoke(
-        app, ["prepare", str(source), "--out", str(source / "x.explorer.zarr")]
+        app, ["prepare", str(source), "--out", str(source / "x.tessellum.zarr")]
     )
     assert inside.exit_code == 1 and "must not be inside the input" in inside.output
     same = runner.invoke(app, ["prepare", str(source), "--out", str(source)])
     assert same.exit_code == 1 and "must not be inside the input" in same.output
     around = runner.invoke(app, ["prepare", str(source), "--out", str(tmp_path)])
     assert around.exit_code == 1 and "must not contain the input" in around.output
-    assert not (source / "x.explorer.zarr").exists()
+    assert not (source / "x.tessellum.zarr").exists()
 
 
 def test_refuses_to_prepare_a_store(source_dir: Path) -> None:
     runner = CliRunner()
     runner.invoke(app, ["prepare", str(source_dir / "small.h5ad")])
-    store_path = source_dir / "small.explorer.zarr"
+    store_path = source_dir / "small.tessellum.zarr"
     result = runner.invoke(
         app,
-        ["prepare", str(store_path), "--out", str(source_dir / "again.explorer.zarr")],
+        ["prepare", str(store_path), "--out", str(source_dir / "again.tessellum.zarr")],
     )
     assert result.exit_code == 1 and "already a prepared store" in result.output
 
@@ -293,7 +293,7 @@ def test_old_schema_is_refused(source_dir: Path) -> None:
     manifest = json.loads((out / "manifest.json").read_text())
     manifest["schema_version"] = 0
     (out / "manifest.json").write_text(json.dumps(manifest))
-    with pytest.raises(ValueError, match="Run `explorer prepare` again"):
+    with pytest.raises(ValueError, match="Run `tessellum prepare` again"):
         open_dataset(out)
 
 
@@ -317,7 +317,7 @@ def test_info_describes_source_and_store(source_dir: Path) -> None:
     ):
         assert text in result.output
     runner.invoke(app, ["prepare", str(source)])
-    result = runner.invoke(app, ["info", str(source_dir / "small.explorer.zarr")])
+    result = runner.invoke(app, ["info", str(source_dir / "small.tessellum.zarr")])
     assert result.exit_code == 0, result.output
     assert "prepared store (holds X)" in result.output
     assert "stored by cell" not in result.output
@@ -343,7 +343,7 @@ def test_info_on_a_missing_path_is_a_plain_error(tmp_path: Path) -> None:
 
 
 def test_vendor_folders_are_recognised(tmp_path: Path) -> None:
-    from explorer.data.vendor import detect_vendor
+    from tessellum.data.vendor import detect_vendor
 
     xenium = tmp_path / "xenium"
     xenium.mkdir()
@@ -370,7 +370,7 @@ def test_vendor_folder_without_the_extra_explains_what_to_install(
     (folder / "experiment.xenium").write_text("{}")
     result = CliRunner().invoke(app, ["prepare", str(folder)])
     assert result.exit_code == 1
-    assert "explorer[readers]" in result.output
+    assert "'readers'" in result.output
     assert sorted(p.name for p in tmp_path.iterdir()) == ["run"]
 
 
@@ -389,7 +389,7 @@ def test_vendor_round_trip(tmp_path: Path, vendor: str) -> None:
             "prepare",
             str(VENDOR_FIXTURES / vendor),
             "--out",
-            str(tmp_path / "v.explorer.zarr"),
+            str(tmp_path / "v.tessellum.zarr"),
         ],
     )
     assert result.exit_code == 0, result.output
@@ -402,8 +402,8 @@ PROBE = """
 import sys
 from pathlib import Path
 from benchmarks.run import peak_rss_bytes
-from explorer.data.dataset import open_dataset
-from explorer.data.store import write_store
+from tessellum.data.dataset import open_dataset
+from tessellum.data.store import write_store
 with open_dataset(sys.argv[1]) as reader:
     write_store(reader, Path(sys.argv[2]))
 print(peak_rss_bytes())
@@ -413,7 +413,7 @@ print(peak_rss_bytes())
 @pytest.mark.slow
 @pytest.mark.skipif(not LARGE.exists(), reason="make_fixtures.py --size large first")
 def test_prepare_large_stays_under_8_gb(tmp_path: Path) -> None:
-    out = tmp_path / "large.explorer.zarr"
+    out = tmp_path / "large.tessellum.zarr"
     result = subprocess.run(
         [sys.executable, "-c", PROBE, str(LARGE), str(out)],
         cwd=ROOT,

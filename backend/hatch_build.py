@@ -5,7 +5,7 @@ from typing import Any
 
 from hatchling.builders.hooks.plugin.interface import BuildHookInterface
 
-STATIC = Path("src/explorer/server/static")
+STATIC = Path("src/tessellum/server/static")
 REQUIRED = ("index.html", "THIRD_PARTY_NOTICES.txt")
 
 

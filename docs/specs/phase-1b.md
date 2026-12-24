@@ -6,7 +6,7 @@ Phase 1B adds a guided workflow to the same package, from cell-level quality con
 
 ### What the workflow needs from the data
 
-- Raw integer counts in `X` or a named layer. Users prepare with `explorer prepare --layer counts` when counts are not in `X`. P1B-04 checks a sample of values and refuses non-integer input.
+- Raw integer counts in `X` or a named layer. Users prepare with `tessellum prepare --layer counts` when counts are not in `X`. P1B-04 checks a sample of values and refuses non-integer input.
 - A sample column for anything done per sample (quality-control thresholds, pseudobulk). P1B-03 joins one when it is missing.
 - The prepared store from Phase 1A. Raw `.h5ad` files must be prepared first.
 
@@ -61,11 +61,11 @@ class Step:
 - One module per step in `workflow/steps/`, registered in `workflow/registry.py`.
 - The interface builds each step's form from the JSON schema of its parameter model, so no parameter can be hidden. Field descriptions become help text.
 - Diagnostics return data (tables and arrays) and `Flag` objects with `code`, `level` (`info` or `warning`) and `message`. The front end draws the data; flags are copied into `record.json`. Flags never block a step.
-- `explorer.workflow.api` exposes one function per step plus `open_run` and `create_run`, on the same code path as the interface.
+- `tessellum.workflow.api` exposes one function per step plus `open_run` and `create_run`, on the same code path as the interface.
 
 ### Jobs
 
-- Each workflow step runs in its own worker process (`multiprocessing` with `spawn`). Cancel terminates the process at once, and the server stays responsive whatever the libraries do with the GIL. This replaces the P1-11 thread runner for workflow steps; explorer summaries keep using threads.
+- Each workflow step runs in its own worker process (`multiprocessing` with `spawn`). Cancel terminates the process at once, and the server stays responsive whatever the libraries do with the GIL. This replaces the P1-11 thread runner for workflow steps; tessellum summaries keep using threads.
 - Workers exit if the server process disappears (parent check every 2 s).
 - Progress travels over a queue. `GET /api/jobs/{id}` returns state, progress, message and the last 50 log lines.
 - One workflow step runs at a time per run; the explorer views keep working meanwhile.
@@ -115,7 +115,7 @@ Branch `p1b/01-analysis-store-jobs`. Depends on P1-15. Covers WF-F24, WF-F25, WF
 - `workflow/registry.py`, plus a `noop` step with two parameters and a fake diagnostic, used only in tests.
 - The routes from the context table, except the script route.
 - Front end: `WorkflowPanel`, `ParamForm`, `JobProgress`, and a run picker (create, open). Run outputs appear in the existing column and embedding pickers through the overlay.
-- `explorer.workflow.api`.
+- `tessellum.workflow.api`.
 
 **Tests.** Killing a worker mid-write leaves no step group. Stale marks propagate along a chain of `noop` steps. Cancel completes within 2 s. Record contents are complete. The overlay exposes outputs. Vitest: `ParamForm` renders every field type in a schema, including nested models, lists and enums. Playwright: run `noop`, watch progress, cancel, rerun, and see statuses update. The source checksum is unchanged.
 

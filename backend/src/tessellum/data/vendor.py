@@ -50,8 +50,8 @@ def convert_vendor(path: Path, vendor: str, out: Path) -> Path:
         import spatialdata_io
     except ImportError as error:
         raise RuntimeError(
-            f"{path} is a 10x {vendor} folder; reading it needs the optional "
-            "extra: pip install 'explorer[readers]'"
+            f"{path} is a 10x {vendor} folder; reading it needs tessellum's "
+            "optional extra 'readers'; see Install in the user guide"
         ) from error
     reader = getattr(spatialdata_io, vendor)
     reader(path).write(out)

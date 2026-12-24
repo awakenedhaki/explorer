@@ -17,7 +17,7 @@ takeTokenFromUrl();
 // End-to-end tests read app state through this hook. The condition is
 // replaced at build time, so release builds do not contain it.
 if (import.meta.env.MODE === 'e2e') {
-  window.__explorer = {
+  window.__tessellum = {
     dataset: () => useDataset.getState(),
     view: () => useView.getState(),
     spatial: () => useSpatial.getState(),

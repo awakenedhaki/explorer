@@ -22,15 +22,15 @@ import pandas as pd
 import scipy.sparse as sp
 import zarr
 
-from explorer.data.checksum import fast_checksum
-from explorer.data.dataset import (
+from tessellum.data.checksum import fast_checksum
+from tessellum.data.dataset import (
     MAX_CATEGORIES,
     Column,
     ColumnInfo,
     SpatialCoords,
     make_lod_order,
 )
-from explorer.data.images import (
+from tessellum.data.images import (
     SampleImage,
     cutoffs_for,
     in_memory_pyramid,
@@ -446,7 +446,7 @@ class AnnDataReader:
         if not self._warned_scan:
             logger.warning(
                 "%s stores expression by cell, so reading one gene scans the "
-                "whole matrix. Run `explorer prepare` to make gene reads fast.",
+                "whole matrix. Run `tessellum prepare` to make gene reads fast.",
                 self.path,
             )
             self._warned_scan = True

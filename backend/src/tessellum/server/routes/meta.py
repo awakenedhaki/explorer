@@ -7,9 +7,9 @@ from typing import Literal
 from fastapi import APIRouter, Request
 from pydantic import BaseModel
 
-from explorer import __version__
-from explorer.data.dataset import Dataset
-from explorer.server.deps import DatasetDep, read
+from tessellum import __version__
+from tessellum.data.dataset import Dataset
+from tessellum.server.deps import DatasetDep, read
 
 public = APIRouter()
 router = APIRouter()
@@ -52,7 +52,7 @@ def health() -> Health:
 
 
 def _describe(ds: Dataset) -> DatasetInfo:
-    from explorer.data.store import PreparedStore
+    from tessellum.data.store import PreparedStore
 
     return DatasetInfo(
         name=ds.path.name,

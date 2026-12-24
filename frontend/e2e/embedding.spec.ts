@@ -8,13 +8,13 @@ const AUTH = { Authorization: `Bearer ${TOKEN}` };
 async function openEmbedding(page: Page) {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(`/?token=${TOKEN}`);
-  await page.waitForFunction(() => window.__explorer?.view().firstFrameAt != null);
+  await page.waitForFunction(() => window.__tessellum?.view().firstFrameAt != null);
 }
 
 /** Screen position, within the canvas, of a cell's embedding coordinates. */
 async function screenPosition(page: Page, index: number) {
   return page.evaluate((i) => {
-    const view = window.__explorer!.view();
+    const view = window.__tessellum!.view();
     const canvas = document.querySelector('[data-testid="embedding-canvas"]')!;
     const { width, height } = canvas.getBoundingClientRect();
     const scale = 2 ** view.camera!.zoom;
@@ -39,7 +39,7 @@ test('legend counts equal the backend category counts', async ({ page }) => {
   expect(counts.map((c) => Number(c.replace(/\D/g, '')))).toEqual(backend.counts);
   // And they agree with the codes the view draws from.
   const fromCodes = await page.evaluate(() => {
-    const { codes, categories } = window.__explorer!.view();
+    const { codes, categories } = window.__tessellum!.view();
     const tally = categories.map(() => 0);
     for (const code of codes!) tally[code]! += 1;
     return tally;
@@ -49,11 +49,11 @@ test('legend counts equal the backend category counts', async ({ page }) => {
 
 test('unticking a category filters its cells out', async ({ page }) => {
   await openEmbedding(page);
-  const firstOfC0 = await page.evaluate(() => window.__explorer!.view().codes!.indexOf(0));
+  const firstOfC0 = await page.evaluate(() => window.__tessellum!.view().codes!.indexOf(0));
   // Categorical colouring keeps cells in order, so drawn point i is cell i.
   const shown = () =>
     page.evaluate((i) => {
-      const visible = window.__explorer!.view().visible;
+      const visible = window.__tessellum!.view().visible;
       return visible === null ? 1 : visible[i];
     }, firstOfC0);
   expect(await shown()).toBe(1);
@@ -77,7 +77,7 @@ test('hovering a cell shows its name, index and cluster', async ({ page }) => {
   const name = (await (await page.request.get(`/api/cells/${index}`, { headers: AUTH })).json())
     .name;
   const cluster = await page.evaluate((i) => {
-    const view = window.__explorer!.view();
+    const view = window.__tessellum!.view();
     return view.categories[view.codes![i]!];
   }, index);
   await expect(tooltip).toContainText(name);
@@ -88,7 +88,7 @@ test('y points up, as in scanpy', async ({ page }) => {
   await openEmbedding(page);
   // In the fixture, cluster c5 sits above c0 (centres at y = 10 and y = -10).
   const [low, high] = await page.evaluate(() => {
-    const codes = window.__explorer!.view().codes!;
+    const codes = window.__tessellum!.view().codes!;
     return [codes.indexOf(0), codes.indexOf(5)];
   });
   expect((await screenPosition(page, high)).y).toBeLessThan((await screenPosition(page, low)).y);

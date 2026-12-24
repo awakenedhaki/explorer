@@ -8,7 +8,7 @@ All notable changes to this project are recorded here. The format follows
 
 ### Added
 
-- Repository scaffold: package layout, `explorer --version`, lint, type check,
+- Repository scaffold: package layout, `tessellum --version`, lint, type check,
   tests and continuous integration on Linux, macOS and Windows (P1-01).
 - Reproducible synthetic fixtures for single-cell, spots, bins, cells, an
   orientation L, tissue images and a tissue microarray, with content
@@ -16,15 +16,15 @@ All notable changes to this project are recorded here. The format follows
 - Data layer: the `Dataset` protocol and lazy, read-only readers for AnnData
   (`.h5ad`, `.zarr`) and SpatialData stores, with a fast source checksum
   (P1-03).
-- `explorer prepare` writes a gene-major prepared store in bounded memory,
-  never inside or over its input; `explorer info` describes any dataset;
+- `tessellum prepare` writes a gene-major prepared store in bounded memory,
+  never inside or over its input; `tessellum info` describes any dataset;
   10x Visium, Visium HD and Xenium folders with the `readers` extra (P1-04).
 - HTTP API over one dataset, with a per-launch token, binary per-cell arrays
-  and a committed OpenAPI schema; `explorer launch` serves it on 127.0.0.1
+  and a committed OpenAPI schema; `tessellum launch` serves it on 127.0.0.1
   (P1-05).
 - The interface shell: React and Carbon, light or dark with the system, a
   dataset summary, collapsible side panels, a generated API client; served
-  by `explorer launch` from inside the wheel (P1-06).
+  by `tessellum launch` from inside the wheel (P1-06).
 - Embedding view: a WebGL scatter of any stored embedding with y up, coloured
   by a categorical column (Okabe–Ito first), a legend with counts that hides
   categories, point size and opacity, and hover tooltips (P1-07).
@@ -63,9 +63,16 @@ All notable changes to this project are recorded here. The format follows
   objects, and licence notices for the packages bundled into the interface
   (P1-15).
 
+### Changed
+
+- The project is provisionally named Tessellum. The package and command
+  `explorer` are now `tessellum`, environment variables start with
+  `TESSELLUM_`, and new stores end in `.tessellum.zarr`. Stores prepared
+  before still open; sessions saved before are not found.
+
 ### Fixed
 
-- `explorer info` no longer crashes on a file whose expression values are only
+- `tessellum info` no longer crashes on a file whose expression values are only
   in layers; it says that there is no main matrix.
 - A dataset with spatial coordinates but no embedding now draws, colours and
   selects its cells; before, only the tissue image showed.

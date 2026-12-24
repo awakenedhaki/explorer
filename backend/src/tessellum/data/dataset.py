@@ -12,7 +12,7 @@ from typing import Literal, Protocol
 
 import numpy as np
 
-from explorer.data.images import SampleImage
+from tessellum.data.images import SampleImage
 
 MAX_CATEGORIES = 1_000
 """String columns with more distinct values than this cannot be coloured."""
@@ -178,9 +178,9 @@ def open_dataset(path: str | Path, *, table: str | None = None) -> Dataset:
         FileNotFoundError: If the path does not exist.
         ValueError: If the path is not a supported dataset.
     """
-    from explorer.data.anndata_reader import AnnDataReader, is_anndata_zarr
-    from explorer.data.spatial_reader import SpatialDataReader, is_spatialdata
-    from explorer.data.store import PreparedStore, is_prepared_store
+    from tessellum.data.anndata_reader import AnnDataReader, is_anndata_zarr
+    from tessellum.data.spatial_reader import SpatialDataReader, is_spatialdata
+    from tessellum.data.store import PreparedStore, is_prepared_store
 
     path = Path(path)
     if not path.exists():

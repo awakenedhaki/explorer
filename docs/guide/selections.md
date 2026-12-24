@@ -46,7 +46,7 @@ The table shows the top 100 genes in each direction. The CSV has them all.
 
 !!! warning "The ranking is exploratory"
     Cells from one sample are not independent replicates, so these numbers are
-    not evidence of differential expression. Explorer gives no p-values here on
+    not evidence of differential expression. Tessellum gives no p-values here on
     purpose.
 
     Take care with groups that were defined from the same expression values,

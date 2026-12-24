@@ -27,7 +27,7 @@ class SessionResult:
     """What a scripted session measured.
 
     Attributes:
-        ready_seconds: From running ``explorer launch`` to the first answer.
+        ready_seconds: From running ``tessellum launch`` to the first answer.
         peak_bytes: Peak resident memory of the server, ranking included.
         peak_before_ranking_bytes: The peak before the ranking started.
         rank_seconds: Time the ranking took.
@@ -142,12 +142,15 @@ def scripted_session(path: Path, n_genes: int = 20) -> SessionResult:
         RuntimeError: If the server or the ranking stops early.
         TimeoutError: If the server does not start.
     """
-    from explorer.server.launch import free_port
+    from tessellum.server.launch import free_port
 
     port = free_port()
-    command = [sys.executable, "-m", "explorer", "launch", str(path), "--dev"]
+    command = [sys.executable, "-m", "tessellum", "launch", str(path), "--dev"]
     with tempfile.TemporaryDirectory() as data_dir:
-        env = os.environ | {"EXPLORER_DEV_TOKEN": TOKEN, "EXPLORER_DATA_DIR": data_dir}
+        env = os.environ | {
+            "TESSELLUM_DEV_TOKEN": TOKEN,
+            "TESSELLUM_DATA_DIR": data_dir,
+        }
         start = time.perf_counter()
         server = subprocess.Popen(
             [*command, "--port", str(port)],

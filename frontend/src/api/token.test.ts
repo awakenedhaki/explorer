@@ -27,7 +27,7 @@ describe('takeTokenFromUrl', () => {
 describe('baseUrl', () => {
   it('is the page directory, so the app works under a path prefix', () => {
     expect(baseUrl('http://127.0.0.1:8799/')).toBe('http://127.0.0.1:8799');
-    expect(baseUrl('http://host/explorer/')).toBe('http://host/explorer');
-    expect(baseUrl('http://host/explorer/index.html')).toBe('http://host/explorer');
+    expect(baseUrl('http://host/tessellum/')).toBe('http://host/tessellum');
+    expect(baseUrl('http://host/tessellum/index.html')).toBe('http://host/tessellum');
   });
 });

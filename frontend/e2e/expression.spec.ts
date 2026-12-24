@@ -11,7 +11,7 @@ const GENE = 'GENE0247';
 async function open(page: Page) {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(`/?token=${TOKEN}`);
-  await page.waitForFunction(() => window.__explorer?.view().firstFrameAt != null);
+  await page.waitForFunction(() => window.__tessellum?.view().firstFrameAt != null);
 }
 
 /** The gene's values straight from the backend. */
@@ -27,7 +27,7 @@ async function chooseGene(page: Page, gene: string) {
   await search.fill(gene.toLowerCase());
   await page.getByRole('option', { name: new RegExp(`^${gene} `) }).click();
   await page.waitForFunction((g) => {
-    const view = window.__explorer!.view();
+    const view = window.__tessellum!.view();
     return view.colourBy === g && view.order !== null;
   }, gene);
 }
@@ -35,7 +35,7 @@ async function chooseGene(page: Page, gene: string) {
 /** Screen position of the cell drawn at `index`, within the canvas. */
 async function screenPosition(page: Page, index: number) {
   return page.evaluate((i) => {
-    const view = window.__explorer!.view();
+    const view = window.__tessellum!.view();
     const canvas = document.querySelector('[data-testid="embedding-canvas"]')!;
     const { width, height } = canvas.getBoundingClientRect();
     const scale = 2 ** view.camera!.zoom;
@@ -63,7 +63,7 @@ test('the colours drawn come from the backend values', async ({ page }) => {
   await chooseGene(page, GENE);
   const backend = await backendValues(page, GENE);
   const drawn = await page.evaluate(() => {
-    const view = window.__explorer!.view();
+    const view = window.__tessellum!.view();
     return { values: [...view.values!], order: [...view.order!], range: view.shownRange! };
   });
   expect(drawn.values).toEqual([...backend]);
@@ -89,7 +89,7 @@ test('hovering the highest cell shows its value from /api/expression', async ({ 
   await expect(tooltip).toBeVisible();
   // High values are drawn last, so the picked cell is in the top colour.
   const index = Number((await tooltip.innerText()).match(/cell (\d+)/)![1]);
-  const max = await page.evaluate(() => window.__explorer!.view().shownRange!.max);
+  const max = await page.evaluate(() => window.__tessellum!.view().shownRange!.max);
   expect(backend[index]!).toBeGreaterThanOrEqual(max);
   await expect(tooltip).toContainText(`${GENE}: ${formatValue(backend[index]!)}`);
 });
@@ -108,7 +108,7 @@ test('an edited maximum recolours and clamps', async ({ page }) => {
   const max = page.getByRole('spinbutton', { name: 'Maximum' });
   await max.fill('1');
   await max.press('Tab');
-  await page.waitForFunction(() => window.__explorer!.view().shownRange!.max === 1);
+  await page.waitForFunction(() => window.__tessellum!.view().shownRange!.max === 1);
   await expect(page.getByTestId('legend-max')).toHaveText('≥ 1');
 });
 

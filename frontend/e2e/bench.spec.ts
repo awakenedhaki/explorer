@@ -3,7 +3,7 @@
  * while panning, >= 30) and S3 (choosing a gene to the frame drawn with its
  * colours, p95 < 1 s). Run only with BENCH=1, usually on the large store:
  *
- *   BENCH=1 EXPLORER_DATASET=../benchmarks/fixtures/large.explorer.zarr \
+ *   BENCH=1 TESSELLUM_DATASET=../benchmarks/fixtures/large.tessellum.zarr \
  *     npx playwright test bench.spec.ts
  *
  * Rows are appended to benchmarks/reports/<date>.json, as benchmarks/run.py does.
@@ -25,7 +25,7 @@ const targetsFor = (cells: number) =>
     : { firstView: 10, fps: 30, recolour: 1 };
 const S3_GENES = 20;
 const REPORTS = path.resolve(import.meta.dirname, '../../benchmarks/reports');
-const dataset = process.env.EXPLORER_DATASET ?? '../benchmarks/fixtures/small.h5ad';
+const dataset = process.env.TESSELLUM_DATASET ?? '../benchmarks/fixtures/small.h5ad';
 
 function appendRow(row: Record<string, unknown>) {
   mkdirSync(REPORTS, { recursive: true });
@@ -59,11 +59,11 @@ test('S1 first view and S2 pan frame rate', async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`/?token=${TOKEN}`);
-  await page.waitForFunction(() => window.__explorer?.view().firstFrameAt != null, null, {
+  await page.waitForFunction(() => window.__tessellum?.view().firstFrameAt != null, null, {
     timeout: 60_000,
   });
-  const firstView = await page.evaluate(() => window.__explorer!.view().firstFrameAt! / 1000);
-  const cells = await page.evaluate(() => window.__explorer!.view().coords!.length / 2);
+  const firstView = await page.evaluate(() => window.__tessellum!.view().firstFrameAt! / 1000);
+  const cells = await page.evaluate(() => window.__tessellum!.view().coords!.length / 2);
   const renderer = await page.evaluate(() => {
     const gl = document.createElement('canvas').getContext('webgl2');
     const info = gl?.getExtension('WEBGL_debug_renderer_info');
@@ -75,7 +75,7 @@ test('S1 first view and S2 pan frame rate', async ({ page }) => {
   const cy = box.y + box.height / 2;
   await page.mouse.move(cx, cy);
   await page.mouse.down();
-  const before = await page.evaluate(() => window.__explorer!.frames());
+  const before = await page.evaluate(() => window.__tessellum!.frames());
   const start = Date.now();
   let step = 0;
   while (Date.now() - start < PAN_SECONDS * 1000) {
@@ -83,7 +83,7 @@ test('S1 first view and S2 pan frame rate', async ({ page }) => {
     await page.mouse.move(cx + 80 * Math.cos(angle), cy + 80 * Math.sin(angle));
   }
   const elapsed = (Date.now() - start) / 1000;
-  const frames = (await page.evaluate(() => window.__explorer!.frames())) - before;
+  const frames = (await page.evaluate(() => window.__tessellum!.frames())) - before;
   await page.mouse.up();
   const fps = frames / elapsed;
   const targets = targetsFor(cells);
@@ -117,10 +117,10 @@ test('S3 gene choice to drawn frame', async ({ page }) => {
   test.setTimeout(180_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`/?token=${TOKEN}`);
-  await page.waitForFunction(() => window.__explorer?.view().firstFrameAt != null, null, {
+  await page.waitForFunction(() => window.__tessellum?.view().firstFrameAt != null, null, {
     timeout: 60_000,
   });
-  const cells = await page.evaluate(() => window.__explorer!.view().coords!.length / 2);
+  const cells = await page.evaluate(() => window.__tessellum!.view().coords!.length / 2);
   // Genes spread through the matrix, each read once, so no cache helps.
   const genes: string[] = [];
   for (let k = 0; genes.length < S3_GENES; k++) {
@@ -135,7 +135,7 @@ test('S3 gene choice to drawn frame', async ({ page }) => {
   for (const gene of genes) {
     times.push(
       await page.evaluate(async (name) => {
-        const hook = window.__explorer!;
+        const hook = window.__tessellum!;
         // An idle deck.gl canvas draws nothing, so the next frame is the new one.
         const before = hook.frames();
         const start = performance.now();
@@ -168,15 +168,15 @@ test('selecting every cell, request to highlighted frame', async ({ page }) => {
   test.setTimeout(180_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`/?token=${TOKEN}`);
-  await page.waitForFunction(() => window.__explorer?.view().firstFrameAt != null, null, {
+  await page.waitForFunction(() => window.__tessellum?.view().firstFrameAt != null, null, {
     timeout: 60_000,
   });
-  const cells = await page.evaluate(() => window.__explorer!.view().coords!.length / 2);
+  const cells = await page.evaluate(() => window.__tessellum!.view().coords!.length / 2);
   const times: number[] = [];
   for (let run = 0; run < 5; run++) {
     times.push(
       await page.evaluate(async () => {
-        const hook = window.__explorer!;
+        const hook = window.__tessellum!;
         const view = hook.view();
         let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
         const coords = view.coords!;
@@ -221,6 +221,6 @@ test('selecting every cell, request to highlighted frame', async ({ page }) => {
     scope: `slowest of 5 selections of every cell, request to highlighted frame; ${cells.toLocaleString('en')} cells`,
   });
   console.log(`selection: ${times.map((t) => t.toFixed(3)).join(', ')} s`);
-  const count = await page.evaluate(() => window.__explorer!.selection().cells!.length);
+  const count = await page.evaluate(() => window.__tessellum!.selection().cells!.length);
   expect(count).toBe(cells);
 });

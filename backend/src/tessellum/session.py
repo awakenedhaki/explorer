@@ -20,9 +20,9 @@ import numpy as np
 from platformdirs import user_data_dir
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from explorer import __version__
+from tessellum import __version__
 
-DATA_DIR_VARIABLE = "EXPLORER_DATA_DIR"
+DATA_DIR_VARIABLE = "TESSELLUM_DATA_DIR"
 MAX_SETS = 50
 
 Finite = Annotated[float, Field(allow_inf_nan=False)]
@@ -152,10 +152,10 @@ def data_dir() -> Path:
     """Return where sessions are kept.
 
     Returns:
-        ``EXPLORER_DATA_DIR`` when set, otherwise the user data directory.
+        ``TESSELLUM_DATA_DIR`` when set, otherwise the user data directory.
     """
     chosen = os.environ.get(DATA_DIR_VARIABLE)
-    return Path(chosen) if chosen else Path(user_data_dir("explorer", appauthor=False))
+    return Path(chosen) if chosen else Path(user_data_dir("tessellum", appauthor=False))
 
 
 def session_path(checksum: str) -> Path:

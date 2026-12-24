@@ -1,4 +1,4 @@
-# Single-cell and spatial explorer: project and software requirements
+# Single-cell and spatial tessellum: project and software requirements
 
 Nov 15, 2026 · @Rodrigo
 
@@ -21,7 +21,7 @@ Several decisions were not settled in our discussion. The table lists what this 
 
 | Decision | Assumed here | Reason |
 | --- | --- | --- |
-| Working name | "Explorer"; package name not chosen | Placeholder only |
+| Name | "Tessellum"; package and command `tessellum` | Provisional (owner, 2026-12-24) |
 | Role of the app | Explorer first (1A), then a guided standard workflow with a diagnostic at every step (1B) | A usable release early; diagnostics keep the analysis transparent |
 | Users | Phases 1 and 2: bioinformaticians at ease with a terminal. Phase 3: bench scientists | Matches the install effort of each phase |
 | Input formats | AnnData (`.h5ad`, `.zarr`) and SpatialData (`.zarr`); 10x Visium, Visium HD and Xenium outputs through a conversion command | The scverse formats built for on-disk access |
@@ -110,7 +110,7 @@ The speed figures are proposed targets. Step P1-02 builds the benchmark that con
 
 ## Phase 1A software requirements: explorer package
 
-Phase 1A delivers a Python package, installable from PyPI, whose `launch` command starts a local server and opens the interface in the default browser. Its data layer, server and interface are the base that every later phase builds on.
+Phase 1A delivers a Python package, installable from its GitHub release, whose `launch` command starts a local server and opens the interface in the default browser. Its data layer, server and interface are the base that every later phase builds on.
 
 ### Components
 
@@ -175,7 +175,7 @@ Phase 1A delivers a Python package, installable from PyPI, whose `launch` comman
 
 ### Acceptance for Phase 1A
 
-Phase 1A is complete when version 0.1.0 is on PyPI, every Must requirement has a passing test on all three operating systems, and the benchmark report shows S1 to S4 met or lists agreed deviations.
+Phase 1A is complete when version 0.1.0 is released on GitHub, every Must requirement has a passing test on all three operating systems, and the benchmark report shows S1 to S4 met or lists agreed deviations.
 
 ## Phase 1B software requirements: analysis workflow
 
@@ -255,7 +255,7 @@ No registration is needed when regions were drawn on the platform's own image, b
 
 ### Acceptance for Phase 1B
 
-Phase 1B is complete when version 0.2.0 is on PyPI, every Must requirement has a passing test, S8 to S11 are met or have agreed deviations, and you have run the workflow on one real single-cell dataset and one real tissue microarray and compared the results with your own R analysis.
+Phase 1B is complete when version 0.2.0 is released on GitHub, every Must requirement has a passing test, S8 to S11 are met or have agreed deviations, and you have run the workflow on one real single-cell dataset and one real tissue microarray and compared the results with your own R analysis.
 
 ## Phase 2 software requirements: container image
 
@@ -453,7 +453,7 @@ P3-01 can start any time after P1-05, so the bundling decision is known before P
 
 The first four should be settled before step P1-01, because they change the scaffold. The rest can wait until the step named.
 
-- [ ] **Name.** What are the project and package called? The package name must be free on PyPI.
+- [x] **Name.** What are the project and package called? `tessellum`, provisional; it is not published on PyPI (owner, 2026-12-24).
 - [ ] **Licence.** Decided: GPL-3.0-or-later, because the Leiden and Louvain libraries are GPL-licensed. Say so if you meant a permissive licence such as MIT.
 - [ ] **Workflow limits.** Do you accept the three limits written into Phase 1B: effect sizes only for cluster markers, pseudobulk only for differential expression, and no test for a condition with one sample?
 - [ ] **Design system.** Keep Carbon, which suits a dense analysis tool, or choose another?

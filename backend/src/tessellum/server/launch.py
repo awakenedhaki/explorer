@@ -10,8 +10,8 @@ import webbrowser
 
 import uvicorn
 
-from explorer.data.dataset import Dataset
-from explorer.server.app import create_app
+from tessellum.data.dataset import Dataset
+from tessellum.server.app import create_app
 
 HOST = "127.0.0.1"
 

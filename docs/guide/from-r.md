@@ -1,11 +1,11 @@
 # From R
 
-Explorer reads AnnData files, so convert Seurat and SingleCellExperiment objects
+Tessellum reads AnnData files, so convert Seurat and SingleCellExperiment objects
 first. The original object is not changed.
 
 Two things matter whichever package you use:
 
-- **Name the main matrix.** Explorer shows the main matrix, `X`, unless you
+- **Name the main matrix.** Tessellum shows the main matrix, `X`, unless you
   choose a layer. Log-normalised values are usually the ones to look at.
 - **Make groups factors.** Turn cluster, sample and condition columns into
   factors, especially when clusters are numbers. Numeric columns are coloured as
@@ -68,7 +68,7 @@ Without `X_name`, the first assay is used, which is often the raw counts.
 
 ## Spatial positions
 
-Explorer looks for positions in a reduced dimension called `spatial`. For a
+Tessellum looks for positions in a reduced dimension called `spatial`. For a
 SpatialExperiment object, before writing:
 
 ```r
@@ -78,7 +78,7 @@ reducedDim(spe, "spatial") <- spatialCoords(spe)
 ## Check the result
 
 ```sh
-explorer info my_data.h5ad
+tessellum info my_data.h5ad
 ```
 
 If a cluster column is listed as continuous, make it a factor and write the file

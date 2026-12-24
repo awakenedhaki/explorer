@@ -39,7 +39,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: interface
-          path: backend/src/explorer/server/static
+          path: backend/src/tessellum/server/static
           if-no-files-found: error
 
   backend:
@@ -58,7 +58,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: interface
-          path: backend/src/explorer/server/static
+          path: backend/src/tessellum/server/static
       - uses: astral-sh/setup-uv@v6
         with:
           enable-cache: true
@@ -94,19 +94,19 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: interface
-          path: backend/src/explorer/server/static
+          path: backend/src/tessellum/server/static
       - uses: astral-sh/setup-uv@v6
       - name: Build the wheel and install it in a clean environment
         run: |
-          uv build --package explorer --wheel -o dist
+          uv build --package tessellum --wheel -o dist
           uv venv wheel-env --python 3.12
           uv pip install --python wheel-env dist/*.whl
           if [ "$RUNNER_OS" = "Windows" ]; then bin=Scripts; else bin=bin; fi
-          echo "EXPLORER_CMD=$PWD/wheel-env/$bin/explorer" >> "$GITHUB_ENV"
+          echo "TESSELLUM_CMD=$PWD/wheel-env/$bin/tessellum" >> "$GITHUB_ENV"
       - name: Smoke-test the installed command
         run: |
-          "$EXPLORER_CMD" --version
-          "$EXPLORER_CMD" info benchmarks/fixtures/small.h5ad
+          "$TESSELLUM_CMD" --version
+          "$TESSELLUM_CMD" info benchmarks/fixtures/small.h5ad
           python -m zipfile -l dist/*.whl | grep THIRD_PARTY_NOTICES.txt
       - uses: actions/setup-node@v4
         with:

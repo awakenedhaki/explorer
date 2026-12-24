@@ -28,7 +28,7 @@ test('shows the small fixture and makes no outside requests', async ({ page }) =
   expect(page.url()).not.toContain(TOKEN);
   // Release builds, as installed from a wheel in CI, carry no test hook.
   if (process.env.E2E_HOOK !== '0') {
-    const state = await page.evaluate(() => window.__explorer?.dataset().status);
+    const state = await page.evaluate(() => window.__tessellum?.dataset().status);
     expect(state).toBe('ready');
   }
   await page.waitForLoadState('networkidle');

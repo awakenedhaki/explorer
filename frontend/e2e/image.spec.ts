@@ -15,11 +15,11 @@ async function open(page: Page, url: string) {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`${url}/?token=${TOKEN}`);
   await page.waitForFunction(() => {
-    const spatial = window.__explorer?.spatial();
+    const spatial = window.__tessellum?.spatial();
     return spatial?.firstFrameAt != null && spatial.image !== null;
   });
   // Hide the points so only the image is drawn.
-  await page.evaluate(() => window.__explorer!.view().setOpacity(0));
+  await page.evaluate(() => window.__tessellum!.view().setOpacity(0));
 }
 
 /**
@@ -30,12 +30,12 @@ async function open(page: Page, url: string) {
  */
 async function alignment(page: Page, sample: string) {
   await page.evaluate(async (s) => {
-    const spatial = window.__explorer!.spatial();
+    const spatial = window.__tessellum!.spatial();
     if (spatial.sample !== s) await spatial.setSample(s);
   }, sample);
-  await page.waitForFunction((s) => window.__explorer!.spatial().sample === s, sample);
+  await page.waitForFunction((s) => window.__tessellum!.spatial().sample === s, sample);
   const centre = await page.evaluate((zoom) => {
-    const spatial = window.__explorer!.spatial();
+    const spatial = window.__tessellum!.spatial();
     const c = spatial.coords!;
     const target: [number, number, number] = [c[0]! + 150, c[1]! + 150, 0];
     spatial.setCamera({ target, zoom });
@@ -56,7 +56,7 @@ async function alignment(page: Page, sample: string) {
       const ratio = bitmap.width / width; // device pixels per CSS pixel
       const scale = 2 ** zoom;
       const perImagePixel = 2 * scale; // the image has 2 um per pixel
-      const coords = window.__explorer!.spatial().coords!;
+      const coords = window.__tessellum!.spatial().coords!;
       let worst = 0;
       let seen = 0;
       for (let j = 0; j < coords.length / 2; j++) {
@@ -112,7 +112,7 @@ test.describe('tissue image', () => {
   test('the image shows in the first, zoomed-out view', async ({ page }) => {
     await open(page, server.url);
     await page.waitForTimeout(1500);
-    const zoom = await page.evaluate(() => window.__explorer!.spatial().camera!.zoom);
+    const zoom = await page.evaluate(() => window.__tessellum!.spatial().camera!.zoom);
     expect(zoom).toBeLessThan(0);
     // The fixture image's background is (60, 40, 70); count it on screen.
     const png = (await page.getByTestId('spatial-canvas').screenshot()).toString('base64');
@@ -140,13 +140,13 @@ test.describe('tissue image', () => {
     await open(page, server.url);
     await expect(page.getByText('Tissue image (hires)')).toBeVisible();
     await page.getByText('Tissue image (hires)').click();
-    await page.waitForFunction(() => !window.__explorer!.spatial().showImage);
+    await page.waitForFunction(() => !window.__tessellum!.spatial().showImage);
     await page.getByText('Tissue image (hires)').click();
-    await page.waitForFunction(() => window.__explorer!.spatial().showImage);
+    await page.waitForFunction(() => window.__tessellum!.spatial().showImage);
     // The opacity slider works from the keyboard.
     await page.getByRole('slider', { name: 'Image opacity' }).focus();
     await page.keyboard.press('ArrowLeft');
-    await page.waitForFunction(() => window.__explorer!.spatial().imageOpacity < 1);
+    await page.waitForFunction(() => window.__tessellum!.spatial().imageOpacity < 1);
   });
 });
 
@@ -154,10 +154,10 @@ test.describe('prepared store', () => {
   let server: Server;
   let folder: string;
   test.beforeAll(async () => {
-    folder = mkdtempSync(path.join(os.tmpdir(), 'explorer-image-'));
-    const store = path.join(folder, 'spots.explorer.zarr');
-    const explorer = process.env.EXPLORER_CMD ?? 'uv run explorer';
-    execSync(`${explorer} prepare ${SPOTS} --out ${store}`, { stdio: 'ignore' });
+    folder = mkdtempSync(path.join(os.tmpdir(), 'tessellum-image-'));
+    const store = path.join(folder, 'spots.tessellum.zarr');
+    const tessellum = process.env.TESSELLUM_CMD ?? 'uv run tessellum';
+    execSync(`${tessellum} prepare ${SPOTS} --out ${store}`, { stdio: 'ignore' });
     server = await serve(store, 8831);
   });
   test.afterAll(() => {

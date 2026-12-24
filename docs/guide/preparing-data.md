@@ -1,13 +1,13 @@
 # Preparing data
 
-`explorer prepare` writes a **prepared store**, a folder ending in
-`.explorer.zarr`, from any supported input. Matrices are usually stored cell by
+`tessellum prepare` writes a **prepared store**, a folder ending in
+`.tessellum.zarr`, from any supported input. Matrices are usually stored cell by
 cell, so reading one gene means scanning all of them. A prepared store is
 arranged gene by gene.
 
 ```sh
-explorer prepare my_data.h5ad
-explorer prepare my_data.h5ad --layer normalised --out ~/stores/my_data.explorer.zarr
+tessellum prepare my_data.h5ad
+tessellum prepare my_data.h5ad --layer normalised --out ~/stores/my_data.tessellum.zarr
 ```
 
 | Option | What it does |
@@ -25,7 +25,7 @@ the matrix that values come from.
 The store is a copy, so it needs disk space of its own. Your input is only
 read, and `prepare` refuses to write inside it or over it.
 
-## What Explorer reads
+## What Tessellum reads
 
 | Part of the file | Used for |
 | --- | --- |
@@ -47,7 +47,7 @@ read, and `prepare` refuses to write inside it or over it.
 
 ### SpatialData
 
-Explorer reads the store's table, and treats each region the table annotates as
+Tessellum reads the store's table, and treats each region the table annotates as
 a sample. Positions are the centres of the shapes, or the points, placed in the
 `global` coordinate system. When the store has several tables, name one with
 `--table`, unless one is called `table`.
@@ -62,7 +62,7 @@ Give the output folder to `prepare`. This needs the `readers` extra; see
 [Install](install.md#10x-output-folders).
 
 ```sh
-explorer prepare path/to/outs --out my_sample.explorer.zarr
+tessellum prepare path/to/outs --out my_sample.tessellum.zarr
 ```
 
 !!! note
@@ -73,5 +73,5 @@ explorer prepare path/to/outs --out my_sample.explorer.zarr
 
 - Categorical columns with more than 1,000 categories cannot be used.
 - The matrix must be a dense, CSR or CSC matrix.
-- Stores written by an older version may have to be prepared again. Explorer
+- Stores written by an older version may have to be prepared again. Tessellum
   says so when it opens one.
