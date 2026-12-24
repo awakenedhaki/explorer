@@ -446,6 +446,7 @@ Branch `p1/15-docs-release`. Depends on P1-14. Needs the final package name.
 As built (P1-15, in part):
 
 - The package, command, `EXPLORER_*` variables and `.explorer.zarr` suffix became `tessellum`, `TESSELLUM_*` and `.tessellum.zarr`. Stores prepared earlier still open, because they are recognised by their manifest.
+- Pushing a tag runs every check in `test.yml`, which now builds the wheel once and tests it on each system. `release.yml` publishes those same files. It stops first if the tag, the package version and the changelog disagree.
 - The guide is in `docs/guide/`, so the specs beside it are not published.
 - The notices are `THIRD_PARTY_NOTICES.txt` in the built interface. Styles and fonts are added by name, because the plugin sees only JavaScript. A wheel cannot be built without the file.
 - The strict MkDocs build checks links within the guide; `lychee` checks links to other sites.

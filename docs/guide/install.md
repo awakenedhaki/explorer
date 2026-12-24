@@ -3,9 +3,22 @@
 Tessellum needs Python 3.12 or later on Windows, macOS or Linux, and a browser
 with WebGL 2, which current versions of Chrome, Edge, Firefox and Safari have.
 
+## From a release
+
 !!! note
-    Version 0.1.0 has not been released yet. Tessellum is not published on
-    PyPI, so `pip install tessellum` does not install it.
+    Version 0.1.0 has not been released yet. Until it is, install
+    [from source](#from-source). Tessellum is not on PyPI, so
+    `pip install tessellum` does not install it.
+
+Releases are on the project's
+[GitHub releases page](https://github.com/awakenedhaki/explorer/releases). With
+[uv](https://docs.astral.sh/uv/), one command installs the `tessellum` command:
+
+```sh
+uv tool install https://github.com/awakenedhaki/explorer/releases/download/v0.1.0/tessellum-0.1.0-py3-none-any.whl
+```
+
+Without uv, give the same address to `pip install` in a virtual environment.
 
 ## From source
 
@@ -31,5 +44,7 @@ Reading Visium, Visium HD and Xenium output folders directly needs an optional
 extra, `readers`. AnnData and SpatialData files do not need it.
 
 ```sh
-uv sync --extra readers
+uv tool install "tessellum[readers] @ https://github.com/awakenedhaki/explorer/releases/download/v0.1.0/tessellum-0.1.0-py3-none-any.whl"
 ```
+
+From source, use `uv sync --all-packages --extra readers`.

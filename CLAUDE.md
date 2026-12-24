@@ -75,6 +75,10 @@ packages and overrides the specs where they disagree.
 - npm --prefix frontend run build
 - uv run --group docs mkdocs build --strict           user guide, with link check
 
+## Releasing (the maintainer does this)
+- Set __version__, rename the changelog's Unreleased section to
+  "[x.y.z] - date", merge, then push the tag vx.y.z on main.
+
 ## Pull request description
 List: step ID, requirement IDs covered, each Done-when check with its
 result, new dependencies with a one-line reason, and anything left open.

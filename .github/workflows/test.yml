@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_call: # the release runs every check first
 
 permissions:
   contents: read
@@ -78,9 +79,31 @@ jobs:
         if: matrix.os == 'ubuntu-latest' && matrix.python == '3.12'
         run: uv run python benchmarks/guard.py
 
+  package:
+    name: package
+    needs: frontend
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: interface
+          path: backend/src/tessellum/server/static
+      - uses: astral-sh/setup-uv@v6
+      - name: Build the wheel and source distribution
+        run: |
+          uv build --package tessellum -o dist
+          python -m zipfile -l dist/*.whl | grep THIRD_PARTY_NOTICES.txt
+      # The release publishes these very files, once they are tested below.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/tessellum-*
+          if-no-files-found: error
+
   wheel:
     name: wheel on ${{ matrix.os }}
-    needs: frontend
+    needs: package
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -93,12 +116,11 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: interface
-          path: backend/src/tessellum/server/static
+          name: dist
+          path: dist
       - uses: astral-sh/setup-uv@v6
-      - name: Build the wheel and install it in a clean environment
+      - name: Install the wheel in a clean environment
         run: |
-          uv build --package tessellum --wheel -o dist
           uv venv wheel-env --python 3.12
           uv pip install --python wheel-env dist/*.whl
           if [ "$RUNNER_OS" = "Windows" ]; then bin=Scripts; else bin=bin; fi
@@ -107,7 +129,6 @@ jobs:
         run: |
           "$TESSELLUM_CMD" --version
           "$TESSELLUM_CMD" info benchmarks/fixtures/small.h5ad
-          python -m zipfile -l dist/*.whl | grep THIRD_PARTY_NOTICES.txt
       - uses: actions/setup-node@v4
         with:
           node-version: 22

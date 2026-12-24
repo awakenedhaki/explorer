@@ -1,5 +1,6 @@
 site_name: Tessellum
 site_description: A local-first explorer for single-cell and spatial transcriptomics data.
+site_url: https://awakenedhaki.github.io/explorer/
 repo_url: https://github.com/awakenedhaki/explorer
 edit_uri: ""
 # Only the user guide is published; specs and requirements sit beside it.
