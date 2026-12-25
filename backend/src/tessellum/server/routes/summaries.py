@@ -9,7 +9,7 @@ from fastapi import APIRouter, Body, Request
 from pydantic import BaseModel, Field
 
 from tessellum.jobs import Job, JobRunner
-from tessellum.server.deps import DatasetDep, read
+from tessellum.server.deps import DatasetDep, ViewDep, read
 from tessellum.summaries import (
     Composition,
     ExpressionSummary,
@@ -18,6 +18,7 @@ from tessellum.summaries import (
     expression_summary,
     rank_genes,
 )
+from tessellum.workflow.jobs import StepJob, StepRunner
 
 router = APIRouter()
 MAX_GENES = 50
@@ -51,14 +52,19 @@ class RankRequest(BaseModel):
 
 
 class JobStatus(BaseModel):
-    """A job's state and progress; ``result`` is set once it is done."""
+    """A job's state and progress.
+
+    ``result`` is set once a ranking is done; ``log`` holds a workflow step's
+    last lines.
+    """
 
     id: str
     state: Literal["queued", "running", "done", "failed", "cancelled"]
     progress: float
     message: str
     error: str | None
-    result: Ranking | None
+    result: Ranking | None = None
+    log: list[str] = []
 
 
 def _status(job: Job) -> JobStatus:
@@ -74,7 +80,7 @@ def _status(job: Job) -> JobStatus:
 
 @router.post("/summaries/composition")
 async def summary_composition(
-    request: Request, ds: DatasetDep, body: Annotated[CompositionRequest, Body()]
+    request: Request, ds: ViewDep, body: Annotated[CompositionRequest, Body()]
 ) -> Composition:
     """Cells per category, for the selection and for all cells."""
     return await read(request, composition, ds, np.asarray(body.cells), body.column)
@@ -82,7 +88,7 @@ async def summary_composition(
 
 @router.post("/summaries/expression")
 async def summary_expression(
-    request: Request, ds: DatasetDep, body: Annotated[ExpressionRequest, Body()]
+    request: Request, ds: ViewDep, body: Annotated[ExpressionRequest, Body()]
 ) -> ExpressionSummary:
     """Mean, fraction above zero and histograms per group and gene."""
     cells = None if body.cells is None else np.asarray(body.cells)
@@ -109,13 +115,38 @@ async def summary_rank(
     return _status(runner.status(job_id))
 
 
+def step_status(job: StepJob) -> JobStatus:
+    """Describe a workflow step's job as any other job.
+
+    Args:
+        job: The job.
+
+    Returns:
+        Its state, progress and log.
+    """
+    return JobStatus(
+        id=job.id,
+        state=job.state,
+        progress=job.progress,
+        message=job.message,
+        error=job.error,
+        log=list(job.log),
+    )
+
+
 @router.get("/jobs/{job_id}")
 async def job_status(job_id: str, request: Request) -> JobStatus:
     """A job's state, progress and, when done, result."""
+    steps: StepRunner = request.app.state.steps
+    if job_id in steps:
+        return step_status(steps.status(job_id))
     return _status(request.app.state.jobs.status(job_id))
 
 
 @router.delete("/jobs/{job_id}")
 async def job_cancel(job_id: str, request: Request) -> JobStatus:
-    """Ask a job to stop."""
+    """Ask a job to stop; it is ``cancelled`` once it has."""
+    steps: StepRunner = request.app.state.steps
+    if job_id in steps:
+        return step_status(steps.cancel(job_id))
     return _status(request.app.state.jobs.cancel(job_id))

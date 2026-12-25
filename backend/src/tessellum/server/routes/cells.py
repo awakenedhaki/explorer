@@ -11,7 +11,7 @@ from pydantic import BaseModel
 from tessellum.data.dataset import Column, Dataset
 from tessellum.data.spatial_info import spatial_info
 from tessellum.server.binary import BINARY_RESPONSE, array_response
-from tessellum.server.deps import DatasetDep, read
+from tessellum.server.deps import DatasetDep, ViewDep, read
 
 router = APIRouter()
 
@@ -36,7 +36,7 @@ class Cell(BaseModel):
 
 
 @router.get("/obs/{name}", response_class=Response, responses=BINARY_RESPONSE)
-async def obs_column(name: str, request: Request, ds: DatasetDep) -> Response:
+async def obs_column(name: str, request: Request, ds: ViewDep) -> Response:
     """One cell column: ``int32`` codes (-1 missing) or ``float32`` (NaN missing)."""
     column: Column = await read(request, ds.obs_column, name)
     values = column.codes if column.codes is not None else column.values
@@ -45,7 +45,7 @@ async def obs_column(name: str, request: Request, ds: DatasetDep) -> Response:
 
 
 @router.get("/obs/{name}/categories")
-async def obs_categories(name: str, request: Request, ds: DatasetDep) -> Categories:
+async def obs_categories(name: str, request: Request, ds: ViewDep) -> Categories:
     """The labels of a categorical column, so codes can be named."""
     column: Column = await read(request, ds.obs_column, name)
     if not column.is_categorical:
@@ -76,7 +76,7 @@ async def lod_order(request: Request, ds: DatasetDep) -> Response:
 
 
 @router.get("/embeddings/{name}", response_class=Response, responses=BINARY_RESPONSE)
-async def embedding(name: str, request: Request, ds: DatasetDep) -> Response:
+async def embedding(name: str, request: Request, ds: ViewDep) -> Response:
     """An embedding as ``float32``, shape ``(n_obs, 2)``."""
     return array_response(await read(request, ds.embedding, name), request)
 

@@ -1,0 +1,232 @@
+"""Analysis runs and their steps."""
+
+from __future__ import annotations
+
+import datetime as dt
+from pathlib import Path
+from typing import Annotated, Any, Literal
+
+from fastapi import APIRouter, Body, Request
+from pydantic import BaseModel, Field, ValidationError
+
+from tessellum.server.deps import DatasetDep, RunDep, read
+from tessellum.server.routes.summaries import JobStatus, step_status
+from tessellum.workflow.jobs import ACTIVE, StepJob, StepRequest, StepRunner
+from tessellum.workflow.registry import get_step, steps
+from tessellum.workflow.run import (
+    AnalysisRun,
+    StepRecord,
+    create_run,
+    list_runs,
+    table_of,
+)
+from tessellum.workflow.step import MEMORY_BUDGET, Flag, Step, StepParams
+
+router = APIRouter()
+
+
+class StepInfo(BaseModel):
+    """A workflow step: what it needs, and the JSON schema of its parameters."""
+
+    name: str
+    depends_on: list[str]
+    parameters: dict[str, Any]
+
+
+class RunSummary(BaseModel):
+    """One run of the open dataset."""
+
+    name: str
+    created: dt.datetime
+    path: str
+
+
+class NewRun(BaseModel):
+    """The name of a run to create."""
+
+    name: str
+
+
+class StepState(BaseModel):
+    """How a step stands.
+
+    ``outputs`` says whether there are outputs to show, which there can be
+    while the step is ``running`` again or after a rerun ``failed``.
+    """
+
+    name: str
+    status: Literal["not run", "running", "done", "stale", "failed"]
+    outputs: Literal["done", "stale"] | None
+    flags: list[Flag]
+    finished: dt.datetime | None
+    job: JobStatus | None = Field(description="The step's last job since launch.")
+
+
+class RunState(BaseModel):
+    """A run and the state of every step."""
+
+    name: str
+    steps: list[StepState]
+
+
+class StartStep(BaseModel):
+    """Parameters that differ from their defaults, and the seed."""
+
+    params: dict[str, Any] = {}
+    seed: int = Field(default=0, ge=0, le=2**32 - 1)
+    memory_budget_bytes: int = Field(default=MEMORY_BUDGET, ge=256 << 20)
+
+
+class Diagnostic(BaseModel):
+    """What a step's diagnostic shows."""
+
+    data: dict[str, Any]
+    flags: list[Flag]
+
+
+class Table(BaseModel):
+    """A table to keep with the run."""
+
+    name: str = Field(description="File name, ending in .csv or .tsv.")
+    text: str
+
+
+class TableSaved(BaseModel):
+    """The name a table was saved under."""
+
+    name: str
+
+
+@router.get("/workflow/steps")
+async def workflow_steps() -> list[StepInfo]:
+    """Every step, in order, with what its form needs."""
+    return [
+        StepInfo(
+            name=step.name,
+            depends_on=list(step.depends_on),
+            parameters=step.params.model_json_schema(),
+        )
+        for step in steps().values()
+    ]
+
+
+@router.get("/runs")
+async def runs(request: Request, ds: DatasetDep) -> list[RunSummary]:
+    """The runs of the open dataset, oldest first."""
+    workspace: Path | None = request.app.state.workspace
+    paths = await read(request, lambda: list_runs(ds, workspace=workspace))
+    return [_summary(AnalysisRun(path)) for path in paths]
+
+
+@router.post("/runs")
+async def new_run(
+    request: Request, ds: DatasetDep, body: Annotated[NewRun, Body()]
+) -> RunSummary:
+    """Create an empty run."""
+    workspace: Path | None = request.app.state.workspace
+    return _summary(
+        await read(request, lambda: create_run(ds, body.name, workspace=workspace))
+    )
+
+
+@router.get("/runs/{run}")
+async def run_state(request: Request, run: RunDep) -> RunState:
+    """The state of every step of a run."""
+    runner: StepRunner = request.app.state.steps
+    return await read(request, _run_state, run, runner.latest(run.path))
+
+
+@router.post("/runs/{run}/steps/{step}")
+async def start_step(
+    request: Request,
+    ds: DatasetDep,
+    run: RunDep,
+    step: str,
+    body: Annotated[StartStep, Body()],
+) -> JobStatus:
+    """Start a step in a worker process; poll ``GET /api/jobs/{id}`` for it."""
+    chosen = get_step(step)
+    params = _parameters(chosen, body.params)
+    run.check_dataset(ds)
+    run.input_hashes(chosen.depends_on)  # the worker checks again
+    runner: StepRunner = request.app.state.steps
+    job = await read(
+        request,
+        runner.submit,
+        StepRequest(
+            run=run.path,
+            dataset=ds.path,
+            step=step,
+            params=params.model_dump(mode="json"),
+            seed=body.seed,
+            memory_budget_bytes=body.memory_budget_bytes,
+            table=table_of(ds),
+        ),
+    )
+    return step_status(job)
+
+
+@router.get("/runs/{run}/steps/{step}/diagnostics")
+async def step_diagnostics(request: Request, run: RunDep, step: str) -> Diagnostic:
+    """The diagnostic of a finished step."""
+    chosen = get_step(step)
+    run.record(step)
+    found = await read(request, chosen.diagnostics, run)
+    return Diagnostic(data=found.data, flags=found.flags)
+
+
+@router.get("/runs/{run}/steps/{step}/record")
+async def step_record(run: RunDep, step: str) -> StepRecord:
+    """How a step's outputs were made."""
+    return run.record(step)
+
+
+@router.post("/runs/{run}/tables")
+async def upload_table(
+    request: Request, run: RunDep, body: Annotated[Table, Body()]
+) -> TableSaved:
+    """Keep a copy of a sample or region table with the run."""
+    saved = await read(request, run.save_table, body.name, body.text)
+    return TableSaved(name=saved.name)
+
+
+def _summary(run: AnalysisRun) -> RunSummary:
+    return RunSummary(name=run.name, created=run.info.created, path=str(run.path))
+
+
+def _run_state(run: AnalysisRun, jobs: dict[str, StepJob]) -> RunState:
+    return RunState(
+        name=run.name, steps=[_step_state(run, s, jobs.get(s)) for s in steps()]
+    )
+
+
+def _step_state(run: AnalysisRun, step: str, job: StepJob | None) -> StepState:
+    # The job is read first: a step that finishes meanwhile shows as running,
+    # never as not run.
+    state = None if job is None else job.state
+    outputs = run.status(step)
+    record = None if outputs == "not run" else run.record(step)
+    status: Literal["not run", "running", "done", "stale", "failed"] = outputs
+    if state in ACTIVE:
+        status = "running"
+    elif state == "failed":
+        status = "failed"
+    return StepState(
+        name=step,
+        status=status,
+        outputs=None if outputs == "not run" else outputs,
+        flags=[] if record is None else record.flags,
+        finished=None if record is None else record.finished,
+        job=None if job is None else step_status(job),
+    )
+
+
+def _parameters(step: Step, given: dict[str, Any]) -> StepParams:
+    try:
+        return step.params.model_validate(given)
+    except ValidationError as error:
+        problems = [
+            f"{'.'.join(map(str, e['loc'])) or step.name}: {e['msg']}"
+            for e in error.errors()
+        ]
+        raise ValueError("; ".join(problems)) from error

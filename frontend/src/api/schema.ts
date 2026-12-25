@@ -447,9 +447,153 @@ export interface paths {
         post?: never;
         /**
          * Job Cancel
-         * @description Ask a job to stop.
+         * @description Ask a job to stop; it is ``cancelled`` once it has.
          */
         delete: operations["job_cancel_api_jobs__job_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workflow/steps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Workflow Steps
+         * @description Every step, in order, with what its form needs.
+         */
+        get: operations["workflow_steps_api_workflow_steps_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Runs
+         * @description The runs of the open dataset, oldest first.
+         */
+        get: operations["runs_api_runs_get"];
+        put?: never;
+        /**
+         * New Run
+         * @description Create an empty run.
+         */
+        post: operations["new_run_api_runs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Run State
+         * @description The state of every step of a run.
+         */
+        get: operations["run_state_api_runs__run__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/steps/{step}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Step
+         * @description Start a step in a worker process; poll ``GET /api/jobs/{id}`` for it.
+         */
+        post: operations["start_step_api_runs__run__steps__step__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/steps/{step}/diagnostics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Step Diagnostics
+         * @description The diagnostic of a finished step.
+         */
+        get: operations["step_diagnostics_api_runs__run__steps__step__diagnostics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/steps/{step}/record": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Step Record
+         * @description How a step's outputs were made.
+         */
+        get: operations["step_record_api_runs__run__steps__step__record_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/tables": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload Table
+         * @description Keep a copy of a sample or region table with the run.
+         */
+        post: operations["upload_table_api_runs__run__tables_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -624,6 +768,18 @@ export interface components {
             layers: string[];
         };
         /**
+         * Diagnostic
+         * @description What a step's diagnostic shows.
+         */
+        Diagnostic: {
+            /** Data */
+            data: {
+                [key: string]: unknown;
+            };
+            /** Flags */
+            flags: components["schemas"]["Flag"][];
+        };
+        /**
          * EmbeddingState
          * @description The embedding view.
          */
@@ -678,6 +834,26 @@ export interface components {
             edges: number[][];
             /** Counts */
             counts: number[][][];
+        };
+        /**
+         * Flag
+         * @description Advice from a diagnostic. It never blocks a step or claims validity.
+         *
+         *     Attributes:
+         *         code: Short identifier, the same whatever the data.
+         *         level: How much attention it asks for.
+         *         message: What was seen, in plain words.
+         */
+        Flag: {
+            /** Code */
+            code: string;
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "info" | "warning";
+            /** Message */
+            message: string;
         };
         /**
          * Gene
@@ -756,7 +932,10 @@ export interface components {
         };
         /**
          * JobStatus
-         * @description A job's state and progress; ``result`` is set once it is done.
+         * @description A job's state and progress.
+         *
+         *     ``result`` is set once a ranking is done; ``log`` holds a workflow step's
+         *     last lines.
          */
         JobStatus: {
             /** Id */
@@ -772,7 +951,20 @@ export interface components {
             message: string;
             /** Error */
             error: string | null;
-            result: components["schemas"]["Ranking"] | null;
+            result?: components["schemas"]["Ranking"] | null;
+            /**
+             * Log
+             * @default []
+             */
+            log: string[];
+        };
+        /**
+         * NewRun
+         * @description The name of a run to create.
+         */
+        NewRun: {
+            /** Name */
+            name: string;
         };
         /**
          * RankRequest
@@ -826,6 +1018,31 @@ export interface components {
              * @default Exploratory ranking. Cells are not independent replicates, so these numbers are not evidence of differential expression.
              */
             caveat: string;
+        };
+        /**
+         * RunState
+         * @description A run and the state of every step.
+         */
+        RunState: {
+            /** Name */
+            name: string;
+            /** Steps */
+            steps: components["schemas"]["StepState"][];
+        };
+        /**
+         * RunSummary
+         * @description One run of the open dataset.
+         */
+        RunSummary: {
+            /** Name */
+            name: string;
+            /**
+             * Created
+             * Format: date-time
+             */
+            created: string;
+            /** Path */
+            path: string;
         };
         /**
          * SampleInfo
@@ -925,6 +1142,135 @@ export interface components {
             /** Image Opacity */
             image_opacity: number;
         };
+        /**
+         * StartStep
+         * @description Parameters that differ from their defaults, and the seed.
+         */
+        StartStep: {
+            /**
+             * Params
+             * @default {}
+             */
+            params: {
+                [key: string]: unknown;
+            };
+            /**
+             * Seed
+             * @default 0
+             */
+            seed: number;
+            /**
+             * Memory Budget Bytes
+             * @default 4294967296
+             */
+            memory_budget_bytes: number;
+        };
+        /**
+         * StepInfo
+         * @description A workflow step: what it needs, and the JSON schema of its parameters.
+         */
+        StepInfo: {
+            /** Name */
+            name: string;
+            /** Depends On */
+            depends_on: string[];
+            /** Parameters */
+            parameters: {
+                [key: string]: unknown;
+            };
+        };
+        /**
+         * StepRecord
+         * @description How a step's outputs were made.
+         *
+         *     Attributes:
+         *         step: The step's name.
+         *         method: The method chosen, or the step's name when it has only one.
+         *         parameters: Every parameter, defaults included.
+         *         seed: The seed given to the step.
+         *         versions: Version by package; None for one that is not installed.
+         *         started: Start time, UTC.
+         *         finished: End time, UTC.
+         *         inputs: Hash of the record of each step this one read.
+         *         flags: What the diagnostic advised.
+         */
+        StepRecord: {
+            /** Step */
+            step: string;
+            /** Method */
+            method: string;
+            /** Parameters */
+            parameters: {
+                [key: string]: unknown;
+            };
+            /** Seed */
+            seed: number;
+            /** Versions */
+            versions: {
+                [key: string]: string | null;
+            };
+            /**
+             * Started
+             * Format: date-time
+             */
+            started: string;
+            /**
+             * Finished
+             * Format: date-time
+             */
+            finished: string;
+            /** Inputs */
+            inputs: {
+                [key: string]: string;
+            };
+            /** Flags */
+            flags: components["schemas"]["Flag"][];
+        };
+        /**
+         * StepState
+         * @description How a step stands.
+         *
+         *     ``outputs`` says whether there are outputs to show, which there can be
+         *     while the step is ``running`` again or after a rerun ``failed``.
+         */
+        StepState: {
+            /** Name */
+            name: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "not run" | "running" | "done" | "stale" | "failed";
+            /** Outputs */
+            outputs: ("done" | "stale") | null;
+            /** Flags */
+            flags: components["schemas"]["Flag"][];
+            /** Finished */
+            finished: string | null;
+            /** @description The step's last job since launch. */
+            job: components["schemas"]["JobStatus"] | null;
+        };
+        /**
+         * Table
+         * @description A table to keep with the run.
+         */
+        Table: {
+            /**
+             * Name
+             * @description File name, ending in .csv or .tsv.
+             */
+            name: string;
+            /** Text */
+            text: string;
+        };
+        /**
+         * TableSaved
+         * @description The name a table was saved under.
+         */
+        TableSaved: {
+            /** Name */
+            name: string;
+        };
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -969,7 +1315,10 @@ export interface operations {
     };
     dataset_info_api_dataset_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Add this run's columns and embeddings. */
+                run?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -985,11 +1334,23 @@ export interface operations {
                     "application/json": components["schemas"]["DatasetInfo"];
                 };
             };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
         };
     };
     obs_column_api_obs__name__get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Add this run's columns and embeddings. */
+                run?: string | null;
+            };
             header?: never;
             path: {
                 name: string;
@@ -1022,7 +1383,10 @@ export interface operations {
     };
     obs_categories_api_obs__name__categories_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Add this run's columns and embeddings. */
+                run?: string | null;
+            };
             header?: never;
             path: {
                 name: string;
@@ -1106,7 +1470,10 @@ export interface operations {
     };
     embedding_api_embeddings__name__get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Add this run's columns and embeddings. */
+                run?: string | null;
+            };
             header?: never;
             path: {
                 name: string;
@@ -1369,7 +1736,10 @@ export interface operations {
     };
     select_api_select_post: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Add this run's columns and embeddings. */
+                run?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -1530,7 +1900,10 @@ export interface operations {
     };
     summary_composition_api_summaries_composition_post: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Add this run's columns and embeddings. */
+                run?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -1563,7 +1936,10 @@ export interface operations {
     };
     summary_expression_api_summaries_expression_post: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Add this run's columns and embeddings. */
+                run?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -1676,6 +2052,245 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    workflow_steps_api_workflow_steps_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepInfo"][];
+                };
+            };
+        };
+    };
+    runs_api_runs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunSummary"][];
+                };
+            };
+        };
+    };
+    new_run_api_runs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewRun"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_state_api_runs__run__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_step_api_runs__run__steps__step__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                step: string;
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartStep"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    step_diagnostics_api_runs__run__steps__step__diagnostics_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                step: string;
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Diagnostic"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    step_record_api_runs__run__steps__step__record_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                step: string;
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepRecord"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_table_api_runs__run__tables_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Table"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TableSaved"];
                 };
             };
             /** @description Validation Error */

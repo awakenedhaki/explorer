@@ -4245,6 +4245,7 @@ source = { editable = "backend" }
 dependencies = [
     { name = "anndata" },
     { name = "fastapi" },
+    { name = "filelock" },
     { name = "h5py" },
     { name = "numpy" },
     { name = "pandas" },
@@ -4287,6 +4288,7 @@ docs = [
 requires-dist = [
     { name = "anndata" },
     { name = "fastapi" },
+    { name = "filelock", specifier = ">=3.20" },
     { name = "h5py" },
     { name = "numpy" },
     { name = "pandas" },

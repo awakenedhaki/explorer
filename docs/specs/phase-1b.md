@@ -121,6 +121,40 @@ Branch `p1b/01-analysis-store-jobs`. Depends on P1-15. Covers WF-F24, WF-F25, WF
 
 **Done when.** A dummy step runs, cancels and records from both the interface and the Python API, and the source checksum is unchanged.
 
+As built (P1B-01), in parts, because the whole is well over 600 lines:
+
+1. The store: runs, the step contract, records, stale marks, `noop`.
+2. The overlay, worker processes and `tessellum.workflow.api`.
+3. The routes.
+4. The interface.
+
+Part 1:
+
+- A step writes through `context.out`, so it can only reach its own temporary folder; `context.run` is for reading. There is no `check_cancelled`, because cancelling ends the worker process.
+- Stale marks are not stored. Each record holds the hash of the records it was made from, and a step is stale when one no longer matches, or is itself stale. Nothing can be left half marked.
+- One step at a time per run is enforced by a lock file, which the operating system releases if a process dies. It also holds between two copies of the app, and between the app and a notebook. This adds the dependency `filelock`.
+- A step cannot start on a missing or stale input.
+- A step interrupted while replacing its outputs gets its previous ones back when the run is next opened.
+- `noop` is available only when `TESSELLUM_TEST_STEPS` is set.
+- Records name `igraph`, not `python-igraph`: the package was renamed, and the old name is no longer installed with it.
+
+Part 2:
+
+- Progress and log lines travel through one pipe per job rather than a shared queue: ending a process while it writes can break a shared queue for every other job, but not a pipe of its own.
+- A job is `cancelled` only once its process is gone and its folder removed, so the step can be started again at once.
+- Library warnings and log messages from the worker appear in the job's last 50 lines. A process that dies by itself, as when memory runs out, is reported as `failed` with its exit code.
+- Outputs are added to the overlay as each step finishes. An output that shares a name with a source column is shown as `name (step)`, so neither is hidden.
+- `api.run_step(run, step, params)` runs any step in the current process; Ctrl+C cancels it. Each later step adds a function of its own on top.
+- An unknown parameter is an error, not ignored, and a run records which SpatialData table it is for.
+
+Part 3:
+
+- The overlay is chosen per request with `?run=<name>`, on the routes that read columns or embeddings. The server keeps no "current run", so two browser tabs can look at two runs. Without it, every route answers as before.
+- A step's state has both `status` and `outputs`, because earlier outputs stay in place while a step runs again or after a rerun fails.
+- Errors: 404 for no such run or step, 409 for a name in use or a step already running, 422 for a parameter or an input that will not do, naming the parameter.
+- An uploaded table is never replaced by a different one of the same name, because a record may refer to it.
+- Query options for diagnostics are left to the first step that needs them (P1B-08), since the step contract has none.
+
 ### P1B-02 R reference outputs
 
 Branch `p1b/02-r-reference-outputs`. Depends on P1-02. Covers WF-N2, WF-N3. Needs you to run R.

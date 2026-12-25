@@ -9,10 +9,12 @@ from collections.abc import Callable
 from typing import Annotated
 
 import numpy as np
-from fastapi import Depends, HTTPException, Request, Response
+from fastapi import Depends, HTTPException, Query, Request, Response
 from starlette.concurrency import run_in_threadpool
 
 from tessellum.data.dataset import Dataset
+from tessellum.workflow.overlay import overlay
+from tessellum.workflow.run import AnalysisRun, run_path
 
 CACHE_SIZE = 32
 
@@ -55,6 +57,51 @@ def dataset(request: Request) -> Dataset:
 
 DatasetDep = Annotated[Dataset, Depends(dataset)]
 """Route parameter type that receives the open dataset."""
+
+
+def analysis_run(run: str, request: Request, ds: DatasetDep) -> AnalysisRun:
+    """Return a run of the open dataset by name.
+
+    Args:
+        run: The run's name.
+        request: The request.
+        ds: The open dataset.
+
+    Returns:
+        The run.
+
+    Raises:
+        FileNotFoundError: If there is no such run.
+    """
+    return AnalysisRun(run_path(ds, run, request.app.state.workspace))
+
+
+RunDep = Annotated[AnalysisRun, Depends(analysis_run)]
+"""Route parameter type that receives the run named in the path."""
+
+
+def view(
+    request: Request,
+    ds: DatasetDep,
+    run: Annotated[
+        str | None, Query(description="Add this run's columns and embeddings.")
+    ] = None,
+) -> Dataset:
+    """Return the open dataset, with a run's outputs when one is named.
+
+    Args:
+        request: The request.
+        ds: The open dataset.
+        run: The run's name.
+
+    Returns:
+        The dataset or its overlay.
+    """
+    return ds if run is None else overlay(ds, analysis_run(run, request, ds))
+
+
+ViewDep = Annotated[Dataset, Depends(view)]
+"""Route parameter type for routes that read columns or embeddings."""
 
 
 async def read[T](request: Request, fn: Callable[..., T], *args: object) -> T:

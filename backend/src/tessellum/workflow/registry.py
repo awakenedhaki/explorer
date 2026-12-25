@@ -1,0 +1,45 @@
+"""The workflow's steps, in order."""
+
+from __future__ import annotations
+
+import os
+
+from tessellum.workflow.step import Step
+
+TEST_STEPS_VARIABLE = "TESSELLUM_TEST_STEPS"
+
+STEPS: tuple[Step, ...] = ()
+"""Every step users see; each depends only on steps before it."""
+
+
+def steps() -> dict[str, Step]:
+    """Return the available steps.
+
+    Returns:
+        Step by name, in workflow order. With ``TESSELLUM_TEST_STEPS`` set,
+        the test step comes first.
+    """
+    available = STEPS
+    if os.environ.get(TEST_STEPS_VARIABLE):
+        from tessellum.workflow.steps.noop import NOOP
+
+        available = (NOOP, *STEPS)
+    return {step.name: step for step in available}
+
+
+def get_step(name: str) -> Step:
+    """Return one step.
+
+    Args:
+        name: The step's name.
+
+    Returns:
+        The step.
+
+    Raises:
+        KeyError: If there is no such step.
+    """
+    found = steps()
+    if name not in found:
+        raise KeyError(f"no workflow step {name!r}")
+    return found[name]

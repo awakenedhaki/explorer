@@ -7,6 +7,7 @@ import socket
 import threading
 import time
 import webbrowser
+from pathlib import Path
 
 import uvicorn
 
@@ -69,6 +70,7 @@ def serve(
     open_browser: bool = True,
     host: str = HOST,
     token: str | None = None,
+    workspace: Path | None = None,
 ) -> None:
     """Serve a dataset until interrupted.
 
@@ -79,13 +81,17 @@ def serve(
         host: Address to bind; only ``127.0.0.1`` is allowed.
         token: A fixed token, for development and tests; a new random one
             when ``None``.
+        workspace: Folder for analysis runs; the user data directory when None.
     """
     check_host(host)
     token = token or make_token()
     port = port or free_port()
     server = uvicorn.Server(
         uvicorn.Config(
-            create_app(dataset, token), host=host, port=port, log_level="warning"
+            create_app(dataset, token, workspace=workspace),
+            host=host,
+            port=port,
+            log_level="warning",
         )
     )
     url = launch_url(port, token)
