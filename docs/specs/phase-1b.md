@@ -479,6 +479,18 @@ Branch `p1b/11-pseudobulk-de`. Depends on P1B-10. Covers WF-F10 to WF-F14.
 
 **Done when.** Results equal direct PyDESeq2, and flags fire on the bad cases only.
 
+**As built (P1B-11).**
+
+- The histogram, and so its checks, has only genes with a mean count of 5 or more (`checks.min_mean`; 0 for every gene, as first specified). With every gene, "rise toward 1" fired on 7 of 8 groups of the fixture, whose design is sound, because genes with hardly any counts have p-values near 1. Every gene is still tested and reported.
+- "Few genes" counts the genes in the histogram.
+- On simulated data with a hidden batch, the checks raised a flag in 1 of 8 runs with every gene and in none with the default. The guide says so, and points to the sample PCA.
+- `covariate_type` says whether a covariate is categories (default) or a number. A batch written as 1, 2, 3 would otherwise be fitted as a slope.
+- Also refused: a sample with cells of two conditions, a covariate that varies within a sample or is the same in all, and a design with as many effects as samples.
+- One flag per kind of finding names its groups. A group that is not tested does not stop the others.
+- Options also cover `alpha`, outlier handling and shrinkage; the defaults are PyDESeq2's.
+- PyDESeq2 fits genes in up to 8 processes. They are ended with the step. A worker now leads its own process group, so that cancelling ends them too; on Windows they end after some idle minutes. The desktop app (Phase 3) must check that these processes start in a frozen build.
+- Measured on the reference machine with 1 million cells, 20,000 genes, 6 samples and 8 groups: 100 s, of which 51 s to add up counts and about 6 s for each group; 3.4 GiB with the helper processes.
+
 ### P1B-12 Regions from GeoJSON
 
 Branch `p1b/12-regions-geojson`. Depends on P1B-01 and P1-09; can run in parallel with P1B-04 to P1B-11. Covers WF-F16 to WF-F19, and the stored-transform part of WF-F20.

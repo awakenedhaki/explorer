@@ -22,10 +22,11 @@ interface JsonSchema {
   minItems?: number;
   maxItems?: number;
   widget?: string;
+  level_of?: string;
 }
 
 export type Widget =
-  'table' | 'table-column' | 'cell-column' | 'layer' | 'cell-set' | 'group-labels';
+  'table' | 'table-column' | 'cell-column' | 'layer' | 'cell-set' | 'group-labels' | 'column-level';
 
 type Kind =
   | { kind: 'number' | 'integer'; min?: number; max?: number }
@@ -42,6 +43,8 @@ export type Field = Kind & {
   nullable: boolean;
   /** What the value names, so that it can be chosen from a list. */
   widget?: Widget;
+  /** For `column-level`: the field beside it that names the cell column. */
+  levelOf?: string;
   /** What a new form, or a new item of a list, starts with. */
   initial: unknown;
 };
@@ -73,6 +76,7 @@ function field(name: string, schema: JsonSchema, defs: Defs): Field {
     help: schema.description ?? type.description ?? '',
     nullable,
     widget: schema.widget as Widget | undefined,
+    levelOf: schema.level_of,
     initial: 'default' in schema ? schema.default : nullable ? null : empty(kind),
   };
 }

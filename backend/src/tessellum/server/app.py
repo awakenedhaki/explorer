@@ -21,6 +21,7 @@ from tessellum.server.deps import (
 )
 from tessellum.server.routes import (
     cells,
+    de,
     genes,
     images,
     meta,
@@ -92,6 +93,7 @@ def create_app(
         session.router,
         summaries.router,
         workflow.router,
+        de.router,
     )
     for router in routers:
         app.include_router(router, prefix="/api", dependencies=secured)

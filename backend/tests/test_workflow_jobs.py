@@ -99,6 +99,30 @@ def test_a_killed_worker_leaves_nothing(runner: StepRunner, run: AnalysisRun) ->
     assert folders(run) == []
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="uses process groups")
+def test_cancelling_ends_the_processes_that_a_library_started(
+    runner: StepRunner, run: AnalysisRun
+) -> None:
+    api.qc(run)
+    params = {
+        "group_column": "cluster",
+        "sample_column": "sample",
+        "condition_column": "condition",
+        "reference": "control",
+        "test": "treated",
+    }
+    request = StepRequest(run.path, Path(run.info.dataset_path), "de", params)
+    job = runner.submit(request)
+    wait_for(lambda: job.message.startswith("Testing c1"))
+    helpers = psutil.Process(job.process.pid).children(recursive=True)
+    assert helpers  # PyDESeq2's
+    runner.cancel(job.id)
+    assert job.finished.wait(5)
+    _, alive = psutil.wait_procs(helpers, timeout=5)
+    assert not alive
+    assert run.status("de") == "not run"
+
+
 def test_an_error_is_reported_with_its_log(
     runner: StepRunner, run: AnalysisRun
 ) -> None:

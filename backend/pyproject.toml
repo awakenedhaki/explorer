@@ -29,6 +29,7 @@ dependencies = [
     "pandas",
     "pillow>=11",
     "platformdirs",
+    "pydeseq2",
     "scanpy>=1.12",
     "scikit-learn",
     "scipy",

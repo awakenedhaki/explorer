@@ -333,3 +333,56 @@ test('clusters are given labels, and each change is kept', async ({ page }) => {
   await expect(history.getByRole('row').nth(1)).toContainText('Glia');
   await expect(history.getByRole('row').nth(1)).toContainText('Astrocytes');
 });
+
+test('conditions are compared by sample, with what to doubt', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1440, height: 1600 });
+  await page.goto(`${server.url}/?token=${TOKEN}`);
+  await page.getByRole('tab', { name: 'Workflow' }).click();
+  await choose(page, '#run-picker', 'first');
+  await page.getByRole('button', { name: /^Differential expression/ }).click();
+  await choose(page, '#step-de-group_column', 'cluster');
+  await choose(page, '#step-de-sample_column', 'sample');
+  await choose(page, '#step-de-condition_column', 'condition');
+  await choose(page, '#step-de-reference', 'control');
+  await choose(page, '#step-de-test', 'treated');
+  const groups = page.locator('.workflow-step:visible').getByLabel('Add to group to test');
+  for (const [i, name] of ['c2', 'c0'].entries()) {
+    await groups.click();
+    await choose(page, `#step-de-groups-${i}`, name);
+  }
+  await page.getByRole('button', { name: 'Run', exact: true }).click();
+  const report = page.getByTestId('de-report');
+  await expect(report).toContainText('treated against control', { timeout: 60_000 });
+  await expect(report).toContainText('does not prove the design is valid');
+  await expect(report.getByTestId('p-values')).toBeVisible();
+  await expect(report.getByRole('row')).toHaveCount(21);
+  await report.locator('tbody button').first().click();
+  await checkPanel(page);
+  await report.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: 'test-results/de.png' });
+
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    report.getByRole('button', { name: 'Download CSV' }).click(),
+  ]);
+  expect(download.suggestedFilename()).toBe('de cluster c2 treated.csv');
+
+  await report.getByRole('button', { name: 'Show plots' }).click();
+  const window = page.getByTestId('de-details');
+  await expect(window.getByTestId('gene-scatter')).toHaveCount(2);
+  await expect(window.getByTestId('sample-pca').locator('circle')).toHaveCount(6);
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+  const { violations } = await new AxeBuilder({ page }).include('.cluster-details').analyze();
+  expect(violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
+  await page.screenshot({ path: 'test-results/de-details.png' });
+  await window.getByRole('button', { name: 'Close' }).click();
+
+  // Each sample is a condition's only one: no group can be tested.
+  await choose(page, '#step-de-condition_column', 'sample');
+  await expect(page.getByText('sample has no control.')).toBeVisible();
+  await choose(page, '#step-de-reference', 's1');
+  await choose(page, '#step-de-test', 's4');
+  await page.getByRole('button', { name: 'Run again' }).click();
+  await expect(report).toContainText('the reference level has 1 sample with enough cells');
+});

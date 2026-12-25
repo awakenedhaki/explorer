@@ -645,6 +645,68 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run}/de": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Results
+         * @description The genes of one group with the lowest p-values.
+         */
+        get: operations["results_api_runs__run__de_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/de/genes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Genes
+         * @description Every gene of one group, for its plots.
+         */
+        get: operations["genes_api_runs__run__de_genes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/de.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Results Csv
+         * @description Every gene of one group, as a CSV file, by p-value.
+         *
+         *     The first lines, each after a ``#``, give the design and the samples.
+         */
+        get: operations["results_csv_api_runs__run__de_csv_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -821,6 +883,46 @@ export interface components {
             samples: string[];
             /** Layers */
             layers: string[];
+        };
+        /**
+         * DeGenes
+         * @description What the MA and dispersion plots show, a value per gene in each list.
+         */
+        DeGenes: {
+            /** Gene */
+            gene: string[];
+            /** Base Mean */
+            base_mean: number[];
+            /** Log2 Fold Change */
+            log2_fold_change: (number | null)[];
+            /** P Adjusted */
+            p_adjusted: (number | null)[];
+            /** Genewise */
+            genewise: (number | null)[];
+            /** Fitted */
+            fitted: (number | null)[];
+            /** Final */
+            final: (number | null)[];
+        };
+        /**
+         * DeRow
+         * @description The test of one gene. None where PyDESeq2 gives no value.
+         */
+        DeRow: {
+            /** Gene */
+            gene: string;
+            /** Base Mean */
+            base_mean: number;
+            /** Log2 Fold Change */
+            log2_fold_change: number | null;
+            /** Lfc Se */
+            lfc_se: number | null;
+            /** Stat */
+            stat: number | null;
+            /** P Value */
+            p_value: number | null;
+            /** P Adjusted */
+            p_adjusted: number | null;
         };
         /**
          * Diagnostic
@@ -2484,6 +2586,104 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["TableInfo"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    results_api_runs__run__de_get: {
+        parameters: {
+            query: {
+                group: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeRow"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    genes_api_runs__run__de_genes_get: {
+        parameters: {
+            query: {
+                group: string;
+            };
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeGenes"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    results_csv_api_runs__run__de_csv_get: {
+        parameters: {
+            query: {
+                group: string;
+            };
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

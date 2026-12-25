@@ -14,6 +14,7 @@ import type { ReactNode } from 'react';
 import type { CellSet, TableInfo } from '../api/client';
 import type { Field } from '../lib/schema';
 import { GroupLabels, type LabelsOfGroups } from './GroupLabels';
+import { LevelPicker } from './LevelPicker';
 
 /** What parameters that name something can choose from. */
 export interface Choices {
@@ -111,6 +112,20 @@ function Input({ id, field, value, beside, choices, disabled, onChange }: InputP
         itemToString={show}
         selectedItem={chosen}
         onChange={({ selectedItem }) => pick(selectedItem as string | null)}
+      />
+    );
+  }
+  if (field.widget === 'column-level') {
+    const column = beside[field.levelOf ?? ''];
+    return (
+      <LevelPicker
+        id={id}
+        title={title}
+        help={field.help}
+        column={typeof column === 'string' ? column : null}
+        value={value as string | null}
+        disabled={disabled}
+        onChange={onChange}
       />
     );
   }
