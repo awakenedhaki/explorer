@@ -27,6 +27,11 @@ from tessellum.workflow.run import AnalysisRun, StepRecord
 from tessellum.workflow.step import MEMORY_BUDGET
 from tessellum.workflow.steps.clustering import ClusteringParams
 from tessellum.workflow.steps.features import FeaturesParams
+from tessellum.workflow.steps.labels import (
+    GroupLabels,
+    LabelledCells,
+    LabelsManualParams,
+)
 from tessellum.workflow.steps.markers import MarkersParams, marker_table
 from tessellum.workflow.steps.neighbours import NeighboursParams
 from tessellum.workflow.steps.normalise import NormaliseParams
@@ -47,6 +52,9 @@ __all__ = [
     "ClusteringParams",
     "FeaturesParams",
     "GeneList",
+    "GroupLabels",
+    "LabelledCells",
+    "LabelsManualParams",
     "MarkersParams",
     "NeighboursParams",
     "NormaliseParams",
@@ -59,6 +67,7 @@ __all__ = [
     "clustering",
     "create_run",
     "features",
+    "labels_manual",
     "marker_table",
     "markers",
     "neighbours",
@@ -352,6 +361,24 @@ def markers(run: AnalysisRun, params: MarkersParams, *, seed: int = 0) -> StepRe
             or out of date.
     """
     return run_step(run, "markers", params.model_dump(), seed=seed)
+
+
+def labels_manual(run: AnalysisRun, params: LabelsManualParams) -> StepRecord:
+    """Name the cells of each group. The changes since the last time are kept.
+
+    Args:
+        run: The run, with quality control done.
+        params: A label for each group, and for any saved selections.
+
+    Returns:
+        The step's record.
+
+    Raises:
+        KeyError: If there is no such column.
+        ValueError: If no label is given, a group does not exist, or an earlier
+            step is missing or out of date.
+    """
+    return run_step(run, "labels_manual", params.model_dump())
 
 
 def cell_set(run: AnalysisRun, name: str, cells: np.ndarray) -> CellSet:
