@@ -13,6 +13,7 @@ import type { ReactNode } from 'react';
 
 import type { CellSet, TableInfo } from '../api/client';
 import type { Field } from '../lib/schema';
+import { GroupLabels, type LabelsOfGroups } from './GroupLabels';
 
 /** What parameters that name something can choose from. */
 export interface Choices {
@@ -113,6 +114,19 @@ function Input({ id, field, value, beside, choices, disabled, onChange }: InputP
       />
     );
   }
+  if (field.widget === 'group-labels') {
+    return (
+      <Group title={title} help={field.help}>
+        <GroupLabels
+          id={id}
+          columns={choices.cellColumns}
+          value={value as LabelsOfGroups}
+          disabled={disabled}
+          onChange={onChange}
+        />
+      </Group>
+    );
+  }
   switch (field.kind) {
     case 'number':
     case 'integer':
@@ -141,7 +155,7 @@ function Input({ id, field, value, beside, choices, disabled, onChange }: InputP
           'table-column': table?.columns ?? [],
           'cell-column': choices.cellColumns,
           layer: choices.layers,
-        }[field.widget];
+        }[field.widget as 'table' | 'table-column' | 'cell-column' | 'layer'];
         const picker = (
           <Dropdown
             id={id}

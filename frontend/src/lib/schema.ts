@@ -24,7 +24,8 @@ interface JsonSchema {
   widget?: string;
 }
 
-export type Widget = 'table' | 'table-column' | 'cell-column' | 'layer' | 'cell-set';
+export type Widget =
+  'table' | 'table-column' | 'cell-column' | 'layer' | 'cell-set' | 'group-labels';
 
 type Kind =
   | { kind: 'number' | 'integer'; min?: number; max?: number }

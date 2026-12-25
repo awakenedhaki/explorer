@@ -24,6 +24,8 @@ All notable changes to this project are recorded here. The format follows
   links between clusters, neighbourhood purity and the samples in each cluster.
 - Marker genes of each cluster by effect size, equal to scran's, with a table, a
   dot plot and a heatmap. There are no p-values.
+- Cell labels given to clusters or selections beside their marker genes, with the
+  time of every change.
 - `tessellum launch --workspace` chooses the folder analysis runs are kept in.
 
 ## [0.1.0] - 2026-12-24

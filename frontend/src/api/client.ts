@@ -250,6 +250,19 @@ export async function fetchDiagnostic(run: string, step: string): Promise<unknow
   return data.data;
 }
 
+/** The groups of a categorical cell column, and the cells in each. */
+export async function fetchGroups(
+  column: string,
+  run: string | null,
+): Promise<{ name: string; cells: number }[]> {
+  const { data, error, response } = await api.POST('/api/summaries/composition', {
+    params: { query: runQuery(run) },
+    body: { column, cells: [] },
+  });
+  if (data === undefined) fail(response, error);
+  return data.categories.map((name, i) => ({ name, cells: data.total[i] ?? 0 }));
+}
+
 type MarkerQuery = NonNullable<paths['/api/runs/{run}/markers']['get']['parameters']['query']>;
 export type MarkerEffect = NonNullable<MarkerQuery['effect']>;
 export type MarkerSummary = NonNullable<MarkerQuery['summary']>;

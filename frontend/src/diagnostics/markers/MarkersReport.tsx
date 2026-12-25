@@ -18,7 +18,7 @@ import { useWorkflow } from '../../state/workflow';
 export interface MarkersData {
   facts: { column: string; groups: string[]; cells: number[] };
   /** The top genes of every group, in every group: groups by genes. */
-  top: { genes: string[]; mean: number[][]; fraction: number[][] };
+  top: { genes: string[]; mean: number[][]; fraction: number[][]; by_group?: string[][] };
 }
 
 const SHOWN = 20;

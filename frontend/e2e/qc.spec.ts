@@ -105,7 +105,9 @@ test('passing cells are normalised, and variable genes selected', async ({ page 
 
   const normalise = page.getByRole('button', { name: /^Normalisation/ });
   await normalise.click();
-  await expect(page.getByText('Uses: Quality control.')).toBeVisible();
+  await expect(
+    page.locator('.workflow-step:visible').getByText('Uses: Quality control.'),
+  ).toBeVisible();
   await choose(page, '#step-normalise-method', 'pearson_residuals');
   await page.getByRole('button', { name: 'Run', exact: true }).first().click();
   const sizes = page.getByTestId('normalise-report');
@@ -284,4 +286,50 @@ test('markers rank the genes of each cluster by effect size', async ({ page }) =
   await window.getByRole('button', { name: 'Close' }).click();
   await page.getByRole('tab', { name: 'View' }).click();
   await expect(page.getByText(name).first()).toBeVisible();
+});
+
+test('clusters are given labels, and each change is kept', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 1440, height: 1600 });
+  await page.goto(`${server.url}/?token=${TOKEN}`);
+  await page.getByRole('tab', { name: 'Workflow' }).click();
+  await choose(page, '#run-picker', 'first');
+  await page.getByRole('button', { name: /^Cell labels/ }).click();
+  await choose(page, '#step-labels_manual-groups-column', 'leiden_r0.5');
+  await page.getByRole('button', { name: 'Edit labels' }).click();
+  const window = page.getByTestId('edit-labels');
+  await expect(window.getByTestId('dot-plot')).toBeVisible();
+  await expect(window.locator('td.markers').first()).toContainText('GENE');
+  await window.getByLabel('Label of group 0', { exact: true }).fill('Neurons');
+  await window.getByLabel('Label of group 1', { exact: true }).fill('Glia');
+  await window.getByLabel('Label of group 2', { exact: true }).fill('Neurons');
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+  const { violations } = await new AxeBuilder({ page }).include('.cluster-details').analyze();
+  expect(violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
+  await page.screenshot({ path: 'test-results/edit-labels.png' });
+  await window.getByRole('button', { name: 'Close' }).click();
+  await expect(page.getByText('3 groups have a label.')).toBeVisible();
+  await page.getByRole('button', { name: 'Run', exact: true }).click();
+
+  const report = page.getByTestId('labels-report');
+  await expect(report.getByRole('row', { name: /^Neurons/ })).toContainText('0, 2');
+  await report.getByRole('button', { name: 'Colour cells' }).click();
+
+  // Another column has other groups, so it starts without labels.
+  await choose(page, '#step-labels_manual-groups-column', 'leiden_r1');
+  await expect(page.getByText('No group has a label.')).toBeVisible();
+  await choose(page, '#step-labels_manual-groups-column', 'leiden_r0.5');
+  await expect(page.getByText('3 groups have a label.')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Edit labels' }).click();
+  await window.getByLabel('Label of group 1', { exact: true }).fill('Astrocytes');
+  await window.getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('button', { name: 'Run again' }).click();
+  await expect(report.getByRole('row', { name: /^Astrocytes/ })).toBeVisible();
+  await checkPanel(page);
+  await page.screenshot({ path: 'test-results/labels.png' });
+  await report.getByRole('button', { name: 'Show 4 changes' }).click();
+  const history = page.getByTestId('label-history');
+  await expect(history.getByRole('row').nth(1)).toContainText('Glia');
+  await expect(history.getByRole('row').nth(1)).toContainText('Astrocytes');
 });
