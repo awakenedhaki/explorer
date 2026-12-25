@@ -472,11 +472,14 @@ def _histogram(metric: _Metric, samples: CellKeys) -> dict[str, Any]:
 
 def _density(
     counts: np.ndarray, genes: np.ndarray, percent_mt: np.ndarray
-) -> dict[str, Any]:
-    """Bin counts against genes, with the median mitochondrial percentage."""
+) -> dict[str, Any] | None:
+    """Bin counts against genes, with the median mitochondrial percentage.
+
+    None when no cell has counts.
+    """
     known = np.flatnonzero(counts > 0)
     if len(known) == 0:
-        return {}
+        return None
     x, y = np.log10(1 + counts[known]), np.log10(1 + genes[known])
     x_range, y_range = _range(x), _range(y)
     flat = _bins(y, *y_range, DENSITY_BINS) * DENSITY_BINS

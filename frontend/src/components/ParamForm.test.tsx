@@ -1,6 +1,6 @@
 import { act, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import schema from '../lib/fixtures/parameters.schema.json';
 import { formFields, initialValues } from '../lib/schema';
@@ -109,4 +109,46 @@ it('turns an optional group on and off', () => {
   expect(values.other_limits).toEqual({ low: 0.5, high: null });
   act(() => use().click());
   expect(values.other_limits).toBeNull();
+});
+
+it('gives a saved selection as its name and cells', async () => {
+  const [field] = formFields({
+    properties: {
+      keep: {
+        anyOf: [{ $ref: '#/$defs/CellSet' }, { type: 'null' }],
+        default: null,
+        description: 'Kept.',
+        widget: 'cell-set',
+      },
+    },
+    $defs: { CellSet: { type: 'object', properties: { name: { type: 'string' } } } },
+  });
+  const changed = vi.fn();
+  Element.prototype.scrollIntoView = vi.fn(); // jsdom has none
+  const choices = {
+    tables: [],
+    cellColumns: [],
+    layers: [],
+    cellSets: ['rare'],
+    cellSet: (name: string) => Promise.resolve({ name, cells: 'abc' }),
+    upload: () => Promise.resolve(null),
+  };
+  act(() =>
+    root.render(
+      <ParamForm
+        id="s"
+        fields={field ? [field] : []}
+        // A set the step ran with, which is not saved any more.
+        values={{ keep: { name: 'old', cells: 'xyz' } }}
+        choices={choices}
+        onChange={changed}
+      />,
+    ),
+  );
+  expect(host.querySelector('#s-keep')?.textContent).toContain('old');
+  act(() => find<HTMLElement>('[role=combobox]').click());
+  const options = [...host.querySelectorAll<HTMLElement>('[role=option]')];
+  expect(options.map((o) => o.textContent)).toEqual(['(none)', 'old', 'rare']);
+  await act(async () => options[2]?.click());
+  expect(changed).toHaveBeenCalledWith({ keep: { name: 'rare', cells: 'abc' } });
 });

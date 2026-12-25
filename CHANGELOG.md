@@ -12,6 +12,8 @@ All notable changes to this project are recorded here. The format follows
   cancelled, and a record of how each result was made.
 - Sample metadata: give each cell its sample's condition, donor or batch from a
   CSV or TSV table, with a report of what did not match.
+- Quality control: counts, genes detected and mitochondrial percentage of every
+  cell, thresholds per sample, and a report of which cells fail and why.
 - `tessellum launch --workspace` chooses the folder analysis runs are kept in.
 
 ## [0.1.0] - 2026-12-24

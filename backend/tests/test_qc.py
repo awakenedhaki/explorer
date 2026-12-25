@@ -207,6 +207,13 @@ def test_a_cell_without_counts_fails_and_has_no_percentage(make_run: MakeRun) ->
     assert not obs(run, "qc_fail_high_mt")[0]
 
 
+def test_a_dataset_without_counts_has_no_density(make_run: MakeRun) -> None:
+    run = make_run(np.zeros((5, 3)))
+    api.qc(run, api.QcParams(method="fixed"))
+    assert run.data("qc", "density") is None
+    assert obs(run, "qc_pass").all()
+
+
 def test_mostly_empty_samples_are_refused(make_run: MakeRun) -> None:
     x, options = two_samples()
     x[:150] = 0

@@ -261,6 +261,7 @@ As built (P1B-04), in two parts, backend then interface:
 - Cells in `force_keep` keep their `qc_fail_` reasons.
 - Ribosomal percentage has no threshold.
 - A step can read a column written by an earlier step, as with samples from `sample_metadata`. That step is then recorded as an input, so running it again makes this one stale. Only steps earlier in the workflow can be read.
+- The report shows one sample's histograms at a time, starting with the sample that lost the largest share. The counts against genes plot covers all samples.
 
 ### P1B-05 Normalisation and feature selection (high-risk)
 

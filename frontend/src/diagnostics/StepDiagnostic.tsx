@@ -1,11 +1,13 @@
 import { useEffect, useState, type ComponentType } from 'react';
 
 import { fetchDiagnostic } from '../api/client';
+import { QcReport } from './qc/QcReport';
 import { MatchReport } from './sample_metadata/MatchReport';
 
 /** How each step's diagnostic is drawn; a step without an entry shows flags only. */
 const CHARTS: Record<string, ComponentType<{ data: never }>> = {
   sample_metadata: MatchReport,
+  qc: QcReport,
 };
 
 /** The diagnostic of a finished step. Give it a new key when the step is run again. */

@@ -1,0 +1,89 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+import AxeBuilder from '@axe-core/playwright';
+
+import { TOKEN } from '../playwright.config';
+import { serve, type Server } from './serve';
+import { expect, test, type Page } from './test';
+
+let folder: string;
+let server: Server;
+
+test.beforeAll(async () => {
+  folder = mkdtempSync(path.join(os.tmpdir(), 'tessellum-qc-'));
+  server = await serve('../benchmarks/fixtures/small.h5ad', 8809, folder);
+});
+test.afterAll(() => {
+  server?.stop();
+  rmSync(folder, { recursive: true, force: true, maxRetries: 5 });
+});
+
+const choose = async (page: Page, id: string, option: string) => {
+  await page.locator(id).click();
+  await page.getByRole('option', { name: option, exact: true }).click();
+};
+
+test('cells are checked per sample, reported, and can be restored', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1600 });
+  await page.goto(`${server.url}/?token=${TOKEN}`);
+  await page.waitForFunction(() => window.__tessellum?.dataset().info != null);
+  await page.evaluate(() => {
+    const cells = Uint32Array.from({ length: 5000 }, (_, i) => i);
+    const kept = [{ name: 'first half', cells }];
+    window.__tessellum!.selection().restore(null, kept, 10_000);
+  });
+  await page.getByRole('tab', { name: 'Workflow' }).click();
+  await page.getByLabel('New run').fill('first');
+  await page.getByRole('button', { name: 'Create' }).click();
+  await page.getByRole('button', { name: /^Quality control/ }).click();
+
+  // Normalised values are refused, and the message says what to do.
+  await choose(page, '#step-qc-layer', 'normalised');
+  await page.getByRole('button', { name: 'Run', exact: true }).click();
+  await expect(page.getByTestId('job-progress')).toContainText('does not hold raw counts', {
+    timeout: 20_000,
+  });
+
+  await choose(page, '#step-qc-layer', '(none)');
+  await choose(page, '#step-qc-sample_column', 'sample');
+  await page.getByLabel('Deviations allowed').fill('2');
+  await page.getByRole('button', { name: 'Run', exact: true }).click();
+  const report = page.getByTestId('qc-report');
+  await expect(report).toBeVisible({ timeout: 20_000 });
+  await expect(report).toContainText('Mitochondrial genes found: 13');
+  await expect(report.getByRole('row')).toHaveCount(7);
+  await expect(report.locator('.qc-histogram line')).toHaveCount(3);
+  await page.getByTestId('qc-density').locator('canvas').hover();
+  await expect(page.locator('.qc-readout')).toContainText(/About .* counts, .* genes: \d+ cells/);
+
+  // Its colour fades in as it is enabled; contrast is measured after that.
+  await page.mouse.move(0, 0);
+  await expect(page.getByRole('button', { name: 'Run again' })).toHaveCSS(
+    'background-color',
+    'rgb(15, 98, 254)',
+  );
+  const { violations } = await new AxeBuilder({ page }).include('.side-panel.left').analyze();
+  expect(violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
+  const overflow = await page
+    .locator('.side-panel.left')
+    .evaluate((panel) => panel.scrollWidth - panel.clientWidth);
+  expect(overflow).toBe(0);
+  await page.getByTestId('qc-density').scrollIntoViewIfNeeded();
+  // Only the panel scrolls, never the page under it.
+  expect(await page.evaluate(() => document.scrollingElement?.scrollTop)).toBe(0);
+  await expect(page.locator('header')).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: 'test-results/qc.png' });
+
+  // The flags colour the views.
+  await page.getByRole('tab', { name: 'View' }).click();
+  await choose(page, '#colour-by', 'qc_pass');
+  await expect(page.locator('.legend')).toContainText('False');
+
+  await page.getByRole('tab', { name: 'Workflow' }).click();
+  await choose(page, '#step-qc-force_keep', 'first half');
+  await expect(page.locator('#step-qc-force_keep')).toContainText('first half');
+  await page.getByRole('button', { name: 'Run again' }).click();
+  await expect(report).toContainText('5,000 cells of “first half” are kept', { timeout: 20_000 });
+});

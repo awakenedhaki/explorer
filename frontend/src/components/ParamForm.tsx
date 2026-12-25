@@ -11,13 +11,18 @@ import { Add, TrashCan } from '@carbon/icons-react';
 
 import type { ReactNode } from 'react';
 
-import type { TableInfo } from '../api/client';
+import type { CellSet, TableInfo } from '../api/client';
 import type { Field } from '../lib/schema';
 
-/** What parameters that name a table or a column can choose from. */
+/** What parameters that name something can choose from. */
 export interface Choices {
   tables: readonly TableInfo[];
   cellColumns: readonly string[];
+  layers: readonly string[];
+  /** Names of the saved selections. */
+  cellSets: readonly string[];
+  /** A saved selection as a parameter's value. */
+  cellSet: (name: string) => Promise<CellSet>;
   /** Keep a table with the run; gives the name to refer to it by, or null. */
   upload: (file: File) => Promise<string | null>;
 }
@@ -73,6 +78,9 @@ interface InputProps {
 const NO_CHOICES: Choices = {
   tables: [],
   cellColumns: [],
+  layers: [],
+  cellSets: [],
+  cellSet: () => Promise.reject(new Error('there are no saved selections')),
   upload: () => Promise.resolve(null),
 };
 
@@ -82,6 +90,29 @@ const show = (value: unknown) =>
 function Input({ id, field, value, beside, choices, disabled, onChange }: InputProps) {
   const { title, nullable } = field;
   const helperText = nullable ? `${field.help} Leave empty for none.`.trim() : field.help;
+  if (field.widget === 'cell-set') {
+    const chosen = (value as CellSet | null)?.name ?? null;
+    // The set a step ran with stays, though it may not be saved any more.
+    const names = new Set([null, chosen, ...choices.cellSets]);
+    const pick = (name: string | null) => {
+      if (name === null) onChange(null);
+      else if (choices.cellSets.includes(name)) void choices.cellSet(name).then(onChange);
+    };
+    return (
+      <Dropdown
+        id={id}
+        size="sm"
+        titleText={title}
+        label={show(null)}
+        helperText={field.help}
+        disabled={disabled}
+        items={[...names]}
+        itemToString={show}
+        selectedItem={chosen}
+        onChange={({ selectedItem }) => pick(selectedItem as string | null)}
+      />
+    );
+  }
   switch (field.kind) {
     case 'number':
     case 'integer':
@@ -109,13 +140,20 @@ function Input({ id, field, value, beside, choices, disabled, onChange }: InputP
           table: choices.tables.map((t) => t.name),
           'table-column': table?.columns ?? [],
           'cell-column': choices.cellColumns,
+          layer: choices.layers,
         }[field.widget];
         const picker = (
           <Dropdown
             id={id}
             size="sm"
             titleText={title}
-            label={field.widget === 'table-column' && !table ? 'Choose a table first' : 'Choose'}
+            label={
+              field.widget === 'table-column' && !table
+                ? 'Choose a table first'
+                : nullable
+                  ? show(null)
+                  : 'Choose'
+            }
             helperText={field.help}
             disabled={disabled}
             items={nullable ? [null, ...names] : [...names]}
@@ -162,7 +200,7 @@ function Input({ id, field, value, beside, choices, disabled, onChange }: InputP
           id={id}
           size="sm"
           titleText={title}
-          label="Choose"
+          label={nullable ? show(null) : 'Choose'}
           helperText={field.help}
           disabled={disabled}
           items={items}

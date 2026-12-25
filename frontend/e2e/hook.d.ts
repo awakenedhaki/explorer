@@ -58,6 +58,11 @@ interface TestSelection {
   busy: boolean;
   clear: () => void;
   saveSet: (name: string) => void;
+  restore: (
+    cells: Uint32Array | null,
+    sets: { name: string; cells: Uint32Array }[],
+    n: number,
+  ) => void;
   sets: { id: number; name: string; cells: Uint32Array }[];
   select: (
     space: 'embedding' | 'spatial',
