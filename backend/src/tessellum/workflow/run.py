@@ -486,30 +486,11 @@ class AnalysisRun:
                 a record may refer to.
             ValueError: If the name cannot be used.
         """
-        check_name(name)
-        if not name.lower().endswith((".csv", ".tsv")):
-            raise ValueError(f"{name!r}: a table must be a .csv or .tsv file")
-        if "\ufffd" in text:
-            raise ValueError(f"{name}: not UTF-8 text; save it as CSV UTF-8")
-        path = self.path / "tables" / name
-        data = text.encode()
-        if path.exists():
-            if path.read_bytes() != data:
-                raise FileExistsError(
-                    f"run {self.name!r} already has a different table {name!r}; "
-                    "rename the new one"
-                )
-            return path
-        path.parent.mkdir(exist_ok=True)
-        tmp = path.with_name(f".{name}.tmp-{uuid.uuid4().hex[:8]}")
-        tmp.write_bytes(data)
-        tmp.rename(path)
-        return path
+        return self._save("tables", "table", (".csv", ".tsv"), name, text)
 
     def tables(self) -> list[Path]:
         """Return the uploaded tables, by name."""
-        folder = self.path / "tables"
-        return sorted(p for p in folder.glob("*") if _is_name(p.name))
+        return self._saved("tables")
 
     def table(self, name: str) -> Path:
         """Return where an uploaded table is.
@@ -526,6 +507,70 @@ class AnalysisRun:
         path = self.path / "tables" / name
         if path not in self.tables():
             raise KeyError(f"run {self.name!r} has no table {name!r}")
+        return path
+
+    def save_regions(self, name: str, text: str) -> Path:
+        """Keep a copy of a file of regions with the run.
+
+        Args:
+            name: File name, ending in ``.geojson`` or ``.json``.
+            text: The file's contents.
+
+        Returns:
+            Where it is.
+
+        Raises:
+            FileExistsError: If the run has another such file of that name.
+            ValueError: If the name cannot be used.
+        """
+        return self._save("regions", "region file", (".geojson", ".json"), name, text)
+
+    def region_files(self) -> list[Path]:
+        """Return the files of regions, by name."""
+        return self._saved("regions")
+
+    def region_file(self, name: str) -> Path:
+        """Return where a file of regions is.
+
+        Args:
+            name: Its file name.
+
+        Returns:
+            The path.
+
+        Raises:
+            KeyError: If the run has no such file.
+        """
+        path = self.path / "regions" / name
+        if path not in self.region_files():
+            raise KeyError(f"run {self.name!r} has no region file {name!r}")
+        return path
+
+    def _saved(self, folder: str) -> list[Path]:
+        found = (self.path / folder).glob("*")
+        return sorted(p for p in found if p.is_file() and _is_name(p.name))
+
+    def _save(
+        self, folder: str, kind: str, endings: tuple[str, str], name: str, text: str
+    ) -> Path:
+        check_name(name)
+        if not name.lower().endswith(endings):
+            raise ValueError(f"{name!r}: a {kind} must end in {' or '.join(endings)}")
+        if "\ufffd" in text:
+            raise ValueError(f"{name}: not UTF-8 text; save it as UTF-8")
+        path = self.path / folder / name
+        data = text.encode()
+        if path.exists():
+            if path.read_bytes() != data:
+                raise FileExistsError(
+                    f"run {self.name!r} already has a different {kind} {name!r}; "
+                    "rename the new one"
+                )
+            return path
+        path.parent.mkdir(exist_ok=True)
+        tmp = path.with_name(f".{name}.tmp-{uuid.uuid4().hex[:8]}")
+        tmp.write_bytes(data)
+        tmp.rename(path)
         return path
 
     def clear_unfinished(self) -> None:

@@ -26,7 +26,18 @@ interface JsonSchema {
 }
 
 export type Widget =
-  'table' | 'table-column' | 'cell-column' | 'layer' | 'cell-set' | 'group-labels' | 'column-level';
+  | 'table'
+  | 'table-column'
+  | 'cell-column'
+  | 'layer'
+  | 'cell-set'
+  | 'group-labels'
+  | 'column-level'
+  | 'region-file'
+  | 'region-property'
+  | 'sample'
+  | 'coordinate-system'
+  | 'drawn-regions';
 
 type Kind =
   | { kind: 'number' | 'integer'; min?: number; max?: number }

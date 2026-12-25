@@ -75,10 +75,19 @@ function RunPicker() {
 
 /** One step: its advice, its parameters and its progress. */
 function StepBody({ info, state, busy }: { info: StepInfo; state: StepState; busy: boolean }) {
-  const { steps, run, forms, tables, setForm, upload, start, cancel, attempt } = useWorkflow();
+  const { steps, run, forms, tables, regionFiles, setForm, start, cancel, attempt } = useWorkflow();
+  const { upload, uploadRegions } = useWorkflow();
   const dataset = useDataset((s) => s.info);
   const sets = useSelection((s) => s.sets);
   const before = steps.slice(0, steps.indexOf(info)).map((s) => s.name);
+  /** The name a file gets, or null after showing why it was refused. */
+  const add = async (keep: () => Promise<string>) => {
+    let name: string | null = null;
+    await attempt(async () => {
+      name = await keep();
+    });
+    return name;
+  };
   const choices: Choices = {
     tables,
     // A step reads the source and the steps before it.
@@ -91,13 +100,10 @@ function StepBody({ info, state, busy }: { info: StepInfo; state: StepState; bus
       const cells = sets.find((s) => s.name === name)?.cells ?? new Uint32Array();
       return { name, cells: await encodeCells(cells, dataset?.n_obs ?? 0) };
     },
-    upload: async (file) => {
-      let name: string | null = null;
-      await attempt(async () => {
-        name = await upload(file);
-      });
-      return name;
-    },
+    upload: (file) => add(() => upload(file)),
+    samples: dataset?.samples ?? [],
+    regionFiles,
+    uploadRegions: (file) => add(() => uploadRegions(file)),
   };
   const fields = useMemo(() => formFields(info.parameters), [info]);
   const form = forms[info.name];

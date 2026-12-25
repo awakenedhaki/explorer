@@ -33,7 +33,7 @@ Binding for this phase. Rows marked **Open** are built as stated until the owner
 | Speed targets | First view 10 s, 30 frames per second, gene recolour 1 s, backend 4 GB, on a laptop with 16 GB, 8 cores and integrated graphics. The reference machine is the owner's MacBook Pro: Apple M1 Pro, 8 cores, 14-core integrated graphics, 16 GB (owner, 2026-12-24). |
 | Explorer gene ranking | Exploratory: AUC and differences only, no p-values, under a fixed banner. |
 | Cluster markers | Effect sizes only, modelled on `scran::scoreMarkers`. No p-values. **Open:** owner to confirm. |
-| Differential expression | Pseudobulk by sample, tested with PyDESeq2. One sample per condition is refused; two run with a warning. **Open:** owner to confirm. |
+| Differential expression | Pseudobulk by sample, tested with PyDESeq2. One sample per condition is refused; two run with a warning. Confirmed 2026-12-25. |
 | P-value histogram | An advisory flag that never blocks a result (owner, 2026-11-15). |
 | Registration | An imported affine transform or a landmark fit. No automatic or deformable registration. |
 
@@ -324,7 +324,7 @@ Recommended option first; the brief builds (a) until decided.
 - [ ] **Fixture datasets.** (a) Small subsets of public 10x datasets for Visium, Visium HD and Xenium, plus one public tissue microarray, each with a licence that allows redistribution. (b) Synthetic data only, which can't catch vendor format quirks. Changes WP1, WP2 and WP11.
 - [ ] **Spatial platforms.** (a) Visium, Visium HD and Xenium. (b) Swap one for CosMx or MERSCOPE. Changes WP2.
 - [x] **Workflow limits.** Decided 2026-12-24: (a), all three. (a) Effect sizes only for markers; pseudobulk only for differential expression; one sample per condition refused. (b) Relax any of them. Changes WP9 and WP10.
-- [ ] **Differential expression engine.** (a) PyDESeq2. (b) edgeR or limma through R, which adds an R runtime to every install. Changes WP10.
+- [x] **Differential expression engine.** Decided 2026-12-25: (a). (a) PyDESeq2. (b) edgeR or limma through R, which adds an R runtime to every install. Changes WP10.
 - [ ] **Reference-based labels.** (a) CellTypist as an optional extra. (b) Manual labels only in Phase 1. Changes WP9.
 - [ ] **Steps left out.** (a) No doublet detection, ambient RNA correction or batch integration in Phase 1. (b) Add doublet detection as a quality-control step. Changes WP8.
 - [ ] **R users.** (a) Conversion notes in the user guide. (b) A converter command for Seurat and SingleCellExperiment objects. Changes WP6.

@@ -10,12 +10,15 @@ import {
   cancelJob,
   createRun,
   fetchRecord,
+  fetchRegionFiles,
   fetchRun,
   fetchRuns,
   fetchSteps,
   fetchTables,
   startStep,
+  uploadRegions,
   uploadTable,
+  type RegionFileInfo,
   type RunState,
   type RunSummary,
   type StepInfo,
@@ -42,6 +45,8 @@ interface WorkflowState {
   run: RunState | null;
   /** The tables kept with the open run. */
   tables: TableInfo[];
+  /** The files of regions kept with the open run. */
+  regionFiles: RegionFileInfo[];
   forms: Record<string, StepForm>;
   /** Memory each step plans for, in GiB. */
   memory: number;
@@ -54,6 +59,8 @@ interface WorkflowState {
   setForm: (step: string, form: StepForm) => void;
   /** Keep a copy of a table with the run; returns the name it has there. */
   upload: (file: File) => Promise<string>;
+  /** The same for a GeoJSON file of regions. */
+  uploadRegions: (file: File) => Promise<string>;
   start: (step: string) => Promise<void>;
   cancel: (step: string) => Promise<void>;
   /** Do something, showing its error if it fails. */
@@ -165,6 +172,7 @@ export const useWorkflow = create<WorkflowState>((set, get) => {
     runs: [],
     run: null,
     tables: [],
+    regionFiles: [],
     forms: {},
     memory: 4,
     error: null,
@@ -186,9 +194,12 @@ export const useWorkflow = create<WorkflowState>((set, get) => {
       window.clearTimeout(timer);
       const run = name === null ? null : await fetchRun(name);
       const forms = await formsOf(run);
-      const tables = run === null ? [] : await fetchTables(run.name);
+      const [tables, regionFiles] =
+        run === null
+          ? [[], []]
+          : await Promise.all([fetchTables(run.name), fetchRegionFiles(run.name)]);
       if (seq !== opened) return;
-      set({ run, forms, tables });
+      set({ run, forms, tables, regionFiles });
       await showOutputs(name, []);
       if (run !== null && seq === opened) follow(run);
     },
@@ -201,6 +212,15 @@ export const useWorkflow = create<WorkflowState>((set, get) => {
         set({ tables: [...get().tables.filter((t) => t.name !== table.name), table] });
       }
       return table.name;
+    },
+    uploadRegions: async (file) => {
+      const { run } = get();
+      if (run === null) throw new Error('open a run first');
+      const added = await uploadRegions(run.name, file);
+      if (get().run?.name === run.name) {
+        set({ regionFiles: [...get().regionFiles.filter((f) => f.name !== added.name), added] });
+      }
+      return added.name;
     },
     start: async (step) => {
       const { run, forms, memory } = get();

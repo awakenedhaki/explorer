@@ -513,6 +513,20 @@ Branch `p1b/12-regions-geojson`. Depends on P1B-01 and P1-09; can run in paralle
 
 **Done when.** The tissue microarray fixture assigns every cell to the correct core.
 
+**As built (P1B-12).**
+
+- The step comes after sample metadata and before quality control, so that a region can be the sample of every later step.
+- One way of naming holds for a whole file: the first of the property `id`, the feature's own `id` and the property `name` that any region has. A region without it is an error, rather than being named another way.
+- IDs are unique among all files and drawn regions of the step. `prefix` tells files with the same IDs apart, such as two slides that both have a core A1. At most 999 regions, the most a column can colour.
+- `image:<name>` works now for the tissue image that the sample came with, whose transform is known. P1B-13 adds other images.
+- A cell on an outline is inside. A cell on the shared edge of two regions is therefore ambiguous.
+- Outlines that cross themselves are repaired and flagged. Features that are not polygons are left out and flagged. Regions without a table row, and rows without a region, are flagged too.
+- Cells marked `ambiguous` are left out of differential expression when `region_id` is the sample.
+- Drawn regions are a parameter of the step, so its record holds them exactly. Changes that have not been run are lost when the page closes.
+- Only drawn regions can be edited. Imported ones cannot.
+- `@deck.gl-community/editable-layers` adds 134 packages to the lockfile, mostly Turf. It loads when a drawing tool is first chosen: 0.7 MB, 0.2 MB compressed.
+- Measured on the reference machine with 1 million cells and 864 regions of 500 corners: 4.4 s, 0.6 GiB.
+
 ### P1B-13 Transforms and registration (high-risk)
 
 Branch `p1b/13-transforms-registration`. Depends on P1B-12 and P1-12. Covers WF-F20 to WF-F23.

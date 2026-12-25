@@ -73,6 +73,151 @@
         }
       }
     },
+    "/api/runs/{run}/region-files": {
+      "get": {
+        "summary": "Region Files",
+        "description": "The files of regions kept with the run.",
+        "operationId": "region_files_api_runs__run__region_files_get",
+        "parameters": [
+          {
+            "name": "run",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RegionFileInfo"
+                  },
+                  "title": "Response Region Files Api Runs  Run  Region Files Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Upload Regions",
+        "description": "Keep a copy of a GeoJSON file with the run.",
+        "operationId": "upload_regions_api_runs__run__region_files_post",
+        "parameters": [
+          {
+            "name": "run",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegionText"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegionFileInfo"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/runs/{run}/regions": {
+      "get": {
+        "summary": "Region Outlines",
+        "description": "The regions of one sample, as the regions step used them.",
+        "operationId": "region_outlines_api_runs__run__regions_get",
+        "parameters": [
+          {
+            "name": "run",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run"
+            }
+          },
+          {
+            "name": "sample",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Sample"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RegionOutline"
+                  },
+                  "title": "Response Region Outlines Api Runs  Run  Regions Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/obs/{name}": {
       "get": {
         "summary": "Obs Column",
@@ -3215,6 +3360,92 @@
         ],
         "title": "Ranking",
         "description": "Per gene effect sizes between selections A and B. No p-values."
+      },
+      "RegionFileInfo": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "features": {
+            "type": "integer",
+            "title": "Features"
+          },
+          "properties": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Properties",
+            "description": "What could name the regions."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "features",
+          "properties"
+        ],
+        "title": "RegionFileInfo",
+        "description": "A file of regions kept with the run."
+      },
+      "RegionOutline": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "code": {
+            "type": "integer",
+            "title": "Code",
+            "description": "Its place among the regions of every sample."
+          },
+          "polygons": {
+            "items": {
+              "items": {
+                "items": {
+                  "items": {
+                    "type": "number"
+                  },
+                  "type": "array"
+                },
+                "type": "array"
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "Polygons",
+            "description": "As in a GeoJSON MultiPolygon, in the sample's coordinates."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "code",
+          "polygons"
+        ],
+        "title": "RegionOutline",
+        "description": "A region that cells were assigned to."
+      },
+      "RegionText": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "File name, ending in .geojson or .json."
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "text"
+        ],
+        "title": "RegionText",
+        "description": "A file of regions to keep with the run."
       },
       "RunState": {
         "properties": {

@@ -64,6 +64,54 @@ you can see how they differ. Two rows with the same identifier are an error.
   treatment.
 - Files must be UTF-8. In Excel, save as **CSV UTF-8**.
 
+## Regions
+
+This step finds the cells inside outlines on the tissue, such as the cores of a tissue
+microarray or areas marked by a pathologist. Each cell gets a `region_id`.
+
+### Import outlines
+
+Under **Region files**, choose **Add**, then **Add a file**. The file is a GeoJSON
+FeatureCollection. In QuPath, use **File > Export objects as GeoJSON** and tick
+**Export as FeatureCollection**.
+
+- **ID property** says what names each region. QuPath gives every annotation a long
+  ID of its own and keeps the name you typed in `name`, so choose `name` for its files.
+- **Coordinate system** says what the numbers in the file count. Use `global` if they
+  are in the same units as the cell positions. If you drew on the tissue image that came
+  with the dataset, choose the pixels of that image. Outlines drawn on any other
+  image cannot be used yet.
+- **Sample** is needed if the dataset has several.
+
+### Draw regions
+
+Choose a **Drawing tool**, then work in the spatial view:
+
+- **Draw a region**: click for each corner, and double-click the last.
+- **Cut a hole**: draw it inside a region, in the same way.
+- **Move corners**: drag a corner, or drag an edge to add one. Click a corner to remove it.
+
+Give each region an ID in the form. **Export GeoJSON** saves the drawn regions of the
+sample shown. They are kept with the run once you run the step.
+
+### Add what you know about each region
+
+A **Region table** has a row per region, such as the map of a tissue microarray. Its
+columns, such as patient or condition, are added to every cell.
+
+In differential expression, choose `region_id` as the sample if each region is a
+separate replicate. If a patient has several cores, the patient is the replicate:
+choose that column instead.
+
+### What to check
+
+- **Cells in no region** have no `region_id`. If that is every cell, the coordinate
+  system or the sample is probably wrong.
+- **Cells in two regions** are marked `ambiguous` and belong to neither. This also
+  happens when one outline lies inside another, such as a tumour inside a tissue
+  outline. Import only the level you need.
+- Compare the outlines with the cells in the spatial view.
+
 ## Quality control
 
 This step measures every cell and marks those that look damaged or empty. It
@@ -373,6 +421,16 @@ api.labels_manual(
     api.LabelsManualParams(groups=api.GroupLabels(column="leiden_r1", labels=labels)),
 )
 run.column("labels_manual", "cell_label")
+
+api.add_regions(run, "cores.geojson")
+api.add_table(run, "core_map.csv")
+api.regions(
+    run,
+    api.RegionsParams(
+        files=[api.RegionFile(file="cores.geojson", id_property="name")],
+        table=api.RegionTable(file="core_map.csv", key="core_id"),
+    ),
+)
 
 api.de(
     run,

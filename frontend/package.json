@@ -19,6 +19,7 @@
   "dependencies": {
     "@carbon/icons-react": "11.92.0",
     "@carbon/react": "1.121.0",
+    "@deck.gl-community/editable-layers": "9.4.10",
     "@deck.gl/core": "9.4.2",
     "@deck.gl/extensions": "9.4.2",
     "@deck.gl/geo-layers": "9.4.2",

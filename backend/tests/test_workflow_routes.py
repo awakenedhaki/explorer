@@ -54,6 +54,7 @@ def test_the_step_list_describes_the_form(client: TestClient) -> None:
     assert list(steps) == [
         "noop",
         "sample_metadata",
+        "regions",
         "qc",
         "normalise",
         "features",
@@ -73,6 +74,7 @@ def test_the_step_list_describes_the_form(client: TestClient) -> None:
         schema = step["parameters"]
         models = schema.get("$defs", {})
         models.pop("CellSet", None)  # filled in from a saved selection
+        models.pop("DrawnRegion", None)  # filled in by drawing
         for model in (schema, *models.values()):
             for name, field in model["properties"].items():
                 assert field["description"], name

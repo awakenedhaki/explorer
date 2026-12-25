@@ -132,6 +132,9 @@ it('gives a saved selection as its name and cells', async () => {
     cellSets: ['rare'],
     cellSet: (name: string) => Promise.resolve({ name, cells: 'abc' }),
     upload: () => Promise.resolve(null),
+    samples: [],
+    regionFiles: [],
+    uploadRegions: () => Promise.resolve(null),
   };
   act(() =>
     root.render(

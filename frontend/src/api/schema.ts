@@ -44,6 +44,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run}/region-files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Region Files
+         * @description The files of regions kept with the run.
+         */
+        get: operations["region_files_api_runs__run__region_files_get"];
+        put?: never;
+        /**
+         * Upload Regions
+         * @description Keep a copy of a GeoJSON file with the run.
+         */
+        post: operations["upload_regions_api_runs__run__region_files_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/regions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Region Outlines
+         * @description The regions of one sample, as the regions step used them.
+         */
+        get: operations["region_outlines_api_runs__run__regions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/obs/{name}": {
         parameters: {
             query?: never;
@@ -1203,6 +1247,52 @@ export interface components {
             caveat: string;
         };
         /**
+         * RegionFileInfo
+         * @description A file of regions kept with the run.
+         */
+        RegionFileInfo: {
+            /** Name */
+            name: string;
+            /** Features */
+            features: number;
+            /**
+             * Properties
+             * @description What could name the regions.
+             */
+            properties: string[];
+        };
+        /**
+         * RegionOutline
+         * @description A region that cells were assigned to.
+         */
+        RegionOutline: {
+            /** Id */
+            id: string;
+            /**
+             * Code
+             * @description Its place among the regions of every sample.
+             */
+            code: number;
+            /**
+             * Polygons
+             * @description As in a GeoJSON MultiPolygon, in the sample's coordinates.
+             */
+            polygons: number[][][][];
+        };
+        /**
+         * RegionText
+         * @description A file of regions to keep with the run.
+         */
+        RegionText: {
+            /**
+             * Name
+             * @description File name, ending in .geojson or .json.
+             */
+            name: string;
+            /** Text */
+            text: string;
+        };
+        /**
          * RunState
          * @description A run and the state of every step.
          */
@@ -1526,6 +1616,105 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DatasetInfo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    region_files_api_runs__run__region_files_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegionFileInfo"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_regions_api_runs__run__region_files_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegionText"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegionFileInfo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    region_outlines_api_runs__run__regions_get: {
+        parameters: {
+            query: {
+                sample: string;
+            };
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegionOutline"][];
                 };
             };
             /** @description Validation Error */

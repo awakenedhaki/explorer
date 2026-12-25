@@ -464,7 +464,7 @@ The first four should be settled before step P1-01, because they change the scaf
 - [ ] **Steps left out.** Doublet detection, ambient RNA correction and batch integration are out of scope. Is that acceptable for your users' data? Needed by P1B-04.
 - [ ] **Sample key for multiplexed data.** Which column or file identifies each cell's sample in your experiments? Needed by P1B-03.
 - [ ] **Reference-based identification.** Is CellTypist the right method, given its models are mostly human and mouse immune and tissue atlases? Needed by P1B-10.
-- [ ] **Differential expression engine.** Is PyDESeq2 acceptable, or do you need results that match edgeR or limma? Needed by P1B-11.
+- [x] **Differential expression engine.** PyDESeq2, decided 2026-12-25. Is PyDESeq2 acceptable, or do you need results that match edgeR or limma? Needed by P1B-11.
 - [ ] **Source of region files.** Which tool draws your GeoJSON regions, and on which image? This decides how much of the registration work is needed. Needed by P1B-12.
 - [ ] **Hosting for images.** GitHub's container registry, or another registry your cluster can reach? Needed by P2-04.
 - [ ] **Signing budget.** Will you buy the Apple developer account and the Windows certificate, or ship unsigned builds at first? Needed by P3-06.
