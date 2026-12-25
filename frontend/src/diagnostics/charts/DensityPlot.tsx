@@ -1,17 +1,33 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 
 import { cssGradient, LUTS } from '../../lib/colourmaps';
-import { colourLimit, valueAt, type Density } from './data';
+import { colourLimit, valueAt, type LogDensity, type LogRange } from './logScale';
 
 const number = new Intl.NumberFormat();
 const short = new Intl.NumberFormat(undefined, { maximumSignificantDigits: 3 });
 
-/** Counts against genes detected, a pixel per bin, coloured by mitochondrial percentage. */
-export function DensityPlot({ density }: { density: Density }) {
-  const { bins, x, y, cells, percent_mt, x_range, y_range } = density;
+interface Props {
+  title: string;
+  density: LogDensity;
+  xTitle: string;
+  yTitle: string;
+  /** What each bin is coloured by, from 0. */
+  colours: number[];
+  colourTitle: string;
+  formatColour: (value: number) => string;
+  /** What to say of a bin besides its cells. */
+  describe?: (bin: number) => string;
+}
+
+/** Two values of every cell, a pixel per bin, on log scales. */
+export function DensityPlot(props: Props) {
+  const { title, density, xTitle, yTitle, colours, colourTitle, formatColour, describe } = props;
+  const { bins, x, y, cells } = density;
+  const xScale = { range: density.x_range, offset: density.x_offset };
+  const yScale = { range: density.y_range, offset: 1 };
   const canvas = useRef<HTMLCanvasElement>(null);
   const [hovered, setHovered] = useState<number | null>(null);
-  const limit = useMemo(() => colourLimit(percent_mt), [percent_mt]);
+  const limit = useMemo(() => colourLimit(colours), [colours]);
   const at = useMemo(
     () => new Map(x.map((column, i) => [(y[i] as number) * bins + column, i])),
     [x, y, bins],
@@ -21,13 +37,13 @@ export function DensityPlot({ density }: { density: Density }) {
     const context = canvas.current?.getContext('2d');
     if (!context) return;
     const image = context.createImageData(bins, bins);
-    percent_mt.forEach((value, i) => {
+    colours.forEach((value, i) => {
       const entry = 3 * Math.round(255 * Math.min(1, value / limit));
       const pixel = 4 * ((bins - 1 - (y[i] as number)) * bins + (x[i] as number));
       image.data.set([...LUTS.viridis.subarray(entry, entry + 3), 255], pixel);
     });
     context.putImageData(image, 0, 0);
-  }, [bins, x, y, percent_mt, limit]);
+  }, [bins, x, y, colours, limit]);
 
   /** Find the bin with cells nearest to the pointer, within a few bins. */
   const find = (event: PointerEvent) => {
@@ -49,43 +65,43 @@ export function DensityPlot({ density }: { density: Density }) {
     setHovered(nearest);
   };
 
-  const middle = (bin: number | undefined, range: [number, number]) =>
-    short.format(valueAt(((bin ?? 0) + 0.5) / bins, range));
+  const middle = (bin: number | undefined, scale: LogRange) =>
+    short.format(valueAt(((bin ?? 0) + 0.5) / bins, scale));
   return (
-    <figure className="qc-density" data-testid="qc-density">
+    <figure className="square-plot" data-testid="density-plot">
       <figcaption>
-        <strong>Counts and genes detected</strong> All samples, log scales
+        <strong>{title}</strong> All samples, log scales
       </figcaption>
-      <div className="qc-density-y">
-        <span>{short.format(valueAt(1, y_range))}</span>
-        <span>genes ↑</span>
-        <span>{short.format(valueAt(0, y_range))}</span>
+      <div className="square-plot-y">
+        <span>{short.format(valueAt(1, yScale))}</span>
+        <span>{yTitle} ↑</span>
+        <span>{short.format(valueAt(0, yScale))}</span>
       </div>
       <canvas
         ref={canvas}
         width={bins}
         height={bins}
         role="img"
-        aria-label="Counts against genes detected, coloured by median mitochondrial percentage"
+        aria-label={`${title}, coloured by ${colourTitle}`}
         onPointerMove={find}
         onPointerLeave={() => setHovered(null)}
       />
-      <div className="qc-axis">
-        <span>{short.format(valueAt(0, x_range))}</span>
-        <span>counts →</span>
-        <span>{short.format(valueAt(1, x_range))}</span>
+      <div className="chart-axis">
+        <span>{short.format(valueAt(0, xScale))}</span>
+        <span>{xTitle} →</span>
+        <span>{short.format(valueAt(1, xScale))}</span>
       </div>
-      <p className="qc-readout">
+      <p className="chart-readout">
         {hovered === null
           ? 'Point at the plot to read it.'
-          : `About ${middle(x[hovered], x_range)} counts, ${middle(y[hovered], y_range)} genes: ` +
-            `${number.format(cells[hovered] ?? 0)} cells, ${short.format(percent_mt[hovered] ?? 0)}%`}
+          : `About ${middle(x[hovered], xScale)} ${xTitle}, ${middle(y[hovered], yScale)} ${yTitle}: ` +
+            `${number.format(cells[hovered] ?? 0)} cells${describe ? `, ${describe(hovered)}` : ''}`}
       </p>
       <div className="colour-bar" style={{ background: cssGradient('viridis') }} aria-hidden />
-      <div className="qc-axis">
-        <span>0%</span>
-        <span>median mitochondrial</span>
-        <span>≥ {short.format(limit)}%</span>
+      <div className="chart-axis">
+        <span>{formatColour(0)}</span>
+        <span>{colourTitle}</span>
+        <span>≥ {formatColour(limit)}</span>
       </div>
     </figure>
   );

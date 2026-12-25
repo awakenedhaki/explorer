@@ -1,8 +1,8 @@
 # Analysis
 
 The **Workflow** tab, beside the view controls, holds analysis steps. So far
-there are two: adding sample metadata, and quality control of cells. More
-follow in later versions.
+there are four: sample metadata, quality control, normalisation and feature
+selection. More follow in later versions.
 
 ## Runs
 
@@ -110,6 +110,49 @@ Mitochondrial genes are those whose names start with `MT-` or `mt-`. If yours
 are named otherwise, change the expression, or add a table that lists them. The
 report says how many were found.
 
+## Normalisation
+
+Cells differ in how many counts they have, mostly for technical reasons. This
+step makes them comparable, using only cells and genes that passed quality
+control. Your counts are not changed: values are worked out when they are
+needed.
+
+- **log_library_size** divides each cell's counts by its **size factor**, its
+  total compared with the median cell, and takes the logarithm (`log1p`). To
+  scale to a fixed total instead, such as 10,000, set **Counts per cell**.
+- **pearson_residuals** measures how far each count lies from what the totals of
+  its gene and cell would give by chance. **Theta** says how much counts vary
+  beyond chance; 100 is usual.
+
+The choice decides what later steps compute distances from. Cluster markers and
+cell identification use the log-normalised values either way.
+
+### Reading the report
+
+- **Size factors** should be spread in a similar way in every sample. A sample
+  far from the others was sequenced deeper or less deeply.
+- **Size factor and genes detected** should rise together. Cells off the main
+  band may be damaged, or two cells in one.
+- **Residual variance and expression**, for residuals: most genes should lie near
+  the line at 1, varying only by chance. Those far above it differ between cells.
+
+## Feature selection
+
+Most genes say little about how cells differ. This step picks those that vary
+most, 2,000 unless you change it, for later steps to work with.
+
+- **seurat** compares each gene's variation with genes of similar expression.
+- **pearson_residuals** takes the genes with the largest residual variance. It
+  suits data normalised the same way.
+
+With several samples or batches, choose their column under **Batch column**.
+Genes are then ranked within each, and those selected in most come first, so
+differences between batches do not drive the choice.
+
+The plot shows the selected genes in blue, with the best ones named. A note
+appears if more than 5% of them are mitochondrial or ribosomal: the selection may
+then follow cell quality more than cell type.
+
 ## From Python
 
 The same steps, with the same records:
@@ -127,4 +170,8 @@ run.column("sample_metadata", "condition")
 
 api.qc(run, api.QcParams(sample_column="sample", mads=3))
 run.column("qc", "qc_pass")
+
+api.normalise(run)
+api.features(run, api.FeaturesParams(n_top_genes=2000, batch_key="sample"))
+run.mask("features", "highly_variable", "var")
 ```

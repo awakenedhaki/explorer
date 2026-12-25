@@ -11,13 +11,13 @@ import numpy as np
 from pydantic import Field
 from pydantic.config import JsonDict
 
-from tessellum.data.anndata_reader import AnnDataReader
-from tessellum.data.dataset import MAX_CATEGORIES, Dataset
-from tessellum.data.store import PreparedStore
+from tessellum.data.dataset import Dataset
 from tessellum.session import CellSet, decode_mask
+from tessellum.workflow.bins import bin_medians, log_density, log_histogram
+from tessellum.workflow.matrix import block_size, count_blocks
 from tessellum.workflow.run import AnalysisRun
 from tessellum.workflow.step import DiagnosticSet, Flag, Step, StepContext, StepParams
-from tessellum.workflow.steps.sample_metadata import CellKeys, cell_keys
+from tessellum.workflow.steps.sample_metadata import NO_SAMPLE, CellKeys, cell_groups
 from tessellum.workflow.tables import read_table
 
 NAME = "qc"
@@ -25,15 +25,6 @@ MAD_SCALE = 1.4826
 """Makes the deviation estimate a standard deviation, as R's ``mad()`` does."""
 
 HIGH_LOSS = 0.3
-BLOCK_VALUES = 1 << 24
-"""Stored values read at a time: a prepared store's chunk."""
-
-BYTES_PER_VALUE = 64
-"""Memory a value costs while it is summed, with room to spare."""
-
-HISTOGRAM_BINS = 60
-DENSITY_BINS = 200
-NO_SAMPLE = "(no sample)"
 
 TABLE: JsonDict = {"widget": "table"}
 TABLE_COLUMN: JsonDict = {"widget": "table-column"}
@@ -171,15 +162,15 @@ class _Metric:
 
 def _run(context: StepContext, params: QcParams) -> None:
     dataset = context.dataset
-    samples = _samples(context, params.sample_column)
+    samples = cell_groups(context, params.sample_column)
     mt, missing = _mt_genes(context, params)
-    ribo = _matching(dataset, params.ribo_pattern) if params.ribosomal else None
-    masks = [mt] if ribo is None else [mt, ribo]
+    ribo = _matching(dataset, params.ribo_pattern)
+    masks = [mt, ribo] if params.ribosomal else [mt]
 
-    entries = min(BLOCK_VALUES, context.memory_budget_bytes // BYTES_PER_VALUE)
+    entries = block_size(context.memory_budget_bytes)
     counts, genes = np.zeros(dataset.n_obs), np.zeros(dataset.n_obs)
     parts = [np.zeros(dataset.n_obs) for _ in masks]
-    for done, block in _count_blocks(dataset, params.layer, entries):
+    for done, block in count_blocks(dataset, params.layer, entries):
         context.progress(0.6 * done, "Measuring cells")
         counts += np.bincount(block.cells, block.values, dataset.n_obs)
         genes += np.bincount(block.cells[block.values > 0], minlength=dataset.n_obs)
@@ -202,7 +193,7 @@ def _run(context: StepContext, params: QcParams) -> None:
     passes = ~failed | kept
 
     detected = np.zeros(dataset.n_vars)
-    for done, block in _count_blocks(dataset, params.layer, entries):
+    for done, block in count_blocks(dataset, params.layer, entries):
         context.progress(0.6 + 0.35 * done, "Counting cells per gene")
         seen = passes[block.cells] & (block.values > 0)
         detected += np.bincount(block.genes[seen], minlength=dataset.n_vars)
@@ -211,7 +202,7 @@ def _run(context: StepContext, params: QcParams) -> None:
     out.obs("total_counts", counts)
     out.obs("n_genes", genes)
     out.obs("percent_mt", percents[0])
-    if ribo is not None:
+    if params.ribosomal:
         out.obs("percent_ribo", percents[1])
     for reason, fails in reasons.items():
         out.obs(f"qc_fail_{reason}", fails)
@@ -219,6 +210,8 @@ def _run(context: StepContext, params: QcParams) -> None:
     out.var("n_cells", detected)
     gene_pass = detected >= params.min_cells
     out.var("gene_pass", gene_pass)
+    out.var("mitochondrial", mt)
+    out.var("ribosomal", ribo)
 
     context.progress(0.95, "Summarising")
     out.data("samples", samples.labels)
@@ -240,81 +233,6 @@ def _run(context: StepContext, params: QcParams) -> None:
             "restored": int((kept & failed).sum()),
         }
     out.data("facts", facts)
-
-
-@dataclass(frozen=True)
-class _Block:
-    """Some of the matrix's stored values, with the cell and gene of each."""
-
-    cells: np.ndarray
-    genes: np.ndarray
-    values: np.ndarray
-
-
-def _count_blocks(
-    dataset: Dataset, layer: str | None, entries: int
-) -> Iterator[tuple[float, _Block]]:
-    """Yield the fraction done and each block, refusing values that are not counts."""
-    for done, block in _blocks(dataset, layer, entries):
-        values = block.values
-        if not ((values >= 0) & (values == np.rint(values))).all():
-            layers = dataset.layers()
-            where = (
-                f"choose the layer with the counts, of {layers}"
-                if layers
-                else "prepare the dataset again with the counts, as in "
-                "`tessellum prepare --layer counts`"
-            )
-            raise ValueError(
-                f"{layer or 'the main matrix'} does not hold raw counts: some values "
-                f"are negative or not whole numbers. If the dataset has them, {where}"
-            )
-        yield done, block
-
-
-def _blocks(
-    dataset: Dataset, layer: str | None, entries: int
-) -> Iterator[tuple[float, _Block]]:
-    """Yield the matrix in one pass, by gene or by cell as it is stored."""
-    if not isinstance(dataset, PreparedStore | AnnDataReader):
-        raise TypeError(f"cannot read {type(dataset).__name__} in blocks")
-    if (
-        isinstance(dataset, AnnDataReader)
-        and dataset.matrix_encoding(layer) != "csc_matrix"
-    ):
-        for row, rows in dataset.row_blocks(layer, entries):
-            cells = np.repeat(np.arange(row, row + rows.shape[0]), np.diff(rows.indptr))
-            yield row / dataset.n_obs, _Block(cells, rows.indices, rows.data)
-        return
-    indptr, indices, data = dataset.csc_parts(layer)
-    total, chunk = int(indptr[-1]), (data.chunks or (1,))[0]
-    # Whole chunks, so that none is decompressed twice.
-    step = entries - entries % chunk if entries >= chunk else entries
-    for start in range(0, total, step):
-        end = min(start + step, total)
-        genes = np.repeat(
-            np.arange(dataset.n_vars), np.diff(np.clip(indptr, start, end))
-        )
-        values = np.asarray(data[start:end], np.float32)
-        yield start / total, _Block(np.asarray(indices[start:end]), genes, values)
-
-
-def _samples(context: StepContext, column: str | None) -> CellKeys:
-    if column is None:
-        return CellKeys(np.zeros(context.dataset.n_obs, np.int64), ["All cells"])
-    keys = cell_keys(context, column)
-    codes, names = keys.codes.astype(np.int64), list(keys.labels)
-    if (codes < 0).any():
-        codes = np.where(codes < 0, len(names), codes)
-        names.append(NO_SAMPLE)
-    # Categories without cells are not samples.
-    present, codes = np.unique(codes, return_inverse=True)
-    if len(present) > MAX_CATEGORIES:
-        raise ValueError(
-            f"cell column {column!r} has {len(present):,} different values; "
-            "choose the one that holds the sample"
-        )
-    return CellKeys(codes, [names[i] for i in present])
 
 
 def _matching(dataset: Dataset, pattern: str) -> np.ndarray:
@@ -452,65 +370,25 @@ def _removed(
 
 
 def _histogram(metric: _Metric, samples: CellKeys) -> dict[str, Any]:
-    """Count cells per sample in bins that are even in ``log10(1 + value)``."""
-    x = np.log10(1 + metric.values)
-    known = ~np.isnan(x)
-    low, high = _range(x[known])
-    bins = _bins(x[known], low, high, HISTOGRAM_BINS)
-    n = len(samples.labels)
-    flat = samples.codes[known] * HISTOGRAM_BINS + bins
-    table = np.bincount(flat, minlength=n * HISTOGRAM_BINS).reshape(n, HISTOGRAM_BINS)
     return {
         "metric": metric.key,
         "title": metric.title,
-        "range": [low, high],
-        "counts": table.tolist(),
         "lower": metric.shown(metric.lower),
         "upper": metric.shown(metric.upper),
+        **log_histogram(metric.values, samples.codes, len(samples.labels)),
     }
 
 
 def _density(
     counts: np.ndarray, genes: np.ndarray, percent_mt: np.ndarray
 ) -> dict[str, Any] | None:
-    """Bin counts against genes, with the median mitochondrial percentage.
-
-    None when no cell has counts.
-    """
-    known = np.flatnonzero(counts > 0)
-    if len(known) == 0:
+    """Bin counts against genes, with the median mitochondrial percentage."""
+    has_counts = counts > 0
+    density, cells, index = log_density(counts[has_counts], genes[has_counts])
+    if density is None:
         return None
-    x, y = np.log10(1 + counts[known]), np.log10(1 + genes[known])
-    x_range, y_range = _range(x), _range(y)
-    flat = _bins(y, *y_range, DENSITY_BINS) * DENSITY_BINS
-    flat += _bins(x, *x_range, DENSITY_BINS)
-    # Sorted by bin, then percentage, each bin's median is in its middle.
-    percent = percent_mt[known]
-    order = np.lexsort((percent, flat))
-    found, start, size = np.unique(flat[order], return_index=True, return_counts=True)
-    ranked = percent[order]
-    middle = (ranked[start + (size - 1) // 2] + ranked[start + size // 2]) / 2
-    return {
-        "bins": DENSITY_BINS,
-        "x_range": list(x_range),
-        "y_range": list(y_range),
-        "x": (found % DENSITY_BINS).tolist(),
-        "y": (found // DENSITY_BINS).tolist(),
-        "cells": size.tolist(),
-        "percent_mt": np.round(middle, 3).tolist(),
-    }
-
-
-def _range(x: np.ndarray) -> tuple[float, float]:
-    if len(x) == 0:
-        return 0.0, 1.0
-    low, high = float(x.min()), float(x.max())
-    return (low, high) if high > low else (low, low + 1)
-
-
-def _bins(x: np.ndarray, low: float, high: float, n: int) -> np.ndarray:
-    scaled = ((x - low) / (high - low) * n).astype(np.int64)
-    return np.minimum(scaled, n - 1)
+    medians = bin_medians(percent_mt[has_counts][cells], index)
+    return {**density, "percent_mt": np.round(medians, 3).tolist()}
 
 
 def _diagnostics(run: AnalysisRun) -> DiagnosticSet:

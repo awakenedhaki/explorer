@@ -54,9 +54,11 @@ test('cells are checked per sample, reported, and can be restored', async ({ pag
   await expect(report).toBeVisible({ timeout: 20_000 });
   await expect(report).toContainText('Mitochondrial genes found: 13');
   await expect(report.getByRole('row')).toHaveCount(7);
-  await expect(report.locator('.qc-histogram line')).toHaveCount(3);
-  await page.getByTestId('qc-density').locator('canvas').hover();
-  await expect(page.locator('.qc-readout')).toContainText(/About .* counts, .* genes: \d+ cells/);
+  await expect(report.locator('.log-histogram line')).toHaveCount(3);
+  await page.getByTestId('density-plot').locator('canvas').hover();
+  await expect(page.locator('.chart-readout')).toContainText(
+    /About .* counts, .* genes: \d+ cells/,
+  );
 
   // Its colour fades in as it is enabled; contrast is measured after that.
   await page.mouse.move(0, 0);
@@ -70,7 +72,7 @@ test('cells are checked per sample, reported, and can be restored', async ({ pag
     .locator('.side-panel.left')
     .evaluate((panel) => panel.scrollWidth - panel.clientWidth);
   expect(overflow).toBe(0);
-  await page.getByTestId('qc-density').scrollIntoViewIfNeeded();
+  await page.getByTestId('density-plot').scrollIntoViewIfNeeded();
   // Only the panel scrolls, never the page under it.
   expect(await page.evaluate(() => document.scrollingElement?.scrollTop)).toBe(0);
   await expect(page.locator('header')).toBeInViewport({ ratio: 1 });
@@ -86,4 +88,54 @@ test('cells are checked per sample, reported, and can be restored', async ({ pag
   await expect(page.locator('#step-qc-force_keep')).toContainText('first half');
   await page.getByRole('button', { name: 'Run again' }).click();
   await expect(report).toContainText('5,000 cells of “first half” are kept', { timeout: 20_000 });
+});
+
+test('passing cells are normalised, and variable genes selected', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1600 });
+  await page.goto(`${server.url}/?token=${TOKEN}`);
+  await page.getByRole('tab', { name: 'Workflow' }).click();
+  await choose(page, '#run-picker', 'first');
+
+  const normalise = page.getByRole('button', { name: /^Normalisation/ });
+  await normalise.click();
+  await expect(page.getByText('Uses: Quality control.')).toBeVisible();
+  await choose(page, '#step-normalise-method', 'pearson_residuals');
+  await page.getByRole('button', { name: 'Run', exact: true }).first().click();
+  const sizes = page.getByTestId('normalise-report');
+  await expect(sizes).toBeVisible({ timeout: 20_000 });
+  await expect(sizes).toContainText('Residuals are limited to');
+  await expect(page.locator('#normalise-sample')).toContainText('s1');
+  await expect(sizes.getByTestId('gene-scatter')).toBeVisible();
+  await sizes.getByTestId('gene-scatter').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: 'test-results/normalise.png' });
+  await normalise.click();
+
+  await page.getByRole('button', { name: /^Feature selection/ }).click();
+  await page.getByLabel('Genes to select').fill('200');
+  await choose(page, '#step-features-batch_key', 'sample');
+  await page.getByRole('button', { name: 'Run', exact: true }).click();
+  const genes = page.getByTestId('features-report');
+  await expect(genes).toContainText('200 of', { timeout: 20_000 });
+  await expect(genes).toContainText('ranked within 6 batches');
+  await genes.getByText('Top 20 genes').click();
+  await expect(genes.getByRole('row')).toHaveCount(21);
+
+  await page.mouse.move(0, 0);
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+  const { violations } = await new AxeBuilder({ page }).include('.side-panel.left').analyze();
+  expect(violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
+  const overflow = await page
+    .locator('.side-panel.left')
+    .evaluate((panel) => panel.scrollWidth - panel.clientWidth);
+  expect(overflow).toBe(0);
+  await genes.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: 'test-results/features.png' });
+
+  // Another normalisation puts the selection out of date.
+  await normalise.click();
+  await page.getByLabel('Counts per cell').fill('10000');
+  await page.getByRole('button', { name: 'Run again' }).first().click();
+  await expect(page.getByRole('button', { name: /^Feature selection/ })).toContainText('stale', {
+    timeout: 20_000,
+  });
 });

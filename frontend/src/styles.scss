@@ -590,7 +590,7 @@ body,
 }
 
 .match-report h4,
-.qc-report h4 {
+.step-report h4 {
   font-size: 0.875rem;
   font-weight: 600;
   margin: 1rem 0 0.25rem;
@@ -645,13 +645,14 @@ body,
   }
 }
 
-.qc-histogram,
-.qc-density {
+.log-histogram,
+.gene-scatter,
+.square-plot {
   margin: 1rem 0 0;
   font-size: 0.75rem;
 }
 
-.qc-report figcaption {
+.step-report figcaption {
   margin-bottom: 0.25rem;
 
   strong {
@@ -660,7 +661,7 @@ body,
   }
 }
 
-.qc-histogram {
+.log-histogram {
   svg {
     display: block;
     width: 100%;
@@ -682,13 +683,22 @@ body,
   }
 }
 
-.qc-axis {
+.gene-scatter canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  background: var(--cds-layer-02);
+  border: 1px solid var(--cds-border-subtle-01);
+}
+
+.chart-axis {
   display: flex;
+  gap: 0.25rem;
   justify-content: space-between;
   color: var(--cds-text-secondary);
 }
 
-.qc-density {
+.square-plot {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   column-gap: 0.25rem;
@@ -698,12 +708,12 @@ body,
     grid-column: 1 / -1;
   }
 
-  > .qc-density-y {
+  > .square-plot-y {
     grid-column: 1;
   }
 
   > canvas,
-  > canvas + .qc-axis {
+  > canvas + .chart-axis {
     grid-column: 2;
   }
 
@@ -717,7 +727,7 @@ body,
   }
 }
 
-.qc-density-y {
+.square-plot-y {
   display: flex;
   flex-direction: column;
   text-align: right;
@@ -725,7 +735,7 @@ body,
   color: var(--cds-text-secondary);
 }
 
-.qc-readout {
+.chart-readout {
   min-height: 2.5em;
   margin: 0.25rem 0;
   font-size: 0.75rem;
