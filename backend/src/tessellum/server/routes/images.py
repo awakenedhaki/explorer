@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 
+import numpy as np
 from fastapi import APIRouter, Request, Response
 from PIL import Image
 from pydantic import BaseModel
@@ -92,7 +93,18 @@ def jpeg_tile(ds: Dataset, sample: str, level: int, col: int, row: int) -> bytes
     Returns:
         JPEG bytes.
     """
-    pixels = tile(_image(ds, sample), level, col, row)
+    return encode_jpeg(tile(_image(ds, sample), level, col, row))
+
+
+def encode_jpeg(pixels: np.ndarray) -> bytes:
+    """Encode 8-bit RGB pixels as JPEG.
+
+    Args:
+        pixels: ``uint8`` array ``(h, w, 3)``.
+
+    Returns:
+        JPEG bytes.
+    """
     out = io.BytesIO()
     Image.fromarray(pixels, "RGB").save(out, "JPEG", quality=JPEG_QUALITY)
     return out.getvalue()

@@ -6,7 +6,7 @@ import { PolygonLayer, ScatterplotLayer, TextLayer } from '@deck.gl/layers';
 import type { RegionOutline } from '../api/client';
 import { labelPoint } from '../lib/regions';
 import { categoryColour } from '../lib/palettes';
-import type { ImageInfo } from '../lib/imageTiles';
+import type { ShownImage } from '../lib/landmarks';
 import type { SampleInfo } from '../state/spatial';
 import { imageLayer } from './imageLayer';
 
@@ -71,7 +71,7 @@ export function embeddingLayers(data: PointData, radius: number) {
 export function spatialLayers(
   data: PointData,
   info: SampleInfo | null,
-  image: ImageInfo | null,
+  image: ShownImage | null,
   imageOpacity: number,
   minPixels = 0.5,
 ) {

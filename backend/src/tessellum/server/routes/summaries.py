@@ -67,7 +67,15 @@ class JobStatus(BaseModel):
     log: list[str] = []
 
 
-def _status(job: Job) -> JobStatus:
+def status_of(job: Job) -> JobStatus:
+    """Describe a job.
+
+    Args:
+        job: The job.
+
+    Returns:
+        Its state, progress and, when done, result.
+    """
     return JobStatus(
         id=job.id,
         state=job.state,
@@ -112,7 +120,7 @@ async def summary_rank(
     runner: JobRunner = request.app.state.jobs
     b = None if body.b is None else np.asarray(body.b)
     job_id = runner.submit(rank_genes, ds, np.asarray(body.a), b, body.layer)
-    return _status(runner.status(job_id))
+    return status_of(runner.status(job_id))
 
 
 def step_status(job: StepJob) -> JobStatus:
@@ -140,7 +148,7 @@ async def job_status(job_id: str, request: Request) -> JobStatus:
     steps: StepRunner = request.app.state.steps
     if job_id in steps:
         return step_status(steps.status(job_id))
-    return _status(request.app.state.jobs.status(job_id))
+    return status_of(request.app.state.jobs.status(job_id))
 
 
 @router.delete("/jobs/{job_id}")
@@ -149,4 +157,4 @@ async def job_cancel(job_id: str, request: Request) -> JobStatus:
     steps: StepRunner = request.app.state.steps
     if job_id in steps:
         return step_status(steps.cancel(job_id))
-    return _status(request.app.state.jobs.cancel(job_id))
+    return status_of(request.app.state.jobs.cancel(job_id))

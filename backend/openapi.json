@@ -218,6 +218,351 @@
         }
       }
     },
+    "/api/runs/{run}/images": {
+      "get": {
+        "summary": "Images",
+        "description": "The images added to the run.",
+        "operationId": "images_api_runs__run__images_get",
+        "parameters": [
+          {
+            "name": "run",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RunImageInfo"
+                  },
+                  "title": "Response Images Api Runs  Run  Images Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "New Image",
+        "description": "Start copying an image; poll ``GET /api/jobs/{id}`` for it.",
+        "operationId": "new_image_api_runs__run__images_post",
+        "parameters": [
+          {
+            "name": "run",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewImage"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobStatus"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/runs/{run}/images/{name}/tiles/{level}/{col}/{row}": {
+      "get": {
+        "summary": "Run Image Tile",
+        "description": "One tile of an added image.",
+        "operationId": "run_image_tile_api_runs__run__images__name__tiles__level___col___row__get",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          },
+          {
+            "name": "level",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Level"
+            }
+          },
+          {
+            "name": "col",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Col"
+            }
+          },
+          {
+            "name": "row",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Row"
+            }
+          },
+          {
+            "name": "run",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A JPEG tile.",
+            "content": {
+              "image/jpeg": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/transforms/matrix": {
+      "post": {
+        "summary": "Parse Matrix",
+        "description": "Read a matrix from a file's text.",
+        "operationId": "parse_matrix_api_transforms_matrix_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MatrixText"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FromMatrix"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/transforms/fit": {
+      "post": {
+        "summary": "Fit Transform",
+        "description": "Fit a transform to landmarks, without saving it.",
+        "operationId": "fit_transform_api_transforms_fit_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FromLandmarks"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FitResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/runs/{run}/transforms": {
+      "get": {
+        "summary": "Transforms",
+        "description": "The transforms saved with the run.",
+        "operationId": "transforms_api_runs__run__transforms_get",
+        "parameters": [
+          {
+            "name": "run",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Transform"
+                  },
+                  "title": "Response Transforms Api Runs  Run  Transforms Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/runs/{run}/transforms/{name}": {
+      "put": {
+        "summary": "Save Transform",
+        "description": "Save where an image lies, replacing any earlier transform of it.",
+        "operationId": "save_transform_api_runs__run__transforms__name__put",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          },
+          {
+            "name": "run",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewTransform"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Transform"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/obs/{name}": {
       "get": {
         "summary": "Obs Column",
@@ -2854,6 +3199,77 @@
         "title": "ExpressionSummary",
         "description": "Per group and gene: cells, mean, fraction above zero and a histogram.\n\nArrays are indexed ``[group][gene]``; ``counts`` adds a bin axis, and\n``edges[gene]`` are the bin edges that gene's histograms share."
       },
+      "FitResult": {
+        "properties": {
+          "matrix": {
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "Matrix"
+          },
+          "residuals": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Residuals"
+          },
+          "rms": {
+            "type": "number",
+            "title": "Rms"
+          },
+          "leave_one_out": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Leave One Out"
+          },
+          "suspect": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suspect",
+            "description": "Index of the landmark without which the others agree far better."
+          },
+          "exact": {
+            "type": "boolean",
+            "title": "Exact"
+          },
+          "try_mirrored": {
+            "type": "boolean",
+            "title": "Try Mirrored"
+          }
+        },
+        "type": "object",
+        "required": [
+          "matrix",
+          "residuals",
+          "rms",
+          "leave_one_out",
+          "suspect",
+          "exact",
+          "try_mirrored"
+        ],
+        "title": "FitResult",
+        "description": "A fitted transform; distances are in the sample's units.\n\n``residuals`` are 0 when ``exact``: there are only as many landmarks as\nthe fit needs. ``leave_one_out`` is how far each landmark is from where\nthe others put it, None when they cannot say."
+      },
       "Flag": {
         "properties": {
           "code": {
@@ -2881,6 +3297,91 @@
         ],
         "title": "Flag",
         "description": "Advice from a diagnostic. It never blocks a step or claims validity.\n\nAttributes:\n    code: Short identifier, the same whatever the data.\n    level: How much attention it asks for.\n    message: What was seen, in plain words."
+      },
+      "FromLandmarks": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "landmarks",
+            "title": "Kind",
+            "default": "landmarks"
+          },
+          "model": {
+            "type": "string",
+            "enum": [
+              "similarity",
+              "affine"
+            ],
+            "title": "Model",
+            "default": "similarity"
+          },
+          "mirrored": {
+            "type": "boolean",
+            "title": "Mirrored",
+            "default": false
+          },
+          "landmarks": {
+            "items": {
+              "$ref": "#/components/schemas/Landmark"
+            },
+            "type": "array",
+            "title": "Landmarks"
+          }
+        },
+        "type": "object",
+        "required": [
+          "landmarks"
+        ],
+        "title": "FromLandmarks",
+        "description": "A transform fitted to landmarks.\n\nAttributes:\n    model: ``similarity`` turns, scales evenly and shifts; ``affine`` can\n        also stretch and shear.\n    mirrored: For ``similarity``: the image is a mirror image. An affine\n        transform finds that itself.\n    landmarks: The pairs."
+      },
+      "FromMatrix": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "matrix",
+            "title": "Kind",
+            "default": "matrix"
+          },
+          "file": {
+            "type": "string",
+            "title": "File"
+          },
+          "matrix": {
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "Matrix"
+          },
+          "inverted": {
+            "type": "boolean",
+            "title": "Inverted",
+            "default": false
+          },
+          "pixel_size": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pixel Size"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file",
+          "matrix"
+        ],
+        "title": "FromMatrix",
+        "description": "A transform read from a file.\n\nAttributes:\n    file: The file's name.\n    matrix: What it holds, 3 x 3.\n    inverted: Whether the file's matrix leads the other way, to the image.\n    pixel_size: What one unit of the matrix's other side is in the\n        sample's units; None when they are the same."
       },
       "Gene": {
         "properties": {
@@ -3116,6 +3617,45 @@
         "title": "JobStatus",
         "description": "A job's state and progress.\n\n``result`` is set once a ranking is done; ``log`` holds a workflow step's\nlast lines."
       },
+      "Landmark": {
+        "properties": {
+          "image": {
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Image"
+          },
+          "sample": {
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Sample"
+          }
+        },
+        "type": "object",
+        "required": [
+          "image",
+          "sample"
+        ],
+        "title": "Landmark",
+        "description": "The same place in the image and in the sample."
+      },
       "MarkerRow": {
         "properties": {
           "gene": {
@@ -3198,6 +3738,45 @@
         "title": "MarkerRow",
         "description": "One gene in one group, against the other groups. Effect sizes only.\n\nThe effect sizes are the chosen summary; None where it is not finite."
       },
+      "MatrixText": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "text"
+        ],
+        "title": "MatrixText",
+        "description": "A matrix file's contents."
+      },
+      "NewImage": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path",
+            "description": "The file's full path."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "path",
+          "name"
+        ],
+        "title": "NewImage",
+        "description": "A TIFF file on the machine that runs the app."
+      },
       "NewRun": {
         "properties": {
           "name": {
@@ -3211,6 +3790,39 @@
         ],
         "title": "NewRun",
         "description": "The name of a run to create."
+      },
+      "NewTransform": {
+        "properties": {
+          "sample": {
+            "type": "string",
+            "title": "Sample"
+          },
+          "origin": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/FromLandmarks"
+              },
+              {
+                "$ref": "#/components/schemas/FromMatrix"
+              }
+            ],
+            "title": "Origin",
+            "discriminator": {
+              "propertyName": "kind",
+              "mapping": {
+                "landmarks": "#/components/schemas/FromLandmarks",
+                "matrix": "#/components/schemas/FromMatrix"
+              }
+            }
+          }
+        },
+        "type": "object",
+        "required": [
+          "sample",
+          "origin"
+        ],
+        "title": "NewTransform",
+        "description": "How to place an image on a sample."
       },
       "RankRequest": {
         "properties": {
@@ -3446,6 +4058,80 @@
         ],
         "title": "RegionText",
         "description": "A file of regions to keep with the run."
+      },
+      "RunImageInfo": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "source_bytes": {
+            "type": "integer",
+            "title": "Source Bytes"
+          },
+          "source_modified": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Source Modified"
+          },
+          "levels": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                }
+              ],
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "array",
+            "title": "Levels"
+          },
+          "cutoffs": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cutoffs"
+          },
+          "added": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Added"
+          },
+          "tile_size": {
+            "type": "integer",
+            "title": "Tile Size"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "source",
+          "source_bytes",
+          "source_modified",
+          "levels",
+          "cutoffs",
+          "added",
+          "tile_size"
+        ],
+        "title": "RunImageInfo",
+        "description": "An image kept with the run, and how it is cut into tiles."
       },
       "RunState": {
         "properties": {
@@ -4001,6 +4687,71 @@
         ],
         "title": "TableInfo",
         "description": "A table kept with the run, and its columns."
+      },
+      "Transform": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "sample": {
+            "type": "string",
+            "title": "Sample"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "target": {
+            "type": "string",
+            "title": "Target"
+          },
+          "matrix": {
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "Matrix"
+          },
+          "origin": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/FromLandmarks"
+              },
+              {
+                "$ref": "#/components/schemas/FromMatrix"
+              }
+            ],
+            "title": "Origin",
+            "discriminator": {
+              "propertyName": "kind",
+              "mapping": {
+                "landmarks": "#/components/schemas/FromLandmarks",
+                "matrix": "#/components/schemas/FromMatrix"
+              }
+            }
+          },
+          "created": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "sample",
+          "source",
+          "target",
+          "matrix",
+          "origin",
+          "created"
+        ],
+        "title": "Transform",
+        "description": "A saved transform.\n\nAttributes:\n    name: The image's name; regions refer to it as ``image:<name>``.\n    sample: The sample it leads to.\n    source: Coordinate system it takes: ``image:<name>``, in pixels.\n    target: Coordinate system it gives: ``global``, the sample's.\n    matrix: 3 x 3.\n    origin: How it was made; ``matrix`` follows from it.\n    created: When it was saved, UTC."
       },
       "ValidationError": {
         "properties": {

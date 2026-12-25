@@ -88,6 +88,130 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run}/images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Images
+         * @description The images added to the run.
+         */
+        get: operations["images_api_runs__run__images_get"];
+        put?: never;
+        /**
+         * New Image
+         * @description Start copying an image; poll ``GET /api/jobs/{id}`` for it.
+         */
+        post: operations["new_image_api_runs__run__images_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/images/{name}/tiles/{level}/{col}/{row}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Run Image Tile
+         * @description One tile of an added image.
+         */
+        get: operations["run_image_tile_api_runs__run__images__name__tiles__level___col___row__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/transforms/matrix": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Parse Matrix
+         * @description Read a matrix from a file's text.
+         */
+        post: operations["parse_matrix_api_transforms_matrix_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/transforms/fit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fit Transform
+         * @description Fit a transform to landmarks, without saving it.
+         */
+        post: operations["fit_transform_api_transforms_fit_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/transforms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Transforms
+         * @description The transforms saved with the run.
+         */
+        get: operations["transforms_api_runs__run__transforms_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/transforms/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save Transform
+         * @description Save where an image lies, replacing any earlier transform of it.
+         */
+        put: operations["save_transform_api_runs__run__transforms__name__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/obs/{name}": {
         parameters: {
             query?: never;
@@ -1037,6 +1161,33 @@ export interface components {
             counts: number[][][];
         };
         /**
+         * FitResult
+         * @description A fitted transform; distances are in the sample's units.
+         *
+         *     ``residuals`` are 0 when ``exact``: there are only as many landmarks as
+         *     the fit needs. ``leave_one_out`` is how far each landmark is from where
+         *     the others put it, None when they cannot say.
+         */
+        FitResult: {
+            /** Matrix */
+            matrix: number[][];
+            /** Residuals */
+            residuals: number[];
+            /** Rms */
+            rms: number;
+            /** Leave One Out */
+            leave_one_out: (number | null)[];
+            /**
+             * Suspect
+             * @description Index of the landmark without which the others agree far better.
+             */
+            suspect: number | null;
+            /** Exact */
+            exact: boolean;
+            /** Try Mirrored */
+            try_mirrored: boolean;
+        };
+        /**
          * Flag
          * @description Advice from a diagnostic. It never blocks a step or claims validity.
          *
@@ -1055,6 +1206,66 @@ export interface components {
             level: "info" | "warning";
             /** Message */
             message: string;
+        };
+        /**
+         * FromLandmarks
+         * @description A transform fitted to landmarks.
+         *
+         *     Attributes:
+         *         model: ``similarity`` turns, scales evenly and shifts; ``affine`` can
+         *             also stretch and shear.
+         *         mirrored: For ``similarity``: the image is a mirror image. An affine
+         *             transform finds that itself.
+         *         landmarks: The pairs.
+         */
+        FromLandmarks: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "landmarks";
+            /**
+             * Model
+             * @default similarity
+             * @enum {string}
+             */
+            model: "similarity" | "affine";
+            /**
+             * Mirrored
+             * @default false
+             */
+            mirrored: boolean;
+            /** Landmarks */
+            landmarks: components["schemas"]["Landmark"][];
+        };
+        /**
+         * FromMatrix
+         * @description A transform read from a file.
+         *
+         *     Attributes:
+         *         file: The file's name.
+         *         matrix: What it holds, 3 x 3.
+         *         inverted: Whether the file's matrix leads the other way, to the image.
+         *         pixel_size: What one unit of the matrix's other side is in the
+         *             sample's units; None when they are the same.
+         */
+        FromMatrix: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "matrix";
+            /** File */
+            file: string;
+            /** Matrix */
+            matrix: number[][];
+            /**
+             * Inverted
+             * @default false
+             */
+            inverted: boolean;
+            /** Pixel Size */
+            pixel_size?: number | null;
         };
         /**
          * Gene
@@ -1160,6 +1371,22 @@ export interface components {
             log: string[];
         };
         /**
+         * Landmark
+         * @description The same place in the image and in the sample.
+         */
+        Landmark: {
+            /** Image */
+            image: [
+                number,
+                number
+            ];
+            /** Sample */
+            sample: [
+                number,
+                number
+            ];
+        };
+        /**
          * MarkerRow
          * @description One gene in one group, against the other groups. Effect sizes only.
          *
@@ -1186,12 +1413,45 @@ export interface components {
             detected: number | null;
         };
         /**
+         * MatrixText
+         * @description A matrix file's contents.
+         */
+        MatrixText: {
+            /** Name */
+            name: string;
+            /** Text */
+            text: string;
+        };
+        /**
+         * NewImage
+         * @description A TIFF file on the machine that runs the app.
+         */
+        NewImage: {
+            /**
+             * Path
+             * @description The file's full path.
+             */
+            path: string;
+            /** Name */
+            name: string;
+        };
+        /**
          * NewRun
          * @description The name of a run to create.
          */
         NewRun: {
             /** Name */
             name: string;
+        };
+        /**
+         * NewTransform
+         * @description How to place an image on a sample.
+         */
+        NewTransform: {
+            /** Sample */
+            sample: string;
+            /** Origin */
+            origin: components["schemas"]["FromLandmarks"] | components["schemas"]["FromMatrix"];
         };
         /**
          * RankRequest
@@ -1291,6 +1551,37 @@ export interface components {
             name: string;
             /** Text */
             text: string;
+        };
+        /**
+         * RunImageInfo
+         * @description An image kept with the run, and how it is cut into tiles.
+         */
+        RunImageInfo: {
+            /** Name */
+            name: string;
+            /** Source */
+            source: string;
+            /** Source Bytes */
+            source_bytes: number;
+            /**
+             * Source Modified
+             * Format: date-time
+             */
+            source_modified: string;
+            /** Levels */
+            levels: [
+                number,
+                number
+            ][];
+            /** Cutoffs */
+            cutoffs: number[] | null;
+            /**
+             * Added
+             * Format: date-time
+             */
+            added: string;
+            /** Tile Size */
+            tile_size: number;
         };
         /**
          * RunState
@@ -1555,6 +1846,38 @@ export interface components {
             /** Columns */
             columns: string[];
         };
+        /**
+         * Transform
+         * @description A saved transform.
+         *
+         *     Attributes:
+         *         name: The image's name; regions refer to it as ``image:<name>``.
+         *         sample: The sample it leads to.
+         *         source: Coordinate system it takes: ``image:<name>``, in pixels.
+         *         target: Coordinate system it gives: ``global``, the sample's.
+         *         matrix: 3 x 3.
+         *         origin: How it was made; ``matrix`` follows from it.
+         *         created: When it was saved, UTC.
+         */
+        Transform: {
+            /** Name */
+            name: string;
+            /** Sample */
+            sample: string;
+            /** Source */
+            source: string;
+            /** Target */
+            target: string;
+            /** Matrix */
+            matrix: number[][];
+            /** Origin */
+            origin: components["schemas"]["FromLandmarks"] | components["schemas"]["FromMatrix"];
+            /**
+             * Created
+             * Format: date-time
+             */
+            created: string;
+        };
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -1715,6 +2038,240 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RegionOutline"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    images_api_runs__run__images_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunImageInfo"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    new_image_api_runs__run__images_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewImage"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_image_tile_api_runs__run__images__name__tiles__level___col___row__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+                level: number;
+                col: number;
+                row: number;
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A JPEG tile. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    parse_matrix_api_transforms_matrix_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MatrixText"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FromMatrix"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    fit_transform_api_transforms_fit_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FromLandmarks"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FitResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    transforms_api_runs__run__transforms_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Transform"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_transform_api_runs__run__transforms__name__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewTransform"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Transform"];
                 };
             };
             /** @description Validation Error */

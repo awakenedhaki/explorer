@@ -5,12 +5,15 @@ import DeckGL, { type DeckGLRef } from '@deck.gl/react';
 import { useRef } from 'react';
 
 import { ExportMenu } from '../components/ExportMenu';
+import { LandmarkMarkers } from '../components/LandmarkMarkers';
 import { LodBadge } from '../components/LodBadge';
 import { MaximiseButton, type Maximising } from '../components/MaximiseButton';
 import { SelectionOverlay } from '../components/SelectionOverlay';
 import { Tooltip } from '../components/Tooltip';
+import type { Point } from '../lib/imageTiles';
 import { scaleBar } from '../lib/scalebar';
 import { useDataset } from '../state/dataset';
+import { shownImage, useImages } from '../state/images';
 import { useSpatial } from '../state/spatial';
 import { useView, type Camera } from '../state/view';
 import { spatialLayers, VIEWS } from './layers';
@@ -26,7 +29,9 @@ export function SpatialView(maximising: Maximising) {
   // Select the stable array; `?? []` in a selector makes a new one each render.
   const samples = useDataset((s) => s.info?.samples) ?? NO_SAMPLES;
   const { sample, info, coords, positions, colours, cells, visible, camera, error } = useSpatial();
-  const { image, showImage, imageOpacity } = useSpatial();
+  const { image: own, showImage, imageOpacity } = useSpatial();
+  const added = useImages();
+  const placing = added.placing !== null;
   const { fit, setSample, setCamera, markFrame } = useSpatial();
   const setHover = useView((s) => s.setHover);
   const { ref, size, reset } = useFittedCamera(coords, fit, setCamera);
@@ -40,7 +45,7 @@ export function SpatialView(maximising: Maximising) {
   );
   const regions = useRegionLayers(sample);
   const layers = [
-    ...spatialLayers(data, info, showImage ? image : null, imageOpacity),
+    ...spatialLayers(data, info, showImage ? shownImage(added, sample, own) : null, imageOpacity),
     ...regions.layers,
   ];
 
@@ -66,6 +71,7 @@ export function SpatialView(maximising: Maximising) {
               hideLabel
               label="Choose a sample"
               items={samples}
+              disabled={placing} // the landmarks are on this one
               selectedItem={sample}
               onChange={({ selectedItem }) => selectedItem && void setSample(selectedItem)}
             />
@@ -91,11 +97,19 @@ export function SpatialView(maximising: Maximising) {
                 setCamera({ target, zoom });
               }}
               // A double click finishes an outline.
-              controller={regions.drawing ? { doubleClickZoom: false } : true}
+              controller={regions.drawing || placing ? { doubleClickZoom: false } : true}
               layers={layers}
               onHover={onHover}
+              onClick={({ coordinate }) => {
+                if (placing && !regions.drawing && coordinate) {
+                  added.addPoint('sample', coordinate.slice(0, 2) as Point);
+                }
+              }}
               onAfterRender={() => data && markFrame()}
             />
+          )}
+          {placing && camera && size && (
+            <LandmarkMarkers side="sample" camera={camera} size={size} />
           )}
           {bar && (
             <div className="scale-bar" data-testid="scale-bar">

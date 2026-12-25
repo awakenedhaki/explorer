@@ -10,7 +10,8 @@ from pydantic import Field
 
 from tessellum.data.dataset import MAX_CATEGORIES
 from tessellum.workflow import geojson as gj
-from tessellum.workflow.run import AnalysisRun
+from tessellum.workflow import transforms as tf
+from tessellum.workflow.run import TRANSFORM, AnalysisRun
 from tessellum.workflow.step import DiagnosticSet, Flag, Step, StepContext, StepParams
 from tessellum.workflow.steps.sample_metadata import (
     TABLE,
@@ -57,7 +58,7 @@ class RegionFile(StepParams, frozen=True):
     coordinate_system: str = Field(
         GLOBAL,
         description="What the coordinates count: global for the units of the "
-        "sample's cells, or the pixels of its tissue image.",
+        "sample's cells, or the pixels of an image.",
         json_schema_extra={"widget": "coordinate-system"},
     )
     prefix: str = Field(
@@ -162,6 +163,7 @@ def _run(context: StepContext, params: RegionsParams) -> None:
     context.out.data("overlap_count", len(overlaps))
     context.out.data("skipped", skipped)
     context.out.data("joins", joins)
+    context.out.data("transforms", _transforms(context))
     context.out.data(
         "outlines",
         {shape.id: gj.multipolygon(shape) for s in found.values() for shape in s},
@@ -217,12 +219,46 @@ def _to_sample(context: StepContext, sample: str, system: str) -> np.ndarray | N
     if system == GLOBAL:
         return None
     image = context.dataset.image(sample)
-    if image is not None and system == f"{IMAGE}{image.name}":
+    own = [] if image is None else [image.name]
+    added = {t.name: t for t in context.run.transforms() if t.sample == sample}
+    name = system.removeprefix(IMAGE)
+    if name in own and name in added:
+        raise ValueError(
+            f"{name!r} is both the tissue image of {sample!r} and an image that was "
+            "added; add that one under another name"
+        )
+    if system.startswith(IMAGE) and image is not None and name in own:
         return image.to_sample
-    known = [GLOBAL] + ([] if image is None else [f"{IMAGE}{image.name}"])
+    if system.startswith(IMAGE) and name in added:
+        context.inputs.add(f"{TRANSFORM}{name}")
+        return np.array(added[name].matrix)
+    known = [GLOBAL, *(f"{IMAGE}{found}" for found in [*own, *added])]
     raise ValueError(
         f"no transform from {system!r} to sample {sample!r}; it has {gj.listed(known)}"
     )
+
+
+def _transforms(context: StepContext) -> list[dict[str, Any]]:
+    """Describe the saved transforms that were used, so that a record is whole."""
+    found = []
+    for name in sorted(context.inputs):
+        saved = context.run.transform(name.removeprefix(TRANSFORM))
+        entry: dict[str, Any] = {
+            "name": saved.name,
+            "sample": saved.sample,
+            "matrix": saved.matrix,
+            "kind": saved.origin.kind,
+            "mirrored": tf.is_mirrored(np.array(saved.matrix)),
+        }
+        if isinstance(saved.origin, tf.FromLandmarks):
+            fitted = tf.fit(saved.origin)
+            entry |= {
+                "landmarks": len(fitted.residuals),
+                "rms": fitted.rms,
+                "exact": fitted.exact,
+            }
+        found.append(entry)
+    return found
 
 
 def _describe(
@@ -265,7 +301,15 @@ def _join(
 
 
 def _diagnostics(run: AnalysisRun) -> DiagnosticSet:
-    names = ("regions", "samples", "overlaps", "overlap_count", "skipped", "joins")
+    names = (
+        "regions",
+        "samples",
+        "overlaps",
+        "overlap_count",
+        "skipped",
+        "joins",
+        "transforms",
+    )
     data = {name: run.data(NAME, name) for name in names}
     return DiagnosticSet(data, _flags(data))
 
@@ -309,6 +353,15 @@ def _flags(data: dict[str, Any]) -> list[Flag]:
             (
                 "not_polygons",
                 f"Features that are not polygons were left out: {gj.listed(files)}.",
+            )
+        )
+    unmeasured = [t["name"] for t in data["transforms"] if t.get("exact")]
+    if unmeasured:
+        found.append(
+            (
+                "alignment_unmeasured",
+                "Aligned with the fewest landmarks possible, so the error is not "
+                f"known; add more: {gj.listed(unmeasured)}.",
             )
         )
     for join in data["joins"]:

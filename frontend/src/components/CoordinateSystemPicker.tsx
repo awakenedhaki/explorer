@@ -2,6 +2,7 @@ import { Dropdown } from '@carbon/react';
 import { useEffect, useState } from 'react';
 
 import { fetchImageName } from '../api/client';
+import { useImages } from '../state/images';
 
 const GLOBAL = 'global';
 
@@ -34,8 +35,10 @@ export function CoordinateSystemPicker(props: Props) {
       current = false;
     };
   }, [sample]);
+  const transforms = useImages((s) => s.transforms);
   const systems = new Set([GLOBAL, value]);
   if (image?.sample === sample && image.name) systems.add(`image:${image.name}`);
+  for (const t of transforms) if (t.sample === sample) systems.add(t.source);
   return (
     <Dropdown
       id={id}

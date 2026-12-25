@@ -29,6 +29,7 @@ from tessellum.server.routes import (
     select,
     session,
     summaries,
+    transforms,
     workflow,
 )
 from tessellum.workflow.jobs import StepRunner
@@ -88,6 +89,7 @@ def create_app(
     routers = (
         meta.router,
         regions.router,
+        transforms.router,
         cells.router,
         genes.router,
         images.router,

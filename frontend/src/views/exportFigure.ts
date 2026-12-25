@@ -16,6 +16,7 @@ import {
 } from '../lib/figure';
 import { categoryColour, MISSING } from '../lib/palettes';
 import { scaleBar } from '../lib/scalebar';
+import { shownImage, useImages } from '../state/images';
 import { useDataset } from '../state/dataset';
 import { shownOutlines } from '../state/regions';
 import { useSpatial } from '../state/spatial';
@@ -121,7 +122,7 @@ function scene(view: ViewName, scale: number): { camera: Camera | null; layers: 
   }
   const { camera, positions, colours, visible, info, ...rest } = useSpatial.getState();
   const data = pointData(positions, colours, visible);
-  const image = rest.showImage ? rest.image : null;
+  const image = rest.showImage ? shownImage(useImages.getState(), rest.sample, rest.image) : null;
   const { dark } = useView.getState();
   return {
     camera,
