@@ -378,6 +378,18 @@ Branch `p1b/08-clustering`. Depends on P1B-07 and P1B-02. Covers WF-F6, WF-N8.
 
 **Done when.** Labels match scanpy, and the diagnostics agree with the `bluster` references.
 
+**As built (P1B-08).**
+
+- The seed goes to igraph through a NumPy generator, as in scanpy. With `random.Random(seed)` the labels would differ from scanpy's for the same seed.
+- For Leiden, igraph is given each link in both directions, as scanpy does, because the labels depend on it. Louvain gets each link once.
+- Modularity is at resolution 1 for every clustering, so that they can be compared.
+- `bluster::neighborPurity` counts every cell within the median distance to the 50th neighbour, not 50 neighbours, and `pynndescent` cannot search by distance. Above 200,000 cells, purity is therefore computed for a random 50,000 cells, against all cells and with exact neighbours, instead of approximately for every cell. The report says so.
+- The diagnostics for every resolution are computed with the step and kept with its results, so they need no request or cache. Links between clusters are left out above 100 clusters.
+- No clustering is marked as active. Later steps take the cell column to use as a parameter, so that the choice is recorded where it matters.
+- `n_iterations`, `sample_column` and `purity_neighbors` are parameters.
+- `igraph` and `scikit-learn`, which finds the neighbours, become run-time dependencies.
+- Measured on the reference machine with 1 million cells, five resolutions and samples: Leiden 180 s and 3.3 GiB; Louvain 341 s and 2.4 GiB.
+
 ### P1B-09 Cluster markers (high-risk)
 
 Branch `p1b/09-cluster-markers`. Depends on P1B-08. Covers WF-F7.
