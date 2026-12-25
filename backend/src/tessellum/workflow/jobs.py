@@ -8,6 +8,7 @@ server. A thread here follows each process through a pipe.
 from __future__ import annotations
 
 import atexit
+import contextlib
 import logging
 import multiprocessing as mp
 import os
@@ -206,6 +207,7 @@ class StepRunner:
         if job.process.is_alive():
             job.process.kill()
             job.process.join()
+        _end_group(job.process.pid)
         self._finish(job, outcome)
 
     def _finish(self, job: StepJob, outcome: JobState | None) -> None:
@@ -253,6 +255,8 @@ class _Reporter(logging.Handler):
 
 def _work(request: StepRequest, sender: Connection) -> None:
     """Run a step; the worker process starts here."""
+    if hasattr(os, "setpgrp"):
+        os.setpgrp()  # so that processes a library starts can end with this one
     threading.Thread(target=_leave_with_parent, name="parent", daemon=True).start()
     signal.signal(signal.SIGINT, signal.SIG_IGN)  # Ctrl+C is for the server
     reporter = _Reporter(sender)
@@ -286,4 +290,18 @@ def _leave_with_parent() -> None:
     parent = mp.parent_process()
     while parent is not None and parent.is_alive():
         parent.join(PARENT_CHECK_SECONDS)
+    _end_group(os.getpid())
     os._exit(1)
+
+
+def _end_group(pid: int | None) -> None:
+    """End what is left of a worker's process group.
+
+    Windows has no such groups; there, helper processes end when they have
+    waited some minutes for work.
+    """
+    if pid is None or not hasattr(os, "killpg"):
+        return
+    # There is no group if the worker ended before it could make one.
+    with contextlib.suppress(ProcessLookupError, PermissionError):
+        os.killpg(pid, signal.SIGKILL)

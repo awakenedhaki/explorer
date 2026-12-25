@@ -26,6 +26,7 @@ from tessellum.workflow import run as runs
 from tessellum.workflow.run import AnalysisRun, StepRecord
 from tessellum.workflow.step import MEMORY_BUDGET
 from tessellum.workflow.steps.clustering import ClusteringParams
+from tessellum.workflow.steps.de import DeParams, HistogramChecks, de_table
 from tessellum.workflow.steps.features import FeaturesParams
 from tessellum.workflow.steps.labels import (
     GroupLabels,
@@ -50,9 +51,11 @@ __all__ = [
     "CellSet",
     "CellTable",
     "ClusteringParams",
+    "DeParams",
     "FeaturesParams",
     "GeneList",
     "GroupLabels",
+    "HistogramChecks",
     "LabelledCells",
     "LabelsManualParams",
     "MarkersParams",
@@ -66,6 +69,8 @@ __all__ = [
     "cell_set",
     "clustering",
     "create_run",
+    "de",
+    "de_table",
     "features",
     "labels_manual",
     "marker_table",
@@ -379,6 +384,26 @@ def labels_manual(run: AnalysisRun, params: LabelsManualParams) -> StepRecord:
             step is missing or out of date.
     """
     return run_step(run, "labels_manual", params.model_dump())
+
+
+def de(run: AnalysisRun, params: DeParams) -> StepRecord:
+    """Compare conditions within cell groups, by sample. Read with ``de_table``.
+
+    A group is not tested when a condition has fewer than 2 samples in it.
+
+    Args:
+        run: The run, with quality control done.
+        params: The columns with groups, samples and conditions, and options.
+
+    Returns:
+        The step's record. Its flags say what to look at.
+
+    Raises:
+        KeyError: If there is no such column.
+        ValueError: If the columns cannot be used, or an earlier step is missing
+            or out of date.
+    """
+    return run_step(run, "de", params.model_dump())
 
 
 def cell_set(run: AnalysisRun, name: str, cells: np.ndarray) -> CellSet:

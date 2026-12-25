@@ -28,7 +28,7 @@ files = ["backend/src"]
 exclude = ["backend/hatch_build.py"]
 
 [[tool.mypy.overrides]]
-module = ["h5py", "h5py.*", "igraph", "numba", "scanpy", "sklearn.*", "spatialdata", "spatialdata.*", "spatialdata_io"]
+module = ["h5py", "h5py.*", "igraph", "joblib.*", "numba", "pydeseq2.*", "scanpy", "sklearn.*", "spatialdata", "spatialdata.*", "spatialdata_io"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

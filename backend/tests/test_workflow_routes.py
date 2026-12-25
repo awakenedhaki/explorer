@@ -64,6 +64,7 @@ def test_the_step_list_describes_the_form(client: TestClient) -> None:
         "clustering",
         "markers",
         "labels_manual",
+        "de",
     ]
     assert steps["noop"]["depends_on"] == []
     assert steps["noop"]["random"]

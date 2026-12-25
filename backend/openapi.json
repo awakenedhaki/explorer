@@ -1739,6 +1739,162 @@
           }
         }
       }
+    },
+    "/api/runs/{run}/de": {
+      "get": {
+        "summary": "Results",
+        "description": "The genes of one group with the lowest p-values.",
+        "operationId": "results_api_runs__run__de_get",
+        "parameters": [
+          {
+            "name": "run",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run"
+            }
+          },
+          {
+            "name": "group",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Group"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DeRow"
+                  },
+                  "title": "Response Results Api Runs  Run  De Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/runs/{run}/de/genes": {
+      "get": {
+        "summary": "Genes",
+        "description": "Every gene of one group, for its plots.",
+        "operationId": "genes_api_runs__run__de_genes_get",
+        "parameters": [
+          {
+            "name": "run",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run"
+            }
+          },
+          {
+            "name": "group",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Group"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeGenes"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/runs/{run}/de.csv": {
+      "get": {
+        "summary": "Results Csv",
+        "description": "Every gene of one group, as a CSV file, by p-value.\n\nThe first lines, each after a ``#``, give the design and the samples.",
+        "operationId": "results_csv_api_runs__run__de_csv_get",
+        "parameters": [
+          {
+            "name": "run",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run"
+            }
+          },
+          {
+            "name": "group",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Group"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2167,6 +2323,185 @@
         ],
         "title": "DatasetInfo",
         "description": "What the open dataset holds, with a run's outputs when one was named.\n\n``embedding_steps`` gives the workflow step that wrote an embedding, for\nthose the run added."
+      },
+      "DeGenes": {
+        "properties": {
+          "gene": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Gene"
+          },
+          "base_mean": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Base Mean"
+          },
+          "log2_fold_change": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Log2 Fold Change"
+          },
+          "p_adjusted": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "P Adjusted"
+          },
+          "genewise": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Genewise"
+          },
+          "fitted": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Fitted"
+          },
+          "final": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Final"
+          }
+        },
+        "type": "object",
+        "required": [
+          "gene",
+          "base_mean",
+          "log2_fold_change",
+          "p_adjusted",
+          "genewise",
+          "fitted",
+          "final"
+        ],
+        "title": "DeGenes",
+        "description": "What the MA and dispersion plots show, a value per gene in each list."
+      },
+      "DeRow": {
+        "properties": {
+          "gene": {
+            "type": "string",
+            "title": "Gene"
+          },
+          "base_mean": {
+            "type": "number",
+            "title": "Base Mean"
+          },
+          "log2_fold_change": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Log2 Fold Change"
+          },
+          "lfc_se": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lfc Se"
+          },
+          "stat": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stat"
+          },
+          "p_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P Value"
+          },
+          "p_adjusted": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P Adjusted"
+          }
+        },
+        "type": "object",
+        "required": [
+          "gene",
+          "base_mean",
+          "log2_fold_change",
+          "lfc_se",
+          "stat",
+          "p_value",
+          "p_adjusted"
+        ],
+        "title": "DeRow",
+        "description": "The test of one gene. None where PyDESeq2 gives no value."
       },
       "Diagnostic": {
         "properties": {

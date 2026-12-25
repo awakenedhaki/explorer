@@ -6,6 +6,7 @@ import os
 
 from tessellum.workflow.step import Step
 from tessellum.workflow.steps.clustering import CLUSTERING
+from tessellum.workflow.steps.de import DE
 from tessellum.workflow.steps.features import FEATURES
 from tessellum.workflow.steps.labels import LABELS_MANUAL
 from tessellum.workflow.steps.markers import MARKERS
@@ -29,6 +30,7 @@ STEPS: tuple[Step, ...] = (
     CLUSTERING,
     MARKERS,
     LABELS_MANUAL,
+    DE,
 )
 """Every step users see; each depends only on steps before it."""
 
