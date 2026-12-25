@@ -323,7 +323,7 @@ Recommended option first; the brief builds (a) until decided.
 - [x] **Reference machine.** Decided 2026-12-24: (a), the owner's MacBook Pro (Apple M1 Pro, 8 cores, 16 GB). (a) The laptop you'll use every day, if it is near 16 GB, 8 cores and integrated graphics. (b) A defined spec on a shared machine. Changes the speed targets in WP1, WP4 and WP6.
 - [ ] **Fixture datasets.** (a) Small subsets of public 10x datasets for Visium, Visium HD and Xenium, plus one public tissue microarray, each with a licence that allows redistribution. (b) Synthetic data only, which can't catch vendor format quirks. Changes WP1, WP2 and WP11.
 - [ ] **Spatial platforms.** (a) Visium, Visium HD and Xenium. (b) Swap one for CosMx or MERSCOPE. Changes WP2.
-- [ ] **Workflow limits.** (a) Effect sizes only for markers; pseudobulk only for differential expression; one sample per condition refused. (b) Relax any of them. Changes WP9 and WP10.
+- [x] **Workflow limits.** Decided 2026-12-24: (a), all three. (a) Effect sizes only for markers; pseudobulk only for differential expression; one sample per condition refused. (b) Relax any of them. Changes WP9 and WP10.
 - [ ] **Differential expression engine.** (a) PyDESeq2. (b) edgeR or limma through R, which adds an R runtime to every install. Changes WP10.
 - [ ] **Reference-based labels.** (a) CellTypist as an optional extra. (b) Manual labels only in Phase 1. Changes WP9.
 - [ ] **Steps left out.** (a) No doublet detection, ambient RNA correction or batch integration in Phase 1. (b) Add doublet detection as a quality-control step. Changes WP8.
