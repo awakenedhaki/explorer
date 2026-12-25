@@ -7,7 +7,6 @@ import shutil
 from collections.abc import Callable
 
 from filelock import Timeout
-from pydantic import BaseModel
 
 from tessellum.data.dataset import Dataset
 from tessellum.workflow.run import (
@@ -17,14 +16,14 @@ from tessellum.workflow.run import (
     StepWriter,
     package_versions,
 )
-from tessellum.workflow.step import MEMORY_BUDGET, Step, StepContext
+from tessellum.workflow.step import MEMORY_BUDGET, Step, StepContext, StepParams
 
 
 def execute_step(
     run: AnalysisRun,
     dataset: Dataset,
     step: Step,
-    params: BaseModel,
+    params: StepParams,
     *,
     seed: int = 0,
     memory_budget_bytes: int = MEMORY_BUDGET,
@@ -64,7 +63,7 @@ def _execute(
     run: AnalysisRun,
     dataset: Dataset,
     step: Step,
-    params: BaseModel,
+    params: StepParams,
     seed: int,
     memory_budget_bytes: int,
     progress: Callable[[float, str], None],

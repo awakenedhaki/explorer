@@ -7,15 +7,15 @@ from typing import Literal
 
 import numpy as np
 import pandas as pd
-from pydantic import BaseModel, Field
+from pydantic import Field
 
 from tessellum.workflow.run import AnalysisRun
-from tessellum.workflow.step import DiagnosticSet, Flag, Step, StepContext
+from tessellum.workflow.step import DiagnosticSet, Flag, Step, StepContext, StepParams
 
 TICKS = 20
 
 
-class NoopParams(BaseModel):
+class NoopParams(StepParams):
     """Parameters of the test step."""
 
     seconds: float = Field(0.0, ge=0, le=600, description="How long to take.")

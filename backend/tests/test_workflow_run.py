@@ -188,6 +188,19 @@ def test_a_changed_dataset_is_refused(
         execute_step(run, dataset, NOOP, NoopParams())
 
 
+def test_another_table_of_the_same_store_is_refused(
+    dataset: Dataset, run: AnalysisRun, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(dataset, "table", "nuclei", raising=False)
+    with pytest.raises(ValueError, match="is for table None, not 'nuclei'"):
+        execute_step(run, dataset, NOOP, NoopParams())
+
+
+def test_misspelt_parameters_are_refused() -> None:
+    with pytest.raises(ValueError, match="Extra inputs are not permitted"):
+        NoopParams.model_validate({"second": 1})
+
+
 def test_the_test_step_is_hidden_from_users(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("TESSELLUM_TEST_STEPS", raising=False)
     assert "noop" not in steps()

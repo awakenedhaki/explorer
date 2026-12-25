@@ -17,6 +17,14 @@ MEMORY_BUDGET = 4 << 30
 """Bytes a step may plan for, unless told otherwise."""
 
 
+class StepParams(BaseModel, extra="forbid", frozen=True):
+    """Base of every step's parameters; unknown names are refused.
+
+    Every field has a default and a description, because the interface builds
+    its form from them.
+    """
+
+
 class Flag(BaseModel, frozen=True):
     """Advice from a diagnostic. It never blocks a step or claims validity.
 
@@ -71,15 +79,14 @@ class Step:
 
     Attributes:
         name: Identifier, also the folder its outputs are in.
-        params: Parameter model. Every field has a default and a description,
-            because the interface builds its form from them.
+        params: Parameter model.
         depends_on: Steps whose outputs it reads.
         run: Does the work, writing through ``context.out``.
         diagnostics: Computes the diagnostic from the finished outputs.
     """
 
     name: str
-    params: type[BaseModel]
+    params: type[StepParams]
     depends_on: tuple[str, ...]
     run: Callable[[StepContext, Any], None]
     diagnostics: Callable[[AnalysisRun], DiagnosticSet]

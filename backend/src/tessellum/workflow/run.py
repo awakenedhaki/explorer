@@ -47,6 +47,7 @@ class RunInfo(BaseModel):
 
     schema_version: int
     dataset_path: str
+    dataset_table: str | None
     dataset_checksum: str
     n_obs: int
     n_vars: int
@@ -216,8 +217,14 @@ class AnalysisRun:
             dataset: The open dataset.
 
         Raises:
-            ValueError: If the checksums differ.
+            ValueError: If the checksums or the SpatialData tables differ.
         """
+        table = table_of(dataset)
+        if table != self.info.dataset_table:
+            raise ValueError(
+                f"run {self.name!r} is for table {self.info.dataset_table!r}, "
+                f"not {table!r}"
+            )
         found = dataset.checksum()
         if found != self.info.dataset_checksum:
             raise ValueError(
@@ -463,6 +470,7 @@ def create_run(
     info = RunInfo(
         schema_version=SCHEMA_VERSION,
         dataset_path=str(source),
+        dataset_table=table_of(dataset),
         dataset_checksum=dataset.checksum(),
         n_obs=dataset.n_obs,
         n_vars=dataset.n_vars,
@@ -538,6 +546,19 @@ def runs_folder(dataset: Dataset, workspace: Path | None = None) -> Path:
     for suffix in (".h5ad", ".zarr", ".tessellum"):
         name = name.removesuffix(suffix)
     return (workspace or data_dir() / "runs") / name
+
+
+def table_of(dataset: Dataset) -> str | None:
+    """Return the table a SpatialData store was opened with.
+
+    Args:
+        dataset: The dataset.
+
+    Returns:
+        Its name; None for other kinds of dataset.
+    """
+    table: str | None = getattr(dataset, "table", None)
+    return table
 
 
 def package_versions() -> dict[str, str | None]:
