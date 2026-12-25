@@ -6,6 +6,10 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-24
+
+The first release: an explorer for processed single-cell and spatial data.
+
 ### Added
 
 - Repository scaffold: package layout, `tessellum --version`, lint, type check,

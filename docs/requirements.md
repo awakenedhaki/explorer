@@ -457,7 +457,7 @@ The first four should be settled before step P1-01, because they change the scaf
 - [ ] **Licence.** Decided: GPL-3.0-or-later, because the Leiden and Louvain libraries are GPL-licensed. Say so if you meant a permissive licence such as MIT.
 - [ ] **Workflow limits.** Do you accept the three limits written into Phase 1B: effect sizes only for cluster markers, pseudobulk only for differential expression, and no test for a condition with one sample?
 - [ ] **Design system.** Keep Carbon, which suits a dense analysis tool, or choose another?
-- [ ] **Reference laptop.** Which machine will run the benchmarks, and does 16 GB with integrated graphics match it? Needed by P1-02.
+- [x] **Reference laptop.** Decided: the owner's MacBook Pro (Apple M1 Pro, 16 GB). Which machine will run the benchmarks, and does 16 GB with integrated graphics match it? Needed by P1-02.
 - [ ] **Spatial platforms.** Are Visium, Visium HD and Xenium the right first three, or should CosMx or MERSCOPE replace one? Needed by P1-04.
 - [ ] **Fixture data.** Which public datasets may be used as test fixtures, including one tissue microarray, and under what licences? Needed by P1-02 and P1B-12.
 - [ ] **R users.** Is conversion guidance for Seurat and SingleCellExperiment objects enough, or is a converter needed? Needed by P1-15.

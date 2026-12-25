@@ -8,21 +8,18 @@ The name is provisional. The package is not published on PyPI.
 
 ![The interface: an embedding beside the tissue positions of the same cells](docs/guide/images/interface.png)
 
-**Status:** the explorer works from source and will be released as version
-0.1.0. Version 0.2.0 adds the analysis workflow.
+**Status:** version 0.1.0 is the explorer. Version 0.2.0 will add the analysis
+workflow.
 
 ## Quick start
 
-Until the first release, run it from a copy of this repository. This needs
-[uv](https://docs.astral.sh/uv/) and Node.js 22.
+With [uv](https://docs.astral.sh/uv/), from the
+[GitHub release](https://github.com/awakenedhaki/explorer/releases):
 
 ```sh
-export IBM_TELEMETRY_DISABLED=true   # Carbon's packages report installs otherwise
-uv sync
-npm --prefix frontend ci
-npm --prefix frontend run build
-uv run tessellum prepare my_data.h5ad           # writes my_data.tessellum.zarr
-uv run tessellum launch my_data.tessellum.zarr   # opens your browser
+uv tool install https://github.com/awakenedhaki/explorer/releases/download/v0.1.0/tessellum-0.1.0-py3-none-any.whl
+tessellum prepare my_data.h5ad             # writes my_data.tessellum.zarr
+tessellum launch my_data.tessellum.zarr    # opens your browser
 ```
 
 It reads AnnData (`.h5ad`, `.zarr`) and SpatialData (`.zarr`) files. The
