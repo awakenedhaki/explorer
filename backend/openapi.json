@@ -2959,6 +2959,10 @@
             "type": "string",
             "title": "Name"
           },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
           "depends_on": {
             "items": {
               "type": "string"
@@ -2979,6 +2983,7 @@
         "type": "object",
         "required": [
           "name",
+          "title",
           "depends_on",
           "parameters",
           "random"

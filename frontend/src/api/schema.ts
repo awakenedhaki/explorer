@@ -1190,6 +1190,8 @@ export interface components {
         StepInfo: {
             /** Name */
             name: string;
+            /** Title */
+            title: string;
             /** Depends On */
             depends_on: string[];
             /** Parameters */

@@ -10,7 +10,7 @@ import pandas as pd
 from pydantic import Field
 from pydantic.config import JsonDict
 
-from tessellum.data.dataset import MAX_CATEGORIES, Dataset
+from tessellum.data.dataset import MAX_CATEGORIES
 from tessellum.workflow.run import AnalysisRun
 from tessellum.workflow.step import DiagnosticSet, Flag, Step, StepContext, StepParams
 from tessellum.workflow.tables import EXACT_INTEGERS, read_table, typed
@@ -101,7 +101,7 @@ class SampleMetadataParams(StepParams, frozen=True):
 
 
 @dataclass(frozen=True)
-class _Keys:
+class CellKeys:
     """A key per cell: ``labels[codes]``, with code -1 for none."""
 
     codes: np.ndarray
@@ -112,7 +112,7 @@ def _run(context: StepContext, params: SampleMetadataParams) -> None:
     if params.cells is None and params.samples is None:
         raise ValueError("choose a cell table, a sample table, or both")
     joins: list[dict[str, Any]] = []
-    assigned: _Keys | None = None
+    assigned: CellKeys | None = None
     described: np.ndarray | None = None
     if params.cells is not None:
         context.progress(0.1, "Assigning cells to samples")
@@ -120,7 +120,7 @@ def _run(context: StepContext, params: SampleMetadataParams) -> None:
     if params.samples is not None:
         context.progress(0.5, "Joining sample metadata")
         if params.samples.dataset_key is not None:
-            assigned = _keys(context.dataset, params.samples.dataset_key)
+            assigned = cell_keys(context, params.samples.dataset_key)
         elif assigned is None:
             raise ValueError(
                 "sample table: choose the cell column that holds the sample"
@@ -133,7 +133,7 @@ def _run(context: StepContext, params: SampleMetadataParams) -> None:
 
 def _assign(
     context: StepContext, spec: CellTable, joins: list[dict[str, Any]]
-) -> _Keys:
+) -> CellKeys:
     table = _table(context.run, spec.file, "cell", spec.key, spec.sample_column)
     samples = typed(table[spec.sample_column], text=True)
     assert isinstance(samples, pd.Categorical)
@@ -142,17 +142,17 @@ def _assign(
             f"{spec.file}: {spec.sample_column!r} has {len(samples.categories):,} "
             f"different values; a column of samples has at most {MAX_CATEGORIES:,}"
         )
-    rows = _match(_keys(context.dataset, spec.dataset_key), table, spec, "cells", joins)
+    rows = _match(cell_keys(context, spec.dataset_key), table, spec, "cells", joins)
     codes = _take(np.asarray(samples.codes), rows)
     labels = [str(label) for label in samples.categories]
     context.out.obs(spec.sample_column, _named(codes, labels))
-    return _Keys(codes, labels)
+    return CellKeys(codes, labels)
 
 
 def _describe(
     context: StepContext,
     spec: SampleTable,
-    samples: _Keys,
+    samples: CellKeys,
     joins: list[dict[str, Any]],
 ) -> np.ndarray:
     table = _table(context.run, spec.file, "sample", spec.key, *spec.name_columns)
@@ -184,25 +184,38 @@ def _table(run: AnalysisRun, file: str, field: str, *columns: str) -> pd.DataFra
     return table
 
 
-def _keys(dataset: Dataset, column: str | None) -> _Keys:
-    """Return the key of each cell: its value in a column, or its ID."""
+def cell_keys(context: StepContext, column: str | None) -> CellKeys:
+    """Return the key of each cell: its value in a column, or its ID.
+
+    Args:
+        context: The running step.
+        column: Cell column; None for cell IDs.
+
+    Returns:
+        The keys. Whole numbers become text: 1.0 is ``1``.
+
+    Raises:
+        KeyError: If there is no such column.
+        ValueError: If the column holds measurements.
+    """
     if column is None:
-        return _Keys(
-            np.arange(dataset.n_obs), [str(name) for name in dataset.obs_names()]
+        return CellKeys(
+            np.arange(context.dataset.n_obs),
+            [str(name) for name in context.dataset.obs_names()],
         )
-    found = dataset.obs_column(column)
+    found = context.column(column)
     if found.codes is not None:
-        return _Keys(found.codes, found.categories)
+        return CellKeys(found.codes, found.categories)
     assert found.values is not None
     present = found.values[~np.isnan(found.values)]
     if (present % 1 != 0).any() or (np.abs(present) > EXACT_INTEGERS).any():
         raise ValueError(f"cell column {column!r} holds measurements, not identifiers")
     codes, numbers = pd.factorize(found.values)  # NaN gets code -1
-    return _Keys(codes, [str(int(number)) for number in numbers])
+    return CellKeys(codes, [str(int(number)) for number in numbers])
 
 
 def _match(
-    keys: _Keys,
+    keys: CellKeys,
     table: pd.DataFrame,
     spec: CellTable | SampleTable,
     kind: str,
@@ -263,7 +276,7 @@ def _take(values: np.ndarray, at: np.ndarray) -> np.ndarray:
     return np.where(at >= 0, values[at], -1)
 
 
-def _sample_sizes(samples: _Keys, described: np.ndarray | None) -> dict[str, Any]:
+def _sample_sizes(samples: CellKeys, described: np.ndarray | None) -> dict[str, Any]:
     present = samples.codes[samples.codes >= 0]
     cells = np.bincount(present, minlength=len(samples.labels))
     kept = np.flatnonzero(cells)
@@ -311,4 +324,6 @@ def _listed(keys: list[str], limit: int = 5) -> str:
     return ", ".join(repr(str(key)) for key in keys[:limit]) + more
 
 
-SAMPLE_METADATA = Step(NAME, SampleMetadataParams, (), _run, _diagnostics, random=False)
+SAMPLE_METADATA = Step(
+    NAME, "Sample metadata", SampleMetadataParams, (), _run, _diagnostics, random=False
+)

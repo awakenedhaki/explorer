@@ -250,6 +250,18 @@ Branch `p1b/04-cell-qc`. Depends on P1B-03. Covers WF-F1.
 
 **Done when.** Metrics equal scanpy, and excluded cells can be restored.
 
+As built (P1B-04), in two parts, backend then interface:
+
+- Every stored value is checked for whole numbers, not a sample of 100,000: each is read anyway.
+- The matrix is read twice, once for cells and once for genes, since a gene's count of passing cells depends on the thresholds. It is read as stored, by gene or by cell, so an `.h5ad` file needs no preparation first. One million cells (2 billion values) take 73 s with a peak of 2.2 GiB on the reference machine.
+- Thresholds are compared on the log scale, as `isOutlier` does, so that rounding never removes a cell that lies on one. Cells removed on the small fixture are the same as with `scuttle::isOutlier`, for each reason.
+- A reason is written only when it has a limit: `low_counts`, `low_genes` and `high_mt` for `mad`; any of six for `fixed`. A cell at a fixed limit passes.
+- A cell without counts fails `low_counts` with `mad`, and has no percentages. A sample where half the cells or more are empty is refused.
+- Without a sample column, all cells are one sample, and a flag says so. Cells without a sample have thresholds of their own, and a flag says so.
+- Cells in `force_keep` keep their `qc_fail_` reasons.
+- Ribosomal percentage has no threshold.
+- A step can read a column written by an earlier step, as with samples from `sample_metadata`. That step is then recorded as an input, so running it again makes this one stale. Only steps earlier in the workflow can be read.
+
 ### P1B-05 Normalisation and feature selection (high-risk)
 
 Branch `p1b/05-normalisation-features`. Depends on P1B-04. Covers WF-F2, WF-F3, WF-N5.

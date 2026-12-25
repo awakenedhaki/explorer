@@ -51,13 +51,15 @@ def noop_state(client: TestClient) -> dict[str, Any]:
 
 def test_the_step_list_describes_the_form(client: TestClient) -> None:
     steps = {step["name"]: step for step in client.get("/api/workflow/steps").json()}
-    assert list(steps) == ["noop", "sample_metadata"]
+    assert list(steps) == ["noop", "sample_metadata", "qc"]
     assert steps["noop"]["depends_on"] == []
     assert steps["noop"]["random"]
     assert not steps["sample_metadata"]["random"]
     for step in steps.values():
         schema = step["parameters"]
-        for model in (schema, *schema.get("$defs", {}).values()):
+        models = schema.get("$defs", {})
+        models.pop("CellSet", None)  # filled in from a saved selection
+        for model in (schema, *models.values()):
             for name, field in model["properties"].items():
                 assert field["description"], name
                 assert "default" in field, name

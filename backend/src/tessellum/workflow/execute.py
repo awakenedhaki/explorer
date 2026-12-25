@@ -71,12 +71,14 @@ def _execute(
     memory_budget_bytes: int,
     progress: Callable[[float, str], None],
 ) -> StepRecord:
-    inputs = run.input_hashes(step.depends_on)
+    run.input_hashes(step.depends_on)  # refuses missing and stale ones
     started = dt.datetime.now(dt.UTC)
     folder = run.temporary(step.name)
     try:
         out = StepWriter(folder, dataset.n_obs, dataset.n_vars)
-        context = StepContext(dataset, run, out, seed, memory_budget_bytes, progress)
+        context = StepContext(
+            dataset, run, out, seed, memory_budget_bytes, progress, step.name
+        )
         step.run(context, params)
         diagnostic = step.diagnostics(run.with_pending(step.name, folder))
         record = StepRecord(
@@ -87,7 +89,7 @@ def _execute(
             versions=package_versions(),
             started=started,
             finished=dt.datetime.now(dt.UTC),
-            inputs=inputs,
+            inputs=run.input_hashes([*step.depends_on, *sorted(context.inputs)]),
             flags=diagnostic.flags,
         )
         text = record.model_dump_json(indent=2) + "\n"

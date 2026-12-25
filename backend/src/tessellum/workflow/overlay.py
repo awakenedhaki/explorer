@@ -8,6 +8,7 @@ from typing import Any, cast
 import numpy as np
 
 from tessellum.data.dataset import Column, ColumnInfo, Dataset
+from tessellum.workflow.registry import steps
 from tessellum.workflow.run import AnalysisRun
 
 
@@ -15,17 +16,20 @@ class OverlayDataset:
     """The source, with the outputs of a run's finished steps beside it.
 
     Outputs are looked up at each call, so a step shows as soon as it is done.
+    Steps come in workflow order, so what a step can read never depends on
+    the steps after it.
     An output with the name of something in the source, or of an earlier
     step's output, is shown as ``name (step)``: nothing is ever hidden.
     Everything else comes from the source.
     """
 
-    def __init__(self, source: Dataset, run: AnalysisRun):
+    def __init__(self, source: Dataset, run: AnalysisRun, *, before: str | None = None):
         """Combine a dataset and a run.
 
         Args:
             source: The dataset.
             run: A run of it.
+            before: Show only the outputs of steps before this one.
 
         Raises:
             ValueError: If the run is for another dataset.
@@ -33,6 +37,18 @@ class OverlayDataset:
         run.check_dataset(source)
         self.source = source
         self.run = run
+        self._before = before
+
+    def _steps(self) -> list[str]:
+        """Return the finished steps to show; any unknown to this version last."""
+        order = list(steps())
+        found = [step for step in self.run.steps() if step != self._before]
+        if self._before in order:
+            earlier = order[: order.index(self._before)]
+            found = [step for step in found if step in earlier]
+        return sorted(
+            found, key=lambda step: order.index(step) if step in order else len(order)
+        )
 
     def __getattr__(self, name: str) -> Any:
         """Take whatever is not defined here from the source."""
@@ -48,6 +64,18 @@ class OverlayDataset:
             for shown, (step, info) in self._columns().items()
         ]
         return columns + added
+
+    def column_step(self, name: str) -> str | None:
+        """Return the step that wrote a column.
+
+        Args:
+            name: Name, as ``obs_columns`` gives it.
+
+        Returns:
+            The step; None for a column of the source, or of no name shown.
+        """
+        found = self._columns().get(name)
+        return None if found is None else found[0]
 
     def obs_column(self, name: str) -> Column:
         """Return a column of the source or the run.
@@ -91,7 +119,7 @@ class OverlayDataset:
     def _columns(self) -> dict[str, tuple[str, ColumnInfo]]:
         taken = {column.name for column in self.source.obs_columns()}
         found: dict[str, tuple[str, ColumnInfo]] = {}
-        for step in self.run.steps():
+        for step in self._steps():
             for info in self.run.columns(step):
                 shown = _free_name(info.name, step, taken | found.keys())
                 found[shown] = (step, info)
@@ -100,7 +128,7 @@ class OverlayDataset:
     def _embeddings(self) -> dict[str, tuple[str, str]]:
         taken = set(self.source.embeddings())
         found: dict[str, tuple[str, str]] = {}
-        for step in self.run.steps():
+        for step in self._steps():
             for name in self.run.embeddings(step):
                 found[_free_name(name, step, taken | found.keys())] = (step, name)
         return found

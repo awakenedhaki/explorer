@@ -17,11 +17,15 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+import numpy as np
+
 from tessellum.data.dataset import open_dataset
+from tessellum.session import CellSet, encode_mask
 from tessellum.workflow import execute, registry
 from tessellum.workflow import run as runs
 from tessellum.workflow.run import AnalysisRun, StepRecord
 from tessellum.workflow.step import MEMORY_BUDGET
+from tessellum.workflow.steps.qc import GeneList, QcParams
 from tessellum.workflow.steps.sample_metadata import (
     CellTable,
     SampleMetadataParams,
@@ -30,11 +34,16 @@ from tessellum.workflow.steps.sample_metadata import (
 from tessellum.workflow.tables import check_table
 
 __all__ = [
+    "CellSet",
     "CellTable",
+    "GeneList",
+    "QcParams",
     "SampleTable",
     "add_table",
+    "cell_set",
     "create_run",
     "open_run",
+    "qc",
     "run_step",
     "sample_metadata",
 ]
@@ -167,3 +176,34 @@ def sample_metadata(
     """
     params = SampleMetadataParams(cells=cells, samples=samples)
     return run_step(run, "sample_metadata", params.model_dump())
+
+
+def qc(run: AnalysisRun, params: QcParams | None = None) -> StepRecord:
+    """Measure the quality of every cell, and mark those that fail.
+
+    Args:
+        run: The run.
+        params: Thresholds and options; the defaults when None.
+
+    Returns:
+        The step's record.
+
+    Raises:
+        KeyError: If a column or table does not exist.
+        ValueError: If the matrix does not hold counts.
+    """
+    return run_step(run, "qc", (params or QcParams()).model_dump())
+
+
+def cell_set(run: AnalysisRun, name: str, cells: np.ndarray) -> CellSet:
+    """Name a set of cells, for parameters such as ``QcParams.force_keep``.
+
+    Args:
+        run: The run.
+        name: The set's name; it is recorded.
+        cells: Cell indices in the dataset's order.
+
+    Returns:
+        The set.
+    """
+    return CellSet(name=name, cells=encode_mask(cells, run.info.n_obs))
