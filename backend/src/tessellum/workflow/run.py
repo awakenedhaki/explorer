@@ -76,6 +76,8 @@ class StepRecord(BaseModel):
         method: The method chosen, or the step's name when it has only one.
         parameters: Every parameter, defaults included.
         seed: The seed given to the step.
+        memory_budget_bytes: Memory it planned for, which sets the size of the
+            chunks. None in records made before this was kept.
         versions: Version by package; None for one that is not installed.
         started: Start time, UTC.
         finished: End time, UTC.
@@ -87,6 +89,7 @@ class StepRecord(BaseModel):
     method: str
     parameters: dict[str, Any]
     seed: int
+    memory_budget_bytes: int | None = None
     versions: dict[str, str | None]
     started: dt.datetime
     finished: dt.datetime

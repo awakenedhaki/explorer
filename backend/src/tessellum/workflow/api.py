@@ -24,8 +24,9 @@ from tessellum.session import CellSet, encode_mask
 from tessellum.workflow import execute, registry, run_images
 from tessellum.workflow import run as runs
 from tessellum.workflow.geojson import parse_features
+from tessellum.workflow.rerun import check_files, version_differences
 from tessellum.workflow.run import AnalysisRun, StepRecord
-from tessellum.workflow.step import MEMORY_BUDGET
+from tessellum.workflow.step import MEMORY_BUDGET, StepParams
 from tessellum.workflow.steps.clustering import ClusteringParams
 from tessellum.workflow.steps.de import DeParams, HistogramChecks, de_table
 from tessellum.workflow.steps.features import FeaturesParams
@@ -92,6 +93,7 @@ __all__ = [
     "add_regions",
     "add_table",
     "cell_set",
+    "check_files",
     "clustering",
     "create_run",
     "de",
@@ -112,6 +114,7 @@ __all__ = [
     "run_step",
     "sample_metadata",
     "umap",
+    "version_differences",
 ]
 
 
@@ -121,6 +124,7 @@ def create_run(
     *,
     workspace: str | Path | None = None,
     table: str | None = None,
+    checksum: str | None = None,
 ) -> AnalysisRun:
     """Create an empty run of a dataset.
 
@@ -129,15 +133,19 @@ def create_run(
         name: Run name: letters, digits, ``.``, ``-`` and ``_``.
         workspace: Folder for runs; the user data directory when None.
         table: For SpatialData stores with several tables, the one to use.
+        checksum: What the dataset's checksum must be; not compared when None.
 
     Returns:
         The run.
 
     Raises:
         FileExistsError: If the dataset has a run of that name.
+        ValueError: If the dataset has another checksum.
     """
     source = open_dataset(dataset, table=table)
     try:
+        if checksum is not None and source.checksum() != checksum:
+            raise ValueError(f"{dataset}: not the dataset of the original run")
         folder = None if workspace is None else Path(workspace)
         return runs.create_run(source, name, workspace=folder)
     finally:
@@ -159,7 +167,7 @@ def open_run(path: str | Path) -> AnalysisRun:
 def run_step(
     run: AnalysisRun,
     step: str,
-    params: dict[str, Any] | None = None,
+    params: dict[str, Any] | StepParams | None = None,
     *,
     seed: int = 0,
     memory_budget_bytes: int = MEMORY_BUDGET,
@@ -170,7 +178,8 @@ def run_step(
     Args:
         run: The run.
         step: The step's name.
-        params: Parameters that differ from their defaults.
+        params: Parameters that differ from their defaults, or all of them as
+            the step's own class.
         seed: Seed for anything random; it is recorded.
         memory_budget_bytes: Memory to plan for.
         progress: Receives the fraction done and a message.
@@ -184,7 +193,8 @@ def run_step(
             or stale, or the dataset has changed.
     """
     chosen = registry.get_step(step)
-    checked = chosen.params.model_validate(params or {})
+    given = params.model_dump() if isinstance(params, StepParams) else params
+    checked = chosen.params.model_validate(given or {})
     dataset = open_dataset(run.info.dataset_path, table=run.info.dataset_table)
     try:
         return execute.execute_step(

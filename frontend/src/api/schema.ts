@@ -687,6 +687,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run}/script": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Script
+         * @description A Python script that repeats the run as a new one.
+         */
+        get: operations["script_api_runs__run__script_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run}/steps/{step}": {
         parameters: {
             query?: never;
@@ -1761,6 +1781,8 @@ export interface components {
          *         method: The method chosen, or the step's name when it has only one.
          *         parameters: Every parameter, defaults included.
          *         seed: The seed given to the step.
+         *         memory_budget_bytes: Memory it planned for, which sets the size of the
+         *             chunks. None in records made before this was kept.
          *         versions: Version by package; None for one that is not installed.
          *         started: Start time, UTC.
          *         finished: End time, UTC.
@@ -1778,6 +1800,8 @@ export interface components {
             };
             /** Seed */
             seed: number;
+            /** Memory Budget Bytes */
+            memory_budget_bytes?: number | null;
             /** Versions */
             versions: {
                 [key: string]: string | null;
@@ -3097,6 +3121,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["RunState"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    script_api_runs__run__script_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

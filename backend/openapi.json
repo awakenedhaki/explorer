@@ -1808,6 +1808,39 @@
         }
       }
     },
+    "/api/runs/{run}/script": {
+      "get": {
+        "summary": "Script",
+        "description": "A Python script that repeats the run as a new one.",
+        "operationId": "script_api_runs__run__script_get",
+        "parameters": [
+          {
+            "name": "run",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/runs/{run}/steps/{step}": {
       "post": {
         "summary": "Start Step",
@@ -4517,6 +4550,17 @@
             "type": "integer",
             "title": "Seed"
           },
+          "memory_budget_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Memory Budget Bytes"
+          },
           "versions": {
             "additionalProperties": {
               "anyOf": [
@@ -4569,7 +4613,7 @@
           "flags"
         ],
         "title": "StepRecord",
-        "description": "How a step's outputs were made.\n\nAttributes:\n    step: The step's name.\n    method: The method chosen, or the step's name when it has only one.\n    parameters: Every parameter, defaults included.\n    seed: The seed given to the step.\n    versions: Version by package; None for one that is not installed.\n    started: Start time, UTC.\n    finished: End time, UTC.\n    inputs: Hash of the record of each step this one read.\n    flags: What the diagnostic advised."
+        "description": "How a step's outputs were made.\n\nAttributes:\n    step: The step's name.\n    method: The method chosen, or the step's name when it has only one.\n    parameters: Every parameter, defaults included.\n    seed: The seed given to the step.\n    memory_budget_bytes: Memory it planned for, which sets the size of the\n        chunks. None in records made before this was kept.\n    versions: Version by package; None for one that is not installed.\n    started: Start time, UTC.\n    finished: End time, UTC.\n    inputs: Hash of the record of each step this one read.\n    flags: What the diagnostic advised."
       },
       "StepState": {
         "properties": {

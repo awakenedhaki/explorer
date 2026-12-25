@@ -407,6 +407,24 @@ condition, or one that lies far from the rest.
 If the groups are clusters, remember that a condition can also change which cells
 fall in a cluster.
 
+## Repeat a run
+
+The script of a run holds every step that is up to date, with every parameter and
+seed. It makes a new run, so the first one stays as it is.
+
+```bash
+python first.py              # makes first-rerun
+python first.py second-try   # or another name
+```
+
+It first checks that the dataset, the tables and the region files are the same as
+they were, and stops if one is not. It reads those files from the first run's
+folder, so keep that folder. If other package versions are installed it says so,
+because results can then differ slightly. On the same computer, with the same
+versions, they are identical.
+
+Where scanpy has the same step, a comment beside it gives the call.
+
 ## From Python
 
 The same steps, with the same records:
