@@ -8,9 +8,17 @@ from typing import Any, Literal
 import numpy as np
 from pydantic import Field
 
+from tessellum.data.anndata_reader import ranges_by_entries
 from tessellum.data.dataset import Dataset
 from tessellum.workflow.bins import log_density, log_histogram
-from tessellum.workflow.matrix import Block, block_size, passing, passing_blocks
+from tessellum.workflow.matrix import (
+    Block,
+    block_size,
+    by_gene,
+    joined,
+    passing,
+    passing_blocks,
+)
 from tessellum.workflow.residuals import residual_variances, sum_counts
 from tessellum.workflow.run import AnalysisRun
 from tessellum.workflow.step import DiagnosticSet, Flag, Step, StepContext, StepParams
@@ -137,6 +145,50 @@ def log_normalised_blocks(
     for done, block in passing_blocks(dataset, passing(run), entries):
         values = np.log1p(block.values / factors[block.cells].astype(np.float64))
         yield done, Block(block.cells, block.genes, values)
+
+
+def log_normalised_genes(
+    dataset: Dataset, run: AnalysisRun, entries: int
+) -> Iterator[tuple[float, Block]]:
+    """Yield the log-normalised values gene by gene, each gene whole.
+
+    A matrix stored by cell is read once for every ``entries`` values it holds;
+    one stored by gene, only once.
+
+    Args:
+        dataset: The source.
+        run: A run whose ``normalise`` step is done.
+        entries: Stored values to read, and to hold, at a time.
+
+    Yields:
+        The fraction done, and a block of whole genes, in the dataset's order.
+        Genes without values are left out.
+    """
+    if by_gene(dataset, passing(run).layer):
+        rest: Block | None = None
+        for done, block in log_normalised_blocks(dataset, run, entries):
+            block = joined([block] if rest is None else [rest, block])
+            if len(block.genes) == 0:
+                continue
+            # The last gene may go on in the next block.
+            whole = int(np.searchsorted(block.genes, block.genes[-1]))
+            if whole > 0:
+                yield done, block.part(slice(whole))
+            rest = block.part(slice(whole, None))
+        if rest is not None:
+            yield 1.0, rest
+        return
+    values = run.column("qc", "n_cells", "var").values
+    assert values is not None
+    ends = np.concatenate([[0], np.cumsum(values, dtype=np.int64)])
+    ranges = list(ranges_by_entries(ends, entries))
+    for i, (first, last) in enumerate(ranges):
+        parts = [
+            block.part((block.genes >= first) & (block.genes < last))
+            for _, block in log_normalised_blocks(dataset, run, entries)
+        ]
+        block = joined(parts)
+        yield i / len(ranges), block.part(np.argsort(block.genes, kind="stable"))
 
 
 def _diagnostics(run: AnalysisRun) -> DiagnosticSet:

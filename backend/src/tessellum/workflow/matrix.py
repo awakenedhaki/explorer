@@ -42,6 +42,49 @@ class Block:
     genes: np.ndarray
     values: np.ndarray
 
+    def part(self, at: slice | np.ndarray) -> Block:
+        """Return some of the values.
+
+        Args:
+            at: Which ones: a slice, a mask or indices.
+
+        Returns:
+            They, with their cells and genes.
+        """
+        return Block(self.cells[at], self.genes[at], self.values[at])
+
+
+def joined(parts: list[Block]) -> Block:
+    """Return blocks put together.
+
+    Args:
+        parts: The blocks, at least one.
+
+    Returns:
+        One block.
+    """
+    return Block(
+        np.concatenate([part.cells for part in parts]),
+        np.concatenate([part.genes for part in parts]),
+        np.concatenate([part.values for part in parts]),
+    )
+
+
+def by_gene(dataset: Dataset, layer: str | None) -> bool:
+    """Say whether ``blocks`` yields a matrix gene by gene.
+
+    Args:
+        dataset: The source.
+        layer: Expression layer; the main matrix when None.
+
+    Returns:
+        False when it is stored cell by cell.
+    """
+    return (
+        not isinstance(dataset, AnnDataReader)
+        or dataset.matrix_encoding(layer) == "csc_matrix"
+    )
+
 
 def count_blocks(
     dataset: Dataset, layer: str | None, entries: int
@@ -94,10 +137,7 @@ def blocks(
     """
     if not isinstance(dataset, PreparedStore | AnnDataReader):
         raise TypeError(f"cannot read {type(dataset).__name__} in blocks")
-    if (
-        isinstance(dataset, AnnDataReader)
-        and dataset.matrix_encoding(layer) != "csc_matrix"
-    ):
+    if isinstance(dataset, AnnDataReader) and not by_gene(dataset, layer):
         for row, rows in dataset.row_blocks(layer, entries):
             cells = np.repeat(np.arange(row, row + rows.shape[0]), np.diff(rows.indptr))
             yield row / dataset.n_obs, Block(cells, rows.indices, rows.data)

@@ -1475,6 +1475,179 @@
         }
       }
     },
+    "/api/runs/{run}/markers": {
+      "get": {
+        "summary": "Markers",
+        "description": "The genes that best mark a group, by one summary of one effect size.",
+        "operationId": "markers_api_runs__run__markers_get",
+        "parameters": [
+          {
+            "name": "run",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run"
+            }
+          },
+          {
+            "name": "group",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Group"
+            }
+          },
+          {
+            "name": "effect",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "auc",
+                "cohen",
+                "mean",
+                "detected"
+              ],
+              "type": "string",
+              "default": "auc",
+              "title": "Effect"
+            }
+          },
+          {
+            "name": "summary",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "mean",
+                "min",
+                "median",
+                "max",
+                "rank"
+              ],
+              "type": "string",
+              "default": "mean",
+              "title": "Summary"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MarkerRow"
+                  },
+                  "title": "Response Markers Api Runs  Run  Markers Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/runs/{run}/markers.csv": {
+      "get": {
+        "summary": "Markers Csv",
+        "description": "Every gene and every summary for a group, as a CSV file, sorted.\n\nThe first line, after a ``#``, says what the table is.",
+        "operationId": "markers_csv_api_runs__run__markers_csv_get",
+        "parameters": [
+          {
+            "name": "run",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run"
+            }
+          },
+          {
+            "name": "group",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Group"
+            }
+          },
+          {
+            "name": "effect",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "auc",
+                "cohen",
+                "mean",
+                "detected"
+              ],
+              "type": "string",
+              "default": "auc",
+              "title": "Effect"
+            }
+          },
+          {
+            "name": "summary",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "mean",
+                "min",
+                "median",
+                "max",
+                "rank"
+              ],
+              "type": "string",
+              "default": "mean",
+              "title": "Summary"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/runs/{run}/tables": {
       "get": {
         "summary": "Tables",
@@ -2462,6 +2635,88 @@
         ],
         "title": "JobStatus",
         "description": "A job's state and progress.\n\n``result`` is set once a ranking is done; ``log`` holds a workflow step's\nlast lines."
+      },
+      "MarkerRow": {
+        "properties": {
+          "gene": {
+            "type": "string",
+            "title": "Gene"
+          },
+          "average_self": {
+            "type": "number",
+            "title": "Average Self"
+          },
+          "average_other": {
+            "type": "number",
+            "title": "Average Other"
+          },
+          "fraction_self": {
+            "type": "number",
+            "title": "Fraction Self"
+          },
+          "fraction_other": {
+            "type": "number",
+            "title": "Fraction Other"
+          },
+          "auc": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auc"
+          },
+          "cohen": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cohen"
+          },
+          "mean": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mean"
+          },
+          "detected": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detected"
+          }
+        },
+        "type": "object",
+        "required": [
+          "gene",
+          "average_self",
+          "average_other",
+          "fraction_self",
+          "fraction_other",
+          "auc",
+          "cohen",
+          "mean",
+          "detected"
+        ],
+        "title": "MarkerRow",
+        "description": "One gene in one group, against the other groups. Effect sizes only.\n\nThe effect sizes are the chosen summary; None where it is not finite."
       },
       "NewRun": {
         "properties": {

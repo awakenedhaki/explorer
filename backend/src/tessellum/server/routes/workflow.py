@@ -6,7 +6,8 @@ import datetime as dt
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Body, Request
+import numpy as np
+from fastapi import APIRouter, Body, Query, Request, Response
 from pydantic import BaseModel, Field, ValidationError
 
 from tessellum.server.deps import DatasetDep, RunDep, read
@@ -21,6 +22,13 @@ from tessellum.workflow.run import (
     table_of,
 )
 from tessellum.workflow.step import MEMORY_BUDGET, Flag, Step, StepParams
+from tessellum.workflow.steps.markers import (
+    EFFECTS,
+    Effect,
+    Summary,
+    marker_table,
+    ranked,
+)
 from tessellum.workflow.tables import check_table, table_columns
 
 router = APIRouter()
@@ -102,6 +110,23 @@ class TableInfo(BaseModel):
 
     name: str
     columns: list[str]
+
+
+class MarkerRow(BaseModel):
+    """One gene in one group, against the other groups. Effect sizes only.
+
+    The effect sizes are the chosen summary; None where it is not finite.
+    """
+
+    gene: str
+    average_self: float
+    average_other: float
+    fraction_self: float
+    fraction_other: float
+    auc: float | None
+    cohen: float | None
+    mean: float | None
+    detected: float | None
 
 
 @router.get("/workflow/steps")
@@ -188,6 +213,54 @@ async def step_diagnostics(request: Request, run: RunDep, step: str) -> Diagnost
 async def step_record(run: RunDep, step: str) -> StepRecord:
     """How a step's outputs were made."""
     return run.record(step)
+
+
+@router.get("/runs/{run}/markers")
+async def markers(
+    request: Request,
+    run: RunDep,
+    group: str,
+    effect: Effect = "auc",
+    summary: Summary = "mean",
+    limit: Annotated[int, Query(ge=1, le=1000)] = 50,
+) -> list[MarkerRow]:
+    """The genes that best mark a group, by one summary of one effect size."""
+
+    def rows() -> list[MarkerRow]:
+        table = ranked(marker_table(run, group), effect, summary).head(limit)
+        columns = {f"{name}_{summary}": name for name in EFFECTS}
+        table = table.rename(columns=columns)[list(MarkerRow.model_fields)]
+        finite = table.astype(object).where(
+            ~table.isin([np.inf, -np.inf, np.nan]), None
+        )
+        return [MarkerRow.model_validate(row) for row in finite.to_dict("records")]
+
+    return await read(request, rows)
+
+
+@router.get("/runs/{run}/markers.csv", response_class=Response)
+async def markers_csv(
+    request: Request,
+    run: RunDep,
+    group: str,
+    effect: Effect = "auc",
+    summary: Summary = "mean",
+) -> Response:
+    """Every gene and every summary for a group, as a CSV file, sorted.
+
+    The first line, after a ``#``, says what the table is.
+    """
+
+    def text() -> str:
+        table = ranked(marker_table(run, group), effect, summary)
+        column = run.data("markers", "facts")["column"]
+        source = " ".join(f"Group {group} of {column}, run {run.name}".split())
+        return (
+            f"# {source}, against each other group. Effect sizes, not tests.\n"
+            f"{table.to_csv(index=False)}"
+        )
+
+    return Response(await read(request, text), media_type="text/csv")
 
 
 @router.get("/runs/{run}/tables")

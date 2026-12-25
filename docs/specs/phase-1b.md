@@ -410,6 +410,18 @@ Branch `p1b/09-cluster-markers`. Depends on P1B-08. Covers WF-F7.
 
 **Done when.** Effect sizes agree with the `scran` references, and no p-values appear.
 
+**As built (P1B-09).**
+
+- The groups are a parameter, `group_column`, with no default. The step reads the column, so running clustering again makes the markers stale.
+- `scoreMarkers` has no difference in mean. It is tested against a plain calculation instead.
+- Minimum ranks: genes that a single cell expresses have the same Cohen's d, whatever their value, and `scran` orders them by rounding error. Here they share a rank, so that the result does not depend on how the matrix is read. Ranks of 20 or better equal `scran`'s exactly; the others do within such ties.
+- `min_cells` (default 2, the fewest with a variance) leaves small groups out of every comparison; a flag names them.
+- One pass reads genes whole, so statistics and AUC come from the same read. A matrix stored by cell needs several passes; preparing the dataset avoids them.
+- Two routes, `markers` and `markers.csv`, give one group's table. The dot plot and heatmap show the top 5 genes by mean AUC; the heatmap is scaled by gene, since the dot plot shows the means themselves.
+- The number of groups is limited by memory: 100 fit in the default budget.
+- `numba`, installed with scanpy, becomes a declared dependency. It compiles the AUC kernel on first use.
+- Measured on the reference machine with 1 million cells and 20,000 genes: 110 s for 8 groups, 196 s for 40 and 443 s for 100, at most 2.2 GiB.
+
 ### P1B-10 Cell identification
 
 Branch `p1b/10-cell-identification`. Depends on P1B-09. Covers WF-F8, WF-F9, WF-N7.
