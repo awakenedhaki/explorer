@@ -547,6 +547,18 @@ Branch `p1b/13-transforms-registration`. Depends on P1B-12 and P1-12. Covers WF-
 
 **Done when.** A known transform is recovered within 1 pixel.
 
+**As built (P1B-13).**
+
+- A transform leads from an image's pixels to the sample's coordinates. Its file also holds how it was made: the landmarks, or the imported matrix with its pixel size and direction. The matrix can so be worked out again, and inverted without the file.
+- A transform can be replaced, since landmarks get adjusted. The regions step records the transform it used and becomes stale when that changes, as does everything after it.
+- The similarity fit has a Mirrored option. A slide can be scanned face down: the alignment 10x publishes for the H&E of its breast cancer sample is a mirror image. The option is suggested when it at least halves the error; two pairs fit either way and cannot tell.
+- Xenium Explorer's matrix leads from the pixels of the added image to those of the morphology image (0.2125 µm). This follows from the scale of two published files and from how spatialdata-io uses them; 10x's pages do not say it. The pixel size option turns the result into micrometres.
+- Errors are in the units of the sample. With the fewest pairs a fit can have, the residuals are zero whatever the pairs, so none are shown, and regions placed that way are flagged.
+- The largest leave-one-out error need not be the misplaced pair, because that pair also draws the fits the others are judged by. The pair to check is instead the one without which the others agree at least three times better, and it is named only when two pairs more than the fit needs remain. In 1,000 simulated sets of 5, 6 and 8 pairs, a misplaced one was always found, and a pair was named wrongly in 4%, 0.6% and none.
+- An image is copied from a path on the computer that runs the app, not uploaded: slides are often over 1 GB. The first plane of the first series is taken. Three or four channels are a colour image; of any other number the first is shown in grey.
+- The copy is kept with the run, under `images/<name>`, as 8-bit tiles. A slide of 20,511 × 27,587 pixels takes 31 s and 0.4 GB on disk; 0.7 GiB of memory when stored as JPEG tiles, and up to 2.1 GiB, much of it the mapped file, when stored uncompressed in one strip.
+- `tifffile` was installed already and is now declared. `imagecodecs` (37 MB) is new: without it compressed slides cannot be read.
+
 ### P1B-14 Script export and report
 
 Branch `p1b/14-script-report`. Depends on P1B-11 and P1B-13. Covers WF-F26 to WF-F28.

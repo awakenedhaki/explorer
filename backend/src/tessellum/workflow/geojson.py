@@ -6,11 +6,14 @@ import json
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 import shapely
+
+from tessellum.workflow.transforms import apply
 
 FEATURE_ID = "(feature id)"
 """Stands for a feature's own ``id``, which is not one of its properties."""
@@ -194,8 +197,7 @@ def make_shape(
     if not valid:
         shape = shapely.make_valid(shape, method="structure", keep_collapsed=False)
     if to_sample is not None:
-        linear, shift = to_sample[:2, :2], to_sample[:2, 2]
-        shape = shapely.transform(shape, lambda xy: xy @ linear.T + shift)
+        shape = shapely.transform(shape, partial(apply, to_sample))
     if shapely.area(shape) == 0:
         raise ValueError(f"{source}: region {name!r} has no area")
     return Shape(name, shape, not valid)

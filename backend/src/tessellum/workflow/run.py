@@ -30,12 +30,15 @@ from tessellum import __version__
 from tessellum.data.anndata_reader import categorical_info, to_column
 from tessellum.data.dataset import Column, ColumnInfo, Dataset
 from tessellum.session import data_dir
+from tessellum.workflow import transforms as tf
 from tessellum.workflow.step import Flag
 
 logger = logging.getLogger(__name__)
 
 SCHEMA_VERSION = 1
 SUFFIX = ".analysis.zarr"
+TRANSFORM = "transform:"
+"""Starts the name of an input that is a transform and not a step."""
 PACKAGES = (
     "numpy",
     "scipy",
@@ -289,8 +292,12 @@ class AnalysisRun:
             step: The step.
 
         Returns:
-            ``stale`` when any step it read, directly or not, was re-run since.
+            ``stale`` when any step it read, directly or not, was re-run since,
+            or a transform it used was changed.
         """
+        if step.startswith(TRANSFORM):
+            saved = self._transform_file(step.removeprefix(TRANSFORM)).is_file()
+            return "done" if saved else "not run"
         try:
             inputs = self.record(step).inputs
         except KeyError:
@@ -573,6 +580,78 @@ class AnalysisRun:
         tmp.rename(path)
         return path
 
+    def transforms(self) -> list[tf.Transform]:
+        """Return the saved transforms, by name."""
+        files = sorted((self.path / "regions" / "transforms").glob("[!.]*.json"))
+        return [tf.Transform.model_validate_json(f.read_text("utf-8")) for f in files]
+
+    def transform(self, name: str) -> tf.Transform:
+        """Return a saved transform.
+
+        Args:
+            name: Its image's name.
+
+        Returns:
+            The transform.
+
+        Raises:
+            KeyError: If the run has none of that name.
+        """
+        for found in self.transforms():
+            if found.name == name:
+                return found
+        raise KeyError(f"run {self.name!r} has no transform for image {name!r}")
+
+    def save_transform(
+        self, name: str, sample: str, origin: tf.FromLandmarks | tf.FromMatrix
+    ) -> tf.Transform:
+        """Save the transform of an image, replacing any earlier one.
+
+        Steps that used an earlier one become stale.
+
+        Args:
+            name: The image's name.
+            sample: The sample it leads to.
+            origin: How it is made.
+
+        Returns:
+            The transform.
+
+        Raises:
+            RunBusyError: If a step is running, which may be reading it.
+            ValueError: If the name cannot be used, or there is no transform
+                that fits.
+        """
+        check_name(name)
+        matrix = tf.derive(origin)
+        if any(
+            (old.name, old.sample, old.origin) == (name, sample, origin)
+            for old in self.transforms()
+        ):
+            return self.transform(name)
+        saved = tf.Transform(
+            name=name,
+            sample=sample,
+            source=f"image:{name}",
+            target="global",
+            matrix=matrix.tolist(),
+            origin=origin,
+            created=dt.datetime.now(dt.UTC),
+        )
+        path = self._transform_file(name)
+        try:
+            with self.lock().acquire(timeout=1):
+                path.parent.mkdir(parents=True, exist_ok=True)
+                tmp = path.with_name(f".{name}.tmp-{uuid.uuid4().hex[:8]}")
+                tmp.write_text(saved.model_dump_json(indent=2) + "\n", "utf-8")
+                tmp.replace(path)
+        except Timeout as error:
+            raise RunBusyError(f"run {self.name!r}: a step is running") from error
+        return saved
+
+    def _transform_file(self, name: str) -> Path:
+        return self.path / "regions" / "transforms" / f"{name}.json"
+
     def clear_unfinished(self) -> None:
         """Remove what an interrupted step left. Call it holding the lock."""
         for folder in (self.path / "steps").iterdir():
@@ -586,6 +665,8 @@ class AnalysisRun:
         return self._pending.get(step, self.path / "steps" / step)
 
     def _record_bytes(self, step: str) -> bytes:
+        if step.startswith(TRANSFORM):
+            return self._transform_file(step.removeprefix(TRANSFORM)).read_bytes()
         file = self._folder(step) / "record.json"
         if not _is_name(step) or not file.is_file():
             raise KeyError(f"run {self.name!r}: step {step!r} has not been run")

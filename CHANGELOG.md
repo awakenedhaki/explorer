@@ -30,6 +30,8 @@ All notable changes to this project are recorded here. The format follows
   the samples and the design first, and flags suspect p-value histograms.
 - Regions, such as the cores of a tissue microarray: import GeoJSON outlines or draw
   them in the spatial view, assign cells to them, and join a table that describes them.
+- Other images of a sample, such as an H&E slide: add a TIFF, place it with landmarks
+  or a matrix such as Xenium Explorer's, and use regions drawn on it.
 
 ### Fixed
 

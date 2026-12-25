@@ -21,7 +21,7 @@ import numpy as np
 
 from tessellum.data.dataset import open_dataset
 from tessellum.session import CellSet, encode_mask
-from tessellum.workflow import execute, registry
+from tessellum.workflow import execute, registry, run_images
 from tessellum.workflow import run as runs
 from tessellum.workflow.geojson import parse_features
 from tessellum.workflow.run import AnalysisRun, StepRecord
@@ -52,6 +52,15 @@ from tessellum.workflow.steps.sample_metadata import (
 )
 from tessellum.workflow.steps.umap import UmapParams
 from tessellum.workflow.tables import check_table
+from tessellum.workflow.transforms import (
+    Fit,
+    FromLandmarks,
+    FromMatrix,
+    Landmark,
+    Transform,
+    fit,
+    read_matrix,
+)
 
 __all__ = [
     "Bounds",
@@ -61,11 +70,14 @@ __all__ = [
     "DeParams",
     "DrawnRegion",
     "FeaturesParams",
+    "FromLandmarks",
+    "FromMatrix",
     "GeneList",
     "GroupLabels",
     "HistogramChecks",
     "LabelledCells",
     "LabelsManualParams",
+    "Landmark",
     "MarkersParams",
     "NeighboursParams",
     "NormaliseParams",
@@ -76,6 +88,7 @@ __all__ = [
     "RegionsParams",
     "SampleTable",
     "UmapParams",
+    "add_image",
     "add_regions",
     "add_table",
     "cell_set",
@@ -84,13 +97,16 @@ __all__ = [
     "de",
     "de_table",
     "features",
+    "fit_landmarks",
     "labels_manual",
     "marker_table",
     "markers",
+    "matrix_file",
     "neighbours",
     "normalise",
     "open_run",
     "pca",
+    "place_image",
     "qc",
     "regions",
     "run_step",
@@ -222,6 +238,93 @@ def add_regions(run: AnalysisRun, path: str | Path) -> str:
     text = path.read_bytes().decode("utf-8", errors="replace")
     parse_features(text, path.name)
     return run.save_regions(path.name, text).name
+
+
+def add_image(
+    run: AnalysisRun,
+    path: str | Path,
+    name: str,
+    *,
+    progress: Callable[[float, str], None] = lambda fraction, message: None,
+) -> None:
+    """Copy a TIFF or OME-TIFF into a run, to place it over a sample.
+
+    An image is not needed to use a transform for regions drawn on it.
+
+    Args:
+        run: The run.
+        path: The file, which is only read.
+        name: What to call it.
+        progress: Receives the fraction done and a message.
+
+    Raises:
+        FileExistsError: If the run has an image of that name.
+        ValueError: If the file cannot be read.
+    """
+    run_images.add_image(run, Path(path), name, progress)
+
+
+def matrix_file(
+    path: str | Path, *, inverted: bool = False, pixel_size: float | None = None
+) -> FromMatrix:
+    """Read a transform from a file, such as Xenium Explorer's alignment file.
+
+    Args:
+        path: A 3 x 3 or 2 x 3 matrix as ``.csv`` or ``.json``.
+        inverted: Whether it leads from the sample to the image.
+        pixel_size: What one unit of the sample's side of the matrix is in
+            the cells' units. For Xenium Explorer, whose matrix leads to
+            pixels: 0.2125 if the cells are in micrometres.
+
+    Returns:
+        What ``place_image`` takes.
+
+    Raises:
+        ValueError: If it is not such a matrix.
+    """
+    path = Path(path)
+    matrix = read_matrix(path.read_text("utf-8"), path.name)
+    return FromMatrix(
+        file=path.name, matrix=matrix, inverted=inverted, pixel_size=pixel_size
+    )
+
+
+def fit_landmarks(landmarks: FromLandmarks) -> Fit:
+    """Fit a transform to landmarks, and measure its errors.
+
+    Args:
+        landmarks: The pairs and the model.
+
+    Returns:
+        The matrix, and the error at each landmark.
+
+    Raises:
+        ValueError: If the landmarks do not fix a transform.
+    """
+    return fit(landmarks)
+
+
+def place_image(
+    run: AnalysisRun, name: str, sample: str, origin: FromLandmarks | FromMatrix
+) -> Transform:
+    """Save where an image lies on a sample, replacing any earlier transform.
+
+    Regions drawn on the image can then be used, with the coordinate system
+    ``image:<name>``.
+
+    Args:
+        run: The run.
+        name: The image's name.
+        sample: The sample.
+        origin: Landmarks, or what ``matrix_file`` returns.
+
+    Returns:
+        The transform.
+
+    Raises:
+        ValueError: If it does not fix a transform.
+    """
+    return run.save_transform(name, sample, origin)
 
 
 def regions(run: AnalysisRun, params: RegionsParams) -> StepRecord:
