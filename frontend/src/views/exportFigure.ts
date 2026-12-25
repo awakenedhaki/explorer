@@ -17,9 +17,17 @@ import {
 import { categoryColour, MISSING } from '../lib/palettes';
 import { scaleBar } from '../lib/scalebar';
 import { useDataset } from '../state/dataset';
+import { shownOutlines } from '../state/regions';
 import { useSpatial } from '../state/spatial';
 import { useView, type Camera } from '../state/view';
-import { embeddingLayers, pointData, spatialLayers, VIEWS, type ViewName } from './layers';
+import {
+  embeddingLayers,
+  pointData,
+  regionLayers,
+  spatialLayers,
+  VIEWS,
+  type ViewName,
+} from './layers';
 
 export type Format = { kind: 'png'; scale: 1 | 2 | 4 } | { kind: 'svg' };
 export interface Size {
@@ -114,7 +122,14 @@ function scene(view: ViewName, scale: number): { camera: Camera | null; layers: 
   const { camera, positions, colours, visible, info, ...rest } = useSpatial.getState();
   const data = pointData(positions, colours, visible);
   const image = rest.showImage ? rest.image : null;
-  return { camera, layers: spatialLayers(data, info, image, rest.imageOpacity, 0.5 * scale) };
+  const { dark } = useView.getState();
+  return {
+    camera,
+    layers: [
+      ...spatialLayers(data, info, image, rest.imageOpacity, 0.5 * scale),
+      ...regionLayers(shownOutlines(rest.sample), dark, scale),
+    ],
+  };
 }
 
 /**

@@ -14,6 +14,7 @@ import { useDataset } from '../state/dataset';
 import { useSpatial } from '../state/spatial';
 import { useView, type Camera } from '../state/view';
 import { spatialLayers, VIEWS } from './layers';
+import { useRegionLayers } from './useRegionLayers';
 import { useFittedCamera } from './useFittedCamera';
 import { useLevelOfDetail } from './useLevelOfDetail';
 
@@ -37,11 +38,15 @@ export function SpatialView(maximising: Maximising) {
     camera,
     size,
   );
-  const layers = spatialLayers(data, info, showImage ? image : null, imageOpacity);
+  const regions = useRegionLayers(sample);
+  const layers = [
+    ...spatialLayers(data, info, showImage ? image : null, imageOpacity),
+    ...regions.layers,
+  ];
 
   const onHover = (picked: PickingInfo) =>
     setHover(
-      picked.index >= 0 && drawnCells
+      picked.layer?.id === 'points' && picked.index >= 0 && drawnCells
         ? { view: 'spatial', index: drawnCells[picked.index] as number, x: picked.x, y: picked.y }
         : null,
     );
@@ -85,7 +90,8 @@ export function SpatialView(maximising: Maximising) {
                 const { target, zoom } = next as Camera;
                 setCamera({ target, zoom });
               }}
-              controller
+              // A double click finishes an outline.
+              controller={regions.drawing ? { doubleClickZoom: false } : true}
               layers={layers}
               onHover={onHover}
               onAfterRender={() => data && markFrame()}

@@ -28,6 +28,8 @@ All notable changes to this project are recorded here. The format follows
   time of every change.
 - Differential expression between conditions, by sample, with PyDESeq2. It checks
   the samples and the design first, and flags suspect p-value histograms.
+- Regions, such as the cores of a tissue microarray: import GeoJSON outlines or draw
+  them in the spatial view, assign cells to them, and join a table that describes them.
 
 ### Fixed
 

@@ -11,8 +11,11 @@ import { Add, TrashCan } from '@carbon/icons-react';
 
 import type { ReactNode } from 'react';
 
-import type { CellSet, TableInfo } from '../api/client';
+import type { CellSet, RegionFileInfo, TableInfo } from '../api/client';
 import type { Field } from '../lib/schema';
+import type { DrawnRegion } from '../lib/regions';
+import { CoordinateSystemPicker } from './CoordinateSystemPicker';
+import { DrawnRegions } from './DrawnRegions';
 import { GroupLabels, type LabelsOfGroups } from './GroupLabels';
 import { LevelPicker } from './LevelPicker';
 
@@ -27,6 +30,10 @@ export interface Choices {
   cellSet: (name: string) => Promise<CellSet>;
   /** Keep a table with the run; gives the name to refer to it by, or null. */
   upload: (file: File) => Promise<string | null>;
+  samples: readonly string[];
+  regionFiles: readonly RegionFileInfo[];
+  /** The same as `upload`, for a file of regions. */
+  uploadRegions: (file: File) => Promise<string | null>;
 }
 
 interface Props {
@@ -84,6 +91,25 @@ const NO_CHOICES: Choices = {
   cellSets: [],
   cellSet: () => Promise.reject(new Error('there are no saved selections')),
   upload: () => Promise.resolve(null),
+  samples: [],
+  regionFiles: [],
+  uploadRegions: () => Promise.resolve(null),
+};
+
+/** Widgets that choose a name from a list. */
+type NamedWidget =
+  'table' | 'table-column' | 'cell-column' | 'layer' | 'sample' | 'region-file' | 'region-property';
+
+/** Widgets whose list a file can be added to. */
+const UPLOADS: Partial<
+  Record<string, { label: string; accept: string[]; action: 'upload' | 'uploadRegions' }>
+> = {
+  table: { label: 'Add a table', accept: ['.csv', '.tsv'], action: 'upload' },
+  'region-file': {
+    label: 'Add a file',
+    accept: ['.geojson', '.json'],
+    action: 'uploadRegions',
+  },
 };
 
 const show = (value: unknown) =>
@@ -129,6 +155,32 @@ function Input({ id, field, value, beside, choices, disabled, onChange }: InputP
       />
     );
   }
+  if (field.widget === 'coordinate-system') {
+    const sample = beside.sample ?? (choices.samples.length === 1 ? choices.samples[0] : null);
+    return (
+      <CoordinateSystemPicker
+        id={id}
+        title={title}
+        help={field.help}
+        sample={sample as string | null}
+        value={value as string}
+        disabled={disabled}
+        onChange={onChange}
+      />
+    );
+  }
+  if (field.widget === 'drawn-regions') {
+    return (
+      <Group title={title} help={field.help}>
+        <DrawnRegions
+          id={id}
+          value={value as DrawnRegion[]}
+          disabled={disabled}
+          onChange={onChange}
+        />
+      </Group>
+    );
+  }
   if (field.widget === 'group-labels') {
     return (
       <Group title={title} help={field.help}>
@@ -165,12 +217,16 @@ function Input({ id, field, value, beside, choices, disabled, onChange }: InputP
     case 'string':
       if (field.widget !== undefined) {
         const table = choices.tables.find((t) => t.name === beside.file);
+        const regions = choices.regionFiles.find((f) => f.name === beside.file);
         const names = {
           table: choices.tables.map((t) => t.name),
           'table-column': table?.columns ?? [],
           'cell-column': choices.cellColumns,
           layer: choices.layers,
-        }[field.widget as 'table' | 'table-column' | 'cell-column' | 'layer'];
+          sample: choices.samples,
+          'region-file': choices.regionFiles.map((f) => f.name),
+          'region-property': regions?.properties ?? [],
+        }[field.widget as NamedWidget];
         const picker = (
           <Dropdown
             id={id}
@@ -191,20 +247,21 @@ function Input({ id, field, value, beside, choices, disabled, onChange }: InputP
             onChange={({ selectedItem }) => onChange(selectedItem)}
           />
         );
-        if (field.widget !== 'table') return picker;
+        const upload = UPLOADS[field.widget];
+        if (upload === undefined) return picker;
         return (
           <div className="param-table">
             {picker}
             <FileUploaderButton
               size="sm"
               buttonKind="tertiary"
-              labelText="Add a table"
-              accept={['.csv', '.tsv']}
+              labelText={upload.label}
+              accept={upload.accept}
               disableLabelChanges
               disabled={disabled}
               onChange={async ({ target }) => {
                 const file = target.files?.[0];
-                const name = file && (await choices.upload(file));
+                const name = file && (await choices[upload.action](file));
                 if (name) onChange(name);
               }}
             />

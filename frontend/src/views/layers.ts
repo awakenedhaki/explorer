@@ -1,8 +1,11 @@
 /** The deck.gl views and layers, as drawn on screen and in exported figures. */
 import { OrthographicView } from '@deck.gl/core';
 import { DataFilterExtension } from '@deck.gl/extensions';
-import { ScatterplotLayer } from '@deck.gl/layers';
+import { PolygonLayer, ScatterplotLayer, TextLayer } from '@deck.gl/layers';
 
+import type { RegionOutline } from '../api/client';
+import { labelPoint } from '../lib/regions';
+import { categoryColour } from '../lib/palettes';
 import type { ImageInfo } from '../lib/imageTiles';
 import type { SampleInfo } from '../state/spatial';
 import { imageLayer } from './imageLayer';
@@ -83,4 +86,44 @@ export function spatialLayers(
     ...POINTS,
   });
   return [...under, points];
+}
+
+/** More names than this would hide the tissue. */
+const MAX_REGION_NAMES = 150;
+
+/** Outlines of the regions that cells were assigned to, coloured as `region_id`. */
+export function regionLayers(outlines: readonly RegionOutline[], dark: boolean, scale = 1) {
+  if (outlines.length === 0) return [];
+  const parts = outlines.flatMap(({ code, polygons }) =>
+    polygons.map((rings) => ({ code, rings })),
+  );
+  const lines = new PolygonLayer<(typeof parts)[number]>({
+    id: 'regions',
+    data: parts,
+    getPolygon: (part) => part.rings,
+    getLineColor: (part) => [...categoryColour(part.code, dark)],
+    getLineWidth: 2 * scale,
+    lineWidthUnits: 'pixels',
+    filled: false,
+    updateTriggers: { getLineColor: dark },
+  });
+  if (outlines.length > MAX_REGION_NAMES) return [lines];
+  const ink: [number, number, number] = dark ? [244, 244, 244] : [22, 22, 22];
+  const paper: [number, number, number, number] = dark ? [22, 22, 22, 190] : [255, 255, 255, 190];
+  const names = new TextLayer<RegionOutline>({
+    id: 'region-names',
+    data: outlines,
+    getPosition: (region) => labelPoint(region.polygons),
+    getText: (region) => region.id,
+    getSize: 12 * scale,
+    getColor: ink,
+    background: true,
+    getBackgroundColor: paper,
+    backgroundPadding: [3 * scale, scale],
+    getAlignmentBaseline: 'bottom',
+    fontFamily: "'IBM Plex Sans', sans-serif",
+    characterSet: 'auto',
+    updateTriggers: { getColor: dark, getBackgroundColor: dark },
+  });
+  return [lines, names];
 }

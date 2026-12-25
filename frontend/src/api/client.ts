@@ -320,3 +320,45 @@ export async function fetchDeCsv(run: string, group: string): Promise<Blob> {
   if (data === undefined) fail(response, error);
   return data as Blob;
 }
+
+export type RegionFileInfo = components['schemas']['RegionFileInfo'];
+export type RegionOutline = components['schemas']['RegionOutline'];
+
+/** The files of regions kept with a run. */
+export async function fetchRegionFiles(run: string): Promise<RegionFileInfo[]> {
+  const { data, error, response } = await api.GET('/api/runs/{run}/region-files', {
+    params: { path: { run } },
+  });
+  if (data === undefined) fail(response, error);
+  return data;
+}
+
+/** Keep a copy of a GeoJSON file of regions with a run. */
+export async function uploadRegions(run: string, file: File): Promise<RegionFileInfo> {
+  const { data, error, response } = await api.POST('/api/runs/{run}/region-files', {
+    params: { path: { run } },
+    body: { name: file.name, text: await file.text() },
+  });
+  if (data === undefined) fail(response, error);
+  return data;
+}
+
+/** The regions of a sample, as the regions step used them. */
+export async function fetchOutlines(run: string, sample: string): Promise<RegionOutline[]> {
+  const { data, error, response } = await api.GET('/api/runs/{run}/regions', {
+    params: { path: { run }, query: { sample } },
+  });
+  if (data === undefined) fail(response, error);
+  return data;
+}
+
+/** The name of a sample's tissue image, such as `hires`; null when it has none. */
+export async function fetchImageName(sample: string): Promise<string | null> {
+  const path = { sample };
+  const info = await api.GET('/api/spatial/{sample}/info', { params: { path } });
+  if (info.data === undefined) fail(info.response, info.error);
+  if (!info.data.has_image) return null;
+  const image = await api.GET('/api/images/{sample}/info', { params: { path } });
+  if (image.data === undefined) fail(image.response, image.error);
+  return image.data.source;
+}

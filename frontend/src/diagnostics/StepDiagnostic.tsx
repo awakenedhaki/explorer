@@ -10,12 +10,14 @@ import { NeighboursReport } from './neighbours/NeighboursReport';
 import { NormaliseReport } from './normalise/NormaliseReport';
 import { PcaReport } from './pca/PcaReport';
 import { QcReport } from './qc/QcReport';
+import { RegionsReport } from './regions/RegionsReport';
 import { MatchReport } from './sample_metadata/MatchReport';
 import { UmapReport } from './umap/UmapReport';
 
 /** How each step's diagnostic is drawn; a step without an entry shows flags only. */
 const CHARTS: Record<string, ComponentType<{ data: never }>> = {
   sample_metadata: MatchReport,
+  regions: RegionsReport,
   qc: QcReport,
   normalise: NormaliseReport,
   features: FeaturesReport,
