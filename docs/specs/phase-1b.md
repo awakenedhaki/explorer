@@ -121,6 +121,22 @@ Branch `p1b/01-analysis-store-jobs`. Depends on P1-15. Covers WF-F24, WF-F25, WF
 
 **Done when.** A dummy step runs, cancels and records from both the interface and the Python API, and the source checksum is unchanged.
 
+As built (P1B-01), in parts, because the whole is well over 600 lines:
+
+1. The store: runs, the step contract, records, stale marks, `noop`.
+2. The overlay, worker processes and `tessellum.workflow.api`.
+3. The routes.
+4. The interface.
+
+Part 1:
+
+- A step writes through `context.out`, so it can only reach its own temporary folder; `context.run` is for reading. There is no `check_cancelled`, because cancelling ends the worker process.
+- Stale marks are not stored. Each record holds the hash of the records it was made from, and a step is stale when one no longer matches, or is itself stale. Nothing can be left half marked.
+- One step at a time per run is enforced by a lock file, which the operating system releases if a process dies. It also holds between two copies of the app, and between the app and a notebook. This adds the dependency `filelock`.
+- A step cannot start on a missing or stale input.
+- A step interrupted while replacing its outputs gets its previous ones back when the run is next opened.
+- `noop` is available only when `TESSELLUM_TEST_STEPS` is set.
+
 ### P1B-02 R reference outputs
 
 Branch `p1b/02-r-reference-outputs`. Depends on P1-02. Covers WF-N2, WF-N3. Needs you to run R.

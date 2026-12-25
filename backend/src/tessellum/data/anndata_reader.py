@@ -205,7 +205,7 @@ class AnnDataReader:
             raise KeyError(f"{self.path}: no cell column {name!r}")
         if info.kind == "unsupported":
             raise ValueError(f"{self.path}: column {name!r} {info.reason}")
-        return _to_column(name, ad.io.read_elem(self.root["obs"][name]))
+        return to_column(name, ad.io.read_elem(self.root["obs"][name]))
 
     # Embeddings and coordinates ------------------------------------------------
 
@@ -612,8 +612,16 @@ def _categorical_info(name: str, n: int) -> ColumnInfo:
     return ColumnInfo(name, "categorical", n)
 
 
-def _to_column(name: str, values: Any) -> Column:
-    """Convert decoded column values into codes or ``float32`` values."""
+def to_column(name: str, values: Any) -> Column:
+    """Convert decoded column values into codes or ``float32`` values.
+
+    Args:
+        name: Column name.
+        values: Numbers, booleans, strings or a categorical.
+
+    Returns:
+        The column.
+    """
     if isinstance(values, pd.Categorical):
         categories = [str(c) for c in values.categories]
         return Column(name, codes=values.codes.astype(np.int32), categories=categories)
