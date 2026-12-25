@@ -579,6 +579,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run}/markers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Markers
+         * @description The genes that best mark a group, by one summary of one effect size.
+         */
+        get: operations["markers_api_runs__run__markers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/markers.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Markers Csv
+         * @description Every gene and every summary for a group, as a CSV file, sorted.
+         *
+         *     The first line, after a ``#``, says what the table is.
+         */
+        get: operations["markers_csv_api_runs__run__markers_csv_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run}/tables": {
         parameters: {
             query?: never;
@@ -970,6 +1012,32 @@ export interface components {
              * @default []
              */
             log: string[];
+        };
+        /**
+         * MarkerRow
+         * @description One gene in one group, against the other groups. Effect sizes only.
+         *
+         *     The effect sizes are the chosen summary; None where it is not finite.
+         */
+        MarkerRow: {
+            /** Gene */
+            gene: string;
+            /** Average Self */
+            average_self: number;
+            /** Average Other */
+            average_other: number;
+            /** Fraction Self */
+            fraction_self: number;
+            /** Fraction Other */
+            fraction_other: number;
+            /** Auc */
+            auc: number | null;
+            /** Cohen */
+            cohen: number | null;
+            /** Mean */
+            mean: number | null;
+            /** Detected */
+            detected: number | null;
         };
         /**
          * NewRun
@@ -2281,6 +2349,75 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["StepRecord"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    markers_api_runs__run__markers_get: {
+        parameters: {
+            query: {
+                group: string;
+                effect?: "auc" | "cohen" | "mean" | "detected";
+                summary?: "mean" | "min" | "median" | "max" | "rank";
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarkerRow"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    markers_csv_api_runs__run__markers_csv_get: {
+        parameters: {
+            query: {
+                group: string;
+                effect?: "auc" | "cohen" | "mean" | "detected";
+                summary?: "mean" | "min" | "median" | "max" | "rank";
+            };
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

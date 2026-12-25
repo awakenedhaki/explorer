@@ -27,6 +27,7 @@ from tessellum.workflow.run import AnalysisRun, StepRecord
 from tessellum.workflow.step import MEMORY_BUDGET
 from tessellum.workflow.steps.clustering import ClusteringParams
 from tessellum.workflow.steps.features import FeaturesParams
+from tessellum.workflow.steps.markers import MarkersParams, marker_table
 from tessellum.workflow.steps.neighbours import NeighboursParams
 from tessellum.workflow.steps.normalise import NormaliseParams
 from tessellum.workflow.steps.pca import PcaParams
@@ -46,6 +47,7 @@ __all__ = [
     "ClusteringParams",
     "FeaturesParams",
     "GeneList",
+    "MarkersParams",
     "NeighboursParams",
     "NormaliseParams",
     "PcaParams",
@@ -57,6 +59,8 @@ __all__ = [
     "clustering",
     "create_run",
     "features",
+    "marker_table",
+    "markers",
     "neighbours",
     "normalise",
     "open_run",
@@ -329,6 +333,25 @@ def clustering(
     """
     params = params or ClusteringParams()
     return run_step(run, "clustering", params.model_dump(), seed=seed)
+
+
+def markers(run: AnalysisRun, params: MarkersParams, *, seed: int = 0) -> StepRecord:
+    """Compare every gene between groups of cells. Read them with ``marker_table``.
+
+    Args:
+        run: The run, with normalisation done.
+        params: The column with the groups, and options.
+        seed: Seed for the cells drawn for the AUC; it is recorded.
+
+    Returns:
+        The step's record.
+
+    Raises:
+        KeyError: If there is no such column.
+        ValueError: If the column cannot be used, or an earlier step is missing
+            or out of date.
+    """
+    return run_step(run, "markers", params.model_dump(), seed=seed)
 
 
 def cell_set(run: AnalysisRun, name: str, cells: np.ndarray) -> CellSet:

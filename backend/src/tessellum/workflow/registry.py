@@ -7,6 +7,7 @@ import os
 from tessellum.workflow.step import Step
 from tessellum.workflow.steps.clustering import CLUSTERING
 from tessellum.workflow.steps.features import FEATURES
+from tessellum.workflow.steps.markers import MARKERS
 from tessellum.workflow.steps.neighbours import NEIGHBOURS
 from tessellum.workflow.steps.normalise import NORMALISE
 from tessellum.workflow.steps.pca import PCA
@@ -25,6 +26,7 @@ STEPS: tuple[Step, ...] = (
     NEIGHBOURS,
     *UMAPS,
     CLUSTERING,
+    MARKERS,
 )
 """Every step users see; each depends only on steps before it."""
 

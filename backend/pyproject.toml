@@ -24,6 +24,7 @@ dependencies = [
     "filelock>=3.20",
     "h5py",
     "igraph>=1.0.0",
+    "numba",
     "numpy",
     "pandas",
     "pillow>=11",
