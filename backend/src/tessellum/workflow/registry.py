@@ -7,12 +7,13 @@ import os
 from tessellum.workflow.step import Step
 from tessellum.workflow.steps.features import FEATURES
 from tessellum.workflow.steps.normalise import NORMALISE
+from tessellum.workflow.steps.pca import PCA
 from tessellum.workflow.steps.qc import QC
 from tessellum.workflow.steps.sample_metadata import SAMPLE_METADATA
 
 TEST_STEPS_VARIABLE = "TESSELLUM_TEST_STEPS"
 
-STEPS: tuple[Step, ...] = (SAMPLE_METADATA, QC, NORMALISE, FEATURES)
+STEPS: tuple[Step, ...] = (SAMPLE_METADATA, QC, NORMALISE, FEATURES, PCA)
 """Every step users see; each depends only on steps before it."""
 
 

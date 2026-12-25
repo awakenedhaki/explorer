@@ -109,10 +109,12 @@ def blocks(
     for start in range(0, total, step):
         end = min(start + step, total)
         genes = np.repeat(
-            np.arange(dataset.n_vars), np.diff(np.clip(indptr, start, end))
+            np.arange(dataset.n_vars, dtype=np.int32),
+            np.diff(np.clip(indptr, start, end)),
         )
         values = np.asarray(data[start:end], np.float32)
         yield start / total, Block(np.asarray(indices[start:end]), genes, values)
+        del genes, values  # before the next block is read
 
 
 @dataclass(frozen=True)
@@ -172,3 +174,4 @@ def passing_blocks(
             cells, genes, values = block.cells[at], block.genes[at], block.values[at]
             keep = kept.cells[cells] & kept.genes[genes] & (values > 0)
             yield done, Block(cells[keep], genes[keep], values[keep])
+        del block, cells, genes, values  # before the next block is read
