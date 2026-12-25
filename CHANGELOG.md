@@ -22,6 +22,8 @@ All notable changes to this project are recorded here. The format follows
   compares the two side by side.
 - Leiden and Louvain clusters at several resolutions, with their modularity, the
   links between clusters, neighbourhood purity and the samples in each cluster.
+- Marker genes of each cluster by effect size, equal to scran's, with a table, a
+  dot plot and a heatmap. There are no p-values.
 - `tessellum launch --workspace` chooses the folder analysis runs are kept in.
 
 ## [0.1.0] - 2026-12-24

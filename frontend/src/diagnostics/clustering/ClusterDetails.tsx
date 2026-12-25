@@ -71,7 +71,7 @@ function Links({ ratio }: { ratio: (number | null)[][] }) {
   const n = ratio.length;
   const side = LABEL + n * CELL;
   return (
-    <div className="wide-chart">
+    <div className="wide-chart" role="group" aria-label="Links between clusters" tabIndex={0}>
       <svg
         viewBox={`0 0 ${side} ${side}`}
         style={{ width: Math.min(side, 900) }}
@@ -112,7 +112,7 @@ function Violins({ purity }: { purity: Purity[] }) {
   const width = LABEL + purity.length * CELL;
   const y = (value: number) => VIOLIN * (1 - value);
   return (
-    <div className="wide-chart">
+    <div className="wide-chart" role="group" aria-label="Neighbourhood purity" tabIndex={0}>
       <svg
         viewBox={`0 -8 ${width} ${VIOLIN + 28}`}
         style={{ width: Math.min(width * 1.2, 900) }}

@@ -249,3 +249,30 @@ export async function fetchDiagnostic(run: string, step: string): Promise<unknow
   if (data === undefined) fail(response, error);
   return data.data;
 }
+
+type MarkerQuery = NonNullable<paths['/api/runs/{run}/markers']['get']['parameters']['query']>;
+export type MarkerEffect = NonNullable<MarkerQuery['effect']>;
+export type MarkerSummary = NonNullable<MarkerQuery['summary']>;
+export type MarkerRow = components['schemas']['MarkerRow'];
+
+/** The genes that best mark one group of a run's `markers` step. */
+export async function fetchMarkers(run: string, query: MarkerQuery): Promise<MarkerRow[]> {
+  const { data, error, response } = await api.GET('/api/runs/{run}/markers', {
+    params: { path: { run }, query },
+  });
+  if (data === undefined) fail(response, error);
+  return data;
+}
+
+/** Every gene and summary for one group, as a CSV file. */
+export async function fetchMarkersCsv(
+  run: string,
+  query: Omit<MarkerQuery, 'limit'>,
+): Promise<Blob> {
+  const { data, error, response } = await api.GET('/api/runs/{run}/markers.csv', {
+    params: { path: { run }, query },
+    parseAs: 'blob',
+  });
+  if (data === undefined) fail(response, error);
+  return data as Blob;
+}

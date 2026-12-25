@@ -244,3 +244,44 @@ test('cells are clustered, and the clusters examined', async ({ page }) => {
   await page.getByRole('tab', { name: 'View' }).click();
   await expect(page.locator('#colour-by')).toContainText('leiden_r1');
 });
+
+test('markers rank the genes of each cluster by effect size', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 1440, height: 1600 });
+  await page.goto(`${server.url}/?token=${TOKEN}`);
+  await page.getByRole('tab', { name: 'Workflow' }).click();
+  await choose(page, '#run-picker', 'first');
+  await page.getByRole('button', { name: /^Cluster markers/ }).click();
+  await choose(page, '#step-markers-group_column', 'leiden_r0.5');
+  await page.getByRole('button', { name: 'Run', exact: true }).click();
+  const report = page.getByTestId('markers-report');
+  await expect(report.getByRole('row')).toHaveCount(21, { timeout: 60_000 });
+  await choose(page, '#markers-effect', 'Cohen’s d');
+  await choose(page, '#markers-summary', 'Smallest: against the closest group');
+  await expect(report.getByRole('columnheader', { name: 'd', exact: true })).toBeVisible();
+  await expect(report.getByRole('row')).toHaveCount(21);
+  const gene = report.locator('tbody button').first();
+  const name = await gene.innerText();
+  await gene.click();
+  await checkPanel(page);
+  await report.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: 'test-results/markers.png' });
+
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    report.getByRole('button', { name: 'Download CSV' }).click(),
+  ]);
+  expect(download.suggestedFilename()).toBe('markers leiden_r0.5 0.csv');
+
+  await report.getByRole('button', { name: 'Show all groups' }).click();
+  const window = page.getByTestId('markers-details');
+  await expect(window.getByTestId('dot-plot').getByTestId('dot').first()).toBeVisible();
+  await expect(window.getByTestId('heatmap')).toBeVisible();
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+  const { violations } = await new AxeBuilder({ page }).include('.cluster-details').analyze();
+  expect(violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
+  await page.screenshot({ path: 'test-results/marker-plots.png' });
+  await window.getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('tab', { name: 'View' }).click();
+  await expect(page.getByText(name).first()).toBeVisible();
+});
