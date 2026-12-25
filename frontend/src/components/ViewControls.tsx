@@ -3,6 +3,7 @@ import { Dropdown, Slider, Toggle } from '@carbon/react';
 import { useDataset } from '../state/dataset';
 import { useLod } from '../state/lod';
 import { useSpatial } from '../state/spatial';
+import { useOutputLabels } from '../state/outputLabels';
 import { useView } from '../state/view';
 import { ContinuousLegend } from './ContinuousLegend';
 import { GeneSearch } from './GeneSearch';
@@ -16,6 +17,7 @@ const MAIN = 'main matrix';
 /** Colouring, point size, opacity and the legend. */
 export function ViewControls() {
   const info = useDataset((s) => s.info);
+  const labels = useOutputLabels();
   const { colourBy, colourKind, layer, pointSize, opacity } = useView();
   const { setColourBy, setLayer, setPointSize, setOpacity } = useView();
   const columns = (info?.columns ?? []).filter((c) => c.kind !== 'unsupported').map((c) => c.name);
@@ -27,6 +29,7 @@ export function ViewControls() {
         titleText="Colour by cell column"
         label="Choose a column"
         items={[NONE, ...columns]}
+        itemToString={labels.column}
         selectedItem={colourKind === 'gene' ? null : (colourBy ?? NONE)}
         onChange={({ selectedItem }) =>
           void setColourBy(selectedItem === NONE || !selectedItem ? null : selectedItem)

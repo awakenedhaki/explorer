@@ -1787,6 +1787,17 @@
               }
             ],
             "title": "Reason"
+          },
+          "step": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step"
           }
         },
         "type": "object",
@@ -1795,7 +1806,7 @@
           "kind"
         ],
         "title": "ColumnModel",
-        "description": "One cell metadata column."
+        "description": "One cell metadata column; ``step`` names the workflow step that wrote it."
       },
       "Composition": {
         "properties": {
@@ -1904,6 +1915,13 @@
             "type": "array",
             "title": "Embeddings"
           },
+          "embedding_steps": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Embedding Steps"
+          },
           "samples": {
             "items": {
               "type": "string"
@@ -1928,11 +1946,12 @@
           "prepared",
           "columns",
           "embeddings",
+          "embedding_steps",
           "samples",
           "layers"
         ],
         "title": "DatasetInfo",
-        "description": "What the open dataset holds."
+        "description": "What the open dataset holds, with a run's outputs when one was named.\n\n``embedding_steps`` gives the workflow step that wrote an embedding, for\nthose the run added."
       },
       "Diagnostic": {
         "properties": {
@@ -2753,6 +2772,17 @@
             ],
             "title": "Saved At"
           },
+          "run": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run"
+          },
           "embedding": {
             "$ref": "#/components/schemas/EmbeddingState"
           },
@@ -2808,7 +2838,7 @@
           "sets"
         ],
         "title": "Session",
-        "description": "One dataset's views, colouring and selections.\n\n``app_version`` and ``saved_at`` are set by the backend when it saves.\n``selection`` is the bitmask of the cells selected now, or null."
+        "description": "One dataset's views, colouring and selections.\n\n``app_version`` and ``saved_at`` are set by the backend when it saves.\n``run`` names the analysis run whose outputs are shown, if any.\n``selection`` is the bitmask of the cells selected now, or null."
       },
       "SpatialState": {
         "properties": {

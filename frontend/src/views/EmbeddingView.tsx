@@ -10,6 +10,7 @@ import { MaximiseButton, type Maximising } from '../components/MaximiseButton';
 import { SelectionOverlay } from '../components/SelectionOverlay';
 import { Tooltip } from '../components/Tooltip';
 import { useDataset } from '../state/dataset';
+import { useOutputLabels } from '../state/outputLabels';
 import { useView, type Camera } from '../state/view';
 import { embeddingLayers, VIEWS } from './layers';
 import { useFittedCamera } from './useFittedCamera';
@@ -17,6 +18,7 @@ import { useLevelOfDetail } from './useLevelOfDetail';
 
 /** A WebGL scatter of one stored embedding, fed binary attributes. */
 export function EmbeddingView(maximising: Maximising) {
+  const labels = useOutputLabels();
   const info = useDataset((s) => s.info);
   const { embedding, coords, positions, order, colours, visible, pointSize, camera, setCamera } =
     useView();
@@ -58,6 +60,7 @@ export function EmbeddingView(maximising: Maximising) {
               hideLabel
               label="Choose an embedding"
               items={info?.embeddings ?? []}
+              itemToString={labels.embedding}
               selectedItem={embedding}
               onChange={({ selectedItem }) => selectedItem && void setEmbedding(selectedItem)}
             />

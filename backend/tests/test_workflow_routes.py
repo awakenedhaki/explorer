@@ -90,6 +90,11 @@ def test_a_step_runs_and_its_outputs_show(client: TestClient) -> None:
     }
     assert added == {"noop_group", "noop_value"}
     assert view["embeddings"] == [*before["embeddings"], "X_noop"]
+    assert view["embedding_steps"] == {"X_noop": "noop"}
+    assert before["embedding_steps"] == {}
+    steps = {c["name"]: c["step"] for c in view["columns"]}
+    assert steps["noop_group"] == "noop"
+    assert steps["cluster"] is None
     assert view["prepared"] == before["prepared"]
     assert client.get("/api/dataset").json() == before
 

@@ -90,11 +90,10 @@ export const useSelection = create<SelectionState>((set, get) => {
       const seq = ++selectSeq;
       set({ busy: true, error: null });
       try {
-        const found = await selectCells({
-          space,
-          name,
-          polygon: polygon.map(([x, y]) => [x, y]),
-        });
+        const found = await selectCells(
+          { space, name, polygon: polygon.map(([x, y]) => [x, y]) },
+          useDataset.getState().run,
+        );
         if (seq !== selectSeq) return;
         // Hidden cells cannot be selected.
         const incoming = keepVisible(toMask(found, n), visibleCells());
