@@ -107,8 +107,8 @@ function describe(view: ViewName, { width, height }: Size): Figure {
 /** The view's camera and layers, for a canvas `scale` times its size. */
 function scene(view: ViewName, scale: number): { camera: Camera | null; layers: object[] } {
   if (view === 'embedding') {
-    const { camera, positions, colours, visible, pointSize } = useView.getState();
-    const data = pointData(positions, colours, visible);
+    const { camera, positions, colours, embedded, pointSize } = useView.getState();
+    const data = pointData(positions, colours, embedded);
     return { camera, layers: embeddingLayers(data, pointSize * scale) };
   }
   const { camera, positions, colours, visible, info, ...rest } = useSpatial.getState();

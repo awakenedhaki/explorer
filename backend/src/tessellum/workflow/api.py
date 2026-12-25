@@ -27,6 +27,7 @@ from tessellum.workflow.run import AnalysisRun, StepRecord
 from tessellum.workflow.step import MEMORY_BUDGET
 from tessellum.workflow.steps.features import FeaturesParams
 from tessellum.workflow.steps.normalise import NormaliseParams
+from tessellum.workflow.steps.pca import PcaParams
 from tessellum.workflow.steps.qc import Bounds, GeneList, QcParams
 from tessellum.workflow.steps.sample_metadata import (
     CellTable,
@@ -42,6 +43,7 @@ __all__ = [
     "FeaturesParams",
     "GeneList",
     "NormaliseParams",
+    "PcaParams",
     "QcParams",
     "SampleTable",
     "add_table",
@@ -50,6 +52,7 @@ __all__ = [
     "features",
     "normalise",
     "open_run",
+    "pca",
     "qc",
     "run_step",
     "sample_metadata",
@@ -233,6 +236,23 @@ def features(run: AnalysisRun, params: FeaturesParams | None = None) -> StepReco
         ValueError: If an earlier step is missing or out of date.
     """
     return run_step(run, "features", (params or FeaturesParams()).model_dump())
+
+
+def pca(run: AnalysisRun, params: PcaParams | None = None) -> StepRecord:
+    """Compute the principal components of the selected genes.
+
+    Args:
+        run: The run, with feature selection done.
+        params: Options; the defaults when None.
+
+    Returns:
+        The step's record.
+
+    Raises:
+        ValueError: If an earlier step is missing or out of date, or there are
+            too few cells or genes.
+    """
+    return run_step(run, "pca", (params or PcaParams()).model_dump())
 
 
 def cell_set(run: AnalysisRun, name: str, cells: np.ndarray) -> CellSet:

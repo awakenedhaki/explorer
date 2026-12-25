@@ -293,6 +293,10 @@ if __name__ == "__main__":
     api.normalise(run, api.NormaliseParams(method="pearson_residuals"))
     api.features(run)
     api.features(run, api.FeaturesParams(flavour="pearson_residuals"))
+    api.pca(run)
+    api.normalise(run)
+    api.features(run)
+    api.pca(run)
     print(peak_rss_bytes())
 """
 

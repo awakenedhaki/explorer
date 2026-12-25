@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 
 import { api, fetchArray, runQuery, type Session } from '../api/client';
+import { placed } from '../lib/bounds';
 import { lruCache } from '../lib/cache';
 import { computeColours } from '../lib/colourer';
 import type { ColourMap } from '../lib/colourmaps';
@@ -56,6 +57,8 @@ interface ViewState {
   order: Uint32Array | null;
   /** 1 or 0 per drawn point, for category filters; null when all are visible. */
   visible: Float32Array | null;
+  /** `visible`, without cells that have no position in the embedding. */
+  embedded: Float32Array | null;
   /** 1 per selected cell; null when nothing is selected. */
   selected: Uint8Array | null;
   /** `performance.now()` of the first frame drawn with data, for benchmark S1. */
@@ -140,11 +143,13 @@ export const useView = create<ViewState>((set, get) => {
             ...marks,
           });
     if (seq !== recolourSeq) return;
+    const positions = result.positions ?? coords;
     set({
       colours: result.colours,
-      positions: result.positions ?? coords,
+      positions,
       order: result.order,
       visible: result.visible,
+      embedded: placed(positions, result.visible),
       shownRange: result.range,
     });
   }
@@ -184,6 +189,7 @@ export const useView = create<ViewState>((set, get) => {
     dark: false,
     colours: null,
     positions: null,
+    embedded: null,
     order: null,
     visible: null,
     selected: null,

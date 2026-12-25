@@ -21,8 +21,26 @@ test.afterAll(() => {
 });
 
 const choose = async (page: Page, id: string, option: string) => {
+  // Playwright does not see that a Carbon dropdown is disabled.
+  await expect(page.locator(id)).not.toHaveClass(/disabled/);
   await page.locator(id).click();
   await page.getByRole('option', { name: option, exact: true }).click();
+};
+
+/** The panel with one open, finished step is accessible and fits its width. */
+const checkPanel = async (page: Page) => {
+  await page.mouse.move(0, 0);
+  // Its colour fades in as it is enabled; contrast is measured after that.
+  await expect(page.getByRole('button', { name: 'Run again' })).toHaveCSS(
+    'background-color',
+    'rgb(15, 98, 254)',
+  );
+  const { violations } = await new AxeBuilder({ page }).include('.side-panel.left').analyze();
+  expect(violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
+  const overflow = await page
+    .locator('.side-panel.left')
+    .evaluate((panel) => panel.scrollWidth - panel.clientWidth);
+  expect(overflow).toBe(0);
 };
 
 test('cells are checked per sample, reported, and can be restored', async ({ page }) => {
@@ -60,18 +78,7 @@ test('cells are checked per sample, reported, and can be restored', async ({ pag
     /About .* counts, .* genes: \d+ cells/,
   );
 
-  // Its colour fades in as it is enabled; contrast is measured after that.
-  await page.mouse.move(0, 0);
-  await expect(page.getByRole('button', { name: 'Run again' })).toHaveCSS(
-    'background-color',
-    'rgb(15, 98, 254)',
-  );
-  const { violations } = await new AxeBuilder({ page }).include('.side-panel.left').analyze();
-  expect(violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
-  const overflow = await page
-    .locator('.side-panel.left')
-    .evaluate((panel) => panel.scrollWidth - panel.clientWidth);
-  expect(overflow).toBe(0);
+  await checkPanel(page);
   await page.getByTestId('density-plot').scrollIntoViewIfNeeded();
   // Only the panel scrolls, never the page under it.
   expect(await page.evaluate(() => document.scrollingElement?.scrollTop)).toBe(0);
@@ -120,14 +127,7 @@ test('passing cells are normalised, and variable genes selected', async ({ page 
   await genes.getByText('Top 20 genes').click();
   await expect(genes.getByRole('row')).toHaveCount(21);
 
-  await page.mouse.move(0, 0);
-  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
-  const { violations } = await new AxeBuilder({ page }).include('.side-panel.left').analyze();
-  expect(violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
-  const overflow = await page
-    .locator('.side-panel.left')
-    .evaluate((panel) => panel.scrollWidth - panel.clientWidth);
-  expect(overflow).toBe(0);
+  await checkPanel(page);
   await genes.scrollIntoViewIfNeeded();
   await page.screenshot({ path: 'test-results/features.png' });
 
@@ -138,4 +138,37 @@ test('passing cells are normalised, and variable genes selected', async ({ page 
   await expect(page.getByRole('button', { name: /^Feature selection/ })).toContainText('stale', {
     timeout: 20_000,
   });
+});
+
+test('components are computed, explained and shown', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1600 });
+  await page.goto(`${server.url}/?token=${TOKEN}`);
+  await page.getByRole('tab', { name: 'Workflow' }).click();
+  await choose(page, '#run-picker', 'first');
+  // Normalisation was changed above, so the selection is stale.
+  const features = page.getByRole('button', { name: /^Feature selection/ });
+  if ((await features.textContent())?.includes('stale')) {
+    await features.click();
+    await page.getByRole('button', { name: 'Run again' }).click();
+    await expect(features).toContainText('done', { timeout: 20_000 });
+    await features.click();
+  }
+
+  await page.getByRole('button', { name: /^Principal components/ }).click();
+  await page.getByLabel('Components', { exact: true }).fill('30');
+  await page.getByRole('button', { name: 'Run', exact: true }).click();
+  const report = page.getByTestId('pca-report');
+  await expect(report).toContainText('200 genes', { timeout: 20_000 });
+  await expect(report.locator('rect:not(.hit)')).toHaveCount(60);
+  await expect(report.locator('.loadings tbody tr')).toHaveCount(10);
+  const first = await report.locator('.loadings .gene').first().textContent();
+  await choose(page, '#pca-component', 'Component 2');
+  await expect(report.locator('.loadings .gene').first()).not.toHaveText(first ?? '');
+  await expect(report.locator('.correlations tbody tr')).toHaveCount(20);
+
+  await checkPanel(page);
+  await page.locator('#embedding-picker').click();
+  await page.getByRole('option', { name: /pca/ }).last().click();
+  await report.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: 'test-results/pca.png' });
 });

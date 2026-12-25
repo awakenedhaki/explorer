@@ -20,7 +20,7 @@ import { useLevelOfDetail } from './useLevelOfDetail';
 export function EmbeddingView(maximising: Maximising) {
   const labels = useOutputLabels();
   const info = useDataset((s) => s.info);
-  const { embedding, coords, positions, order, colours, visible, pointSize, camera, setCamera } =
+  const { embedding, coords, positions, order, colours, embedded, pointSize, camera, setCamera } =
     useView();
   const { fit, setEmbedding, setHover, markFrame } = useView();
   const { ref, size, reset } = useFittedCamera(coords, fit, setCamera);
@@ -28,7 +28,7 @@ export function EmbeddingView(maximising: Maximising) {
 
   const { data, cells } = useLevelOfDetail(
     'embedding',
-    { positions, colours, visible, cells: order },
+    { positions, colours, visible: embedded, cells: order },
     camera,
     size,
   );

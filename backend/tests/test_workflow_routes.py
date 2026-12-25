@@ -51,7 +51,14 @@ def noop_state(client: TestClient) -> dict[str, Any]:
 
 def test_the_step_list_describes_the_form(client: TestClient) -> None:
     steps = {step["name"]: step for step in client.get("/api/workflow/steps").json()}
-    assert list(steps) == ["noop", "sample_metadata", "qc", "normalise", "features"]
+    assert list(steps) == [
+        "noop",
+        "sample_metadata",
+        "qc",
+        "normalise",
+        "features",
+        "pca",
+    ]
     assert steps["noop"]["depends_on"] == []
     assert steps["noop"]["random"]
     assert not steps["sample_metadata"]["random"]

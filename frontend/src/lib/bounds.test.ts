@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { boundsOf, fitBounds } from './bounds';
+import { boundsOf, placed, fitBounds } from './bounds';
 
 describe('bounds', () => {
   it('finds the extent of interleaved coordinates', () => {
@@ -21,5 +21,22 @@ describe('bounds', () => {
   it('survives a single point', () => {
     const view = fitBounds({ minX: 3, maxX: 3, minY: 3, maxY: 3 }, 100, 100);
     expect(Number.isFinite(view.zoom)).toBe(true);
+  });
+});
+
+describe('placed', () => {
+  const positions = new Float32Array([0, 1, Number.NaN, Number.NaN, 2, 3]);
+
+  it('hides points without a position', () => {
+    expect(placed(positions, null)).toEqual(new Float32Array([1, 0, 1]));
+    const visible = new Float32Array([0, 1, 1]);
+    expect(placed(positions, visible)).toEqual(new Float32Array([0, 0, 1]));
+    expect(visible).toEqual(new Float32Array([0, 1, 1])); // other views use it
+  });
+
+  it('changes nothing when every point has one', () => {
+    const visible = new Float32Array([0, 1]);
+    expect(placed(positions.subarray(0, 2), null)).toBeNull();
+    expect(placed(new Float32Array(4), visible)).toBe(visible);
   });
 });

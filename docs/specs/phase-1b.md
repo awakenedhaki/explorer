@@ -318,6 +318,15 @@ Branch `p1b/06-pca`. Depends on P1B-05. Covers WF-F4.
 
 **Done when.** Components equal scanpy up to sign.
 
+**As built (P1B-06).**
+
+- Both kinds of value go through the covariance of the selected genes, summed over 1,024 cells at a time and solved exactly. This replaces `scanpy.pp.pca` and `IncrementalPCA`. On 1 million cells and 2,000 genes, scanpy's default solver had not finished after 15 minutes on one core and could not report progress or be cancelled; this step takes 115 s within 3.1 GiB, or 403 s within 3.8 GiB when Pearson residuals select genes with 1.2 billion stored counts. Nothing is approximate, so the incremental path and its test are not needed, and nothing is random, so the interface does not ask for a seed.
+- The tests compare components, loadings, variance and variance ratio with `sc.pp.scale(zero_center=False)` and `sc.pp.pca`, and with `sc.experimental.pp.normalize_pearson_residuals` and `sc.pp.pca`.
+- Standard deviations for scaling are over passing cells.
+- When the selected genes do not fit 40% of the memory budget, cells are taken in groups and the source is read twice per group: slower, with the same result. The step refuses only when the covariance itself does not fit, above about 9,400 genes at 4 GB.
+- Cells that failed quality control have no position (NaN) in `X_pca`. The embedding view leaves them out; the spatial view still shows them.
+- Correlations are Spearman's, so counts and log counts give the same value. A metric that is equal in every cell shows a dash.
+
 ### P1B-07 Neighbour graph and UMAP
 
 Branch `p1b/07-umap`. Depends on P1B-06. Covers WF-F5.
