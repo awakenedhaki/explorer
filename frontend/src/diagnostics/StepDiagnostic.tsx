@@ -2,6 +2,7 @@ import { useEffect, useState, type ComponentType } from 'react';
 
 import { fetchDiagnostic } from '../api/client';
 import { ClusteringReport } from './clustering/ClusteringReport';
+import { DeReport } from './de/DeReport';
 import { FeaturesReport } from './features/FeaturesReport';
 import { LabelsReport } from './labels/LabelsReport';
 import { MarkersReport } from './markers/MarkersReport';
@@ -25,6 +26,7 @@ const CHARTS: Record<string, ComponentType<{ data: never }>> = {
   clustering: ClusteringReport,
   markers: MarkersReport,
   labels_manual: LabelsReport,
+  de: DeReport,
 };
 
 /** The diagnostic of a finished step. Give it a new key when the step is run again. */

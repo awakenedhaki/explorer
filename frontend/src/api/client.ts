@@ -289,3 +289,34 @@ export async function fetchMarkersCsv(
   if (data === undefined) fail(response, error);
   return data as Blob;
 }
+
+export type DeRow = components['schemas']['DeRow'];
+export type DeGenes = components['schemas']['DeGenes'];
+
+/** The genes of one group with the lowest p-values. */
+export async function fetchDe(run: string, group: string, limit: number): Promise<DeRow[]> {
+  const { data, error, response } = await api.GET('/api/runs/{run}/de', {
+    params: { path: { run }, query: { group, limit } },
+  });
+  if (data === undefined) fail(response, error);
+  return data;
+}
+
+/** Every gene of one group, for its plots. */
+export async function fetchDeGenes(run: string, group: string): Promise<DeGenes> {
+  const { data, error, response } = await api.GET('/api/runs/{run}/de/genes', {
+    params: { path: { run }, query: { group } },
+  });
+  if (data === undefined) fail(response, error);
+  return data;
+}
+
+/** Every gene of one group, as a CSV file that names its design and samples. */
+export async function fetchDeCsv(run: string, group: string): Promise<Blob> {
+  const { data, error, response } = await api.GET('/api/runs/{run}/de.csv', {
+    params: { path: { run }, query: { group } },
+    parseAs: 'blob',
+  });
+  if (data === undefined) fail(response, error);
+  return data as Blob;
+}

@@ -23,7 +23,7 @@ interface Props {
   y: number[];
   logX?: boolean;
   logY?: boolean;
-  /** 1 for each gene to draw in colour, over the others. */
+  /** 1 for each point to draw in colour, over the others; 2 for dark, over those. */
   selected?: number[];
   /** Best first; one that would cover an earlier one is left out. */
   labels?: GeneLabel[];
@@ -52,8 +52,9 @@ export function GeneScatter(props: Props) {
     const px = (v: number) => MARGIN + ((scaleX(v) - left) / (right - left)) * span;
     const py = (v: number) => SIZE - MARGIN - ((scaleY(v) - bottom) / (top - bottom)) * span;
     context.clearRect(0, 0, SIZE, SIZE);
-    for (const chosen of [0, 1]) {
-      context.fillStyle = token(chosen ? '--cds-interactive' : '--cds-icon-secondary');
+    const colours = ['--cds-icon-secondary', '--cds-interactive', '--cds-text-primary'];
+    for (const [chosen, colour] of colours.entries()) {
+      context.fillStyle = token(colour);
       context.globalAlpha = chosen ? 0.9 : 0.35;
       x.forEach((value, i) => {
         if ((selected?.[i] ?? 0) !== chosen) return;

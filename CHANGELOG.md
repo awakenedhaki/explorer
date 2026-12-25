@@ -26,6 +26,12 @@ All notable changes to this project are recorded here. The format follows
   dot plot and a heatmap. There are no p-values.
 - Cell labels given to clusters or selections beside their marker genes, with the
   time of every change.
+- Differential expression between conditions, by sample, with PyDESeq2. It checks
+  the samples and the design first, and flags suspect p-value histograms.
+
+### Fixed
+
+- Processes that a library starts for a step end when the step is cancelled.
 - `tessellum launch --workspace` chooses the folder analysis runs are kept in.
 
 ## [0.1.0] - 2026-12-24
