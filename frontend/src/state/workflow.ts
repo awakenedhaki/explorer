@@ -13,10 +13,13 @@ import {
   fetchRun,
   fetchRuns,
   fetchSteps,
+  fetchTables,
   startStep,
+  uploadTable,
   type RunState,
   type RunSummary,
   type StepInfo,
+  type TableInfo,
 } from '../api/client';
 import { changedSteps, columnStep, defaultColumn, defaultEmbedding } from '../lib/outputs';
 import { formFields, initialValues } from '../lib/schema';
@@ -37,6 +40,8 @@ interface WorkflowState {
   runs: RunSummary[];
   /** The open run; null while only the source is shown. */
   run: RunState | null;
+  /** The tables kept with the open run. */
+  tables: TableInfo[];
   forms: Record<string, StepForm>;
   /** Memory each step plans for, in GiB. */
   memory: number;
@@ -47,6 +52,8 @@ interface WorkflowState {
   /** Show a run's outputs, or only the source; throws if it cannot. */
   open: (name: string | null) => Promise<void>;
   setForm: (step: string, form: StepForm) => void;
+  /** Keep a copy of a table with the run; returns the name it has there. */
+  upload: (file: File) => Promise<string>;
   start: (step: string) => Promise<void>;
   cancel: (step: string) => Promise<void>;
   /** Do something, showing its error if it fails. */
@@ -157,6 +164,7 @@ export const useWorkflow = create<WorkflowState>((set, get) => {
     steps: [],
     runs: [],
     run: null,
+    tables: [],
     forms: {},
     memory: 4,
     error: null,
@@ -178,12 +186,22 @@ export const useWorkflow = create<WorkflowState>((set, get) => {
       window.clearTimeout(timer);
       const run = name === null ? null : await fetchRun(name);
       const forms = await formsOf(run);
+      const tables = run === null ? [] : await fetchTables(run.name);
       if (seq !== opened) return;
-      set({ run, forms });
+      set({ run, forms, tables });
       await showOutputs(name, []);
       if (run !== null && seq === opened) follow(run);
     },
     setForm: (step, form) => set({ forms: { ...get().forms, [step]: form } }),
+    upload: async (file) => {
+      const { run } = get();
+      if (run === null) throw new Error('open a run first');
+      const table = await uploadTable(run.name, file);
+      if (get().run?.name === run.name) {
+        set({ tables: [...get().tables.filter((t) => t.name !== table.name), table] });
+      }
+      return table.name;
+    },
     start: async (step) => {
       const { run, forms, memory } = get();
       const form = forms[step];

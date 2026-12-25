@@ -39,6 +39,22 @@ describe('formFields', () => {
       item: { kind: 'object', initial: { low: 0.5, high: null } },
     });
   });
+  it('uses the title and picker a model gives', () => {
+    const [table, key] = formFields({
+      properties: {
+        file: { type: 'string', title: 'File', default: '', widget: 'table' },
+        dataset_key: {
+          anyOf: [{ type: 'string' }, { type: 'null' }],
+          default: null,
+          title: 'Match with cell column',
+          widget: 'cell-column',
+        },
+      },
+    });
+    expect(table).toMatchObject({ title: 'File', widget: 'table' });
+    expect(key).toMatchObject({ title: 'Match with cell column', widget: 'cell-column' });
+    expect(named('n_genes')).toMatchObject({ title: 'N genes', widget: undefined });
+  });
   it('starts from the defaults, without sharing them', () => {
     const values = initialValues(fields);
     expect(values).toMatchObject({

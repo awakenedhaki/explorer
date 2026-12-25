@@ -1,0 +1,32 @@
+import { useEffect, useState, type ComponentType } from 'react';
+
+import { fetchDiagnostic } from '../api/client';
+import { MatchReport } from './sample_metadata/MatchReport';
+
+/** How each step's diagnostic is drawn; a step without an entry shows flags only. */
+const CHARTS: Record<string, ComponentType<{ data: never }>> = {
+  sample_metadata: MatchReport,
+};
+
+/** The diagnostic of a finished step. Give it a new key when the step is run again. */
+export function StepDiagnostic({ run, step }: { run: string; step: string }) {
+  const [data, setData] = useState<unknown>(null);
+  const [error, setError] = useState<string | null>(null);
+  const Chart = CHARTS[step];
+  const drawn = Chart !== undefined;
+  useEffect(() => {
+    if (!drawn) return;
+    let current = true;
+    fetchDiagnostic(run, step).then(
+      (found) => current && setData(found),
+      (problem: unknown) =>
+        current && setError(problem instanceof Error ? problem.message : String(problem)),
+    );
+    return () => {
+      current = false;
+    };
+  }, [run, step, drawn]);
+  if (error !== null) return <p className="selection-error">{error}</p>;
+  // Each chart knows the shape its own step writes.
+  return Chart && data !== null ? <Chart data={data as never} /> : null;
+}

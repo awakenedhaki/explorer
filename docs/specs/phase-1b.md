@@ -224,6 +224,7 @@ As built (P1B-03), in two parts, backend then interface:
 - Outputs can now have any name, as a table's columns do. A joined column named like one in the source is shown as `condition (sample_metadata)`.
 - A step can say that it uses no random numbers, and the interface then does not ask for a seed.
 - One million cells join in 2.2 s with a peak of 0.7 GiB on the reference machine.
+- Parameters that name a table or a column say so in their schema (`widget`), and `ParamForm` offers a list to choose from. Later steps can use the same.
 
 ### P1B-04 Cell-level quality control
 

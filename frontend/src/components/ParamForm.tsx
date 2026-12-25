@@ -1,21 +1,46 @@
-import { Button, Dropdown, IconButton, NumberInput, TextInput, Toggle } from '@carbon/react';
+import {
+  Button,
+  Dropdown,
+  FileUploaderButton,
+  IconButton,
+  NumberInput,
+  TextInput,
+  Toggle,
+} from '@carbon/react';
 import { Add, TrashCan } from '@carbon/icons-react';
 
 import type { ReactNode } from 'react';
 
+import type { TableInfo } from '../api/client';
 import type { Field } from '../lib/schema';
+
+/** What parameters that name a table or a column can choose from. */
+export interface Choices {
+  tables: readonly TableInfo[];
+  cellColumns: readonly string[];
+  /** Keep a table with the run; gives the name to refer to it by, or null. */
+  upload: (file: File) => Promise<string | null>;
+}
 
 interface Props {
   /** Makes the ids of the inputs unique on the page. */
   id: string;
   fields: readonly Field[];
   values: Record<string, unknown>;
+  choices?: Choices;
   disabled?: boolean;
   onChange: (values: Record<string, unknown>) => void;
 }
 
 /** A form for a step's parameters, one input per field of its model. */
-export function ParamForm({ id, fields, values, disabled = false, onChange }: Props) {
+export function ParamForm({
+  id,
+  fields,
+  values,
+  choices = NO_CHOICES,
+  disabled = false,
+  onChange,
+}: Props) {
   return (
     <div className="param-form">
       {fields.map((field) => (
@@ -24,6 +49,8 @@ export function ParamForm({ id, fields, values, disabled = false, onChange }: Pr
           id={`${id}-${field.name}`}
           field={field}
           value={values[field.name]}
+          beside={values}
+          choices={choices}
           disabled={disabled}
           onChange={(value) => onChange({ ...values, [field.name]: value })}
         />
@@ -36,14 +63,23 @@ interface InputProps {
   id: string;
   field: Field;
   value: unknown;
+  /** The values of the fields beside this one. */
+  beside: Record<string, unknown>;
+  choices: Choices;
   disabled: boolean;
   onChange: (value: unknown) => void;
 }
 
+const NO_CHOICES: Choices = {
+  tables: [],
+  cellColumns: [],
+  upload: () => Promise.resolve(null),
+};
+
 const show = (value: unknown) =>
   value === null ? '(none)' : typeof value === 'string' ? value : JSON.stringify(value);
 
-function Input({ id, field, value, disabled, onChange }: InputProps) {
+function Input({ id, field, value, beside, choices, disabled, onChange }: InputProps) {
   const { title, nullable } = field;
   const helperText = nullable ? `${field.help} Leave empty for none.`.trim() : field.help;
   switch (field.kind) {
@@ -67,6 +103,47 @@ function Input({ id, field, value, disabled, onChange }: InputProps) {
         />
       );
     case 'string':
+      if (field.widget !== undefined) {
+        const table = choices.tables.find((t) => t.name === beside.file);
+        const names = {
+          table: choices.tables.map((t) => t.name),
+          'table-column': table?.columns ?? [],
+          'cell-column': choices.cellColumns,
+        }[field.widget];
+        const picker = (
+          <Dropdown
+            id={id}
+            size="sm"
+            titleText={title}
+            label={field.widget === 'table-column' && !table ? 'Choose a table first' : 'Choose'}
+            helperText={field.help}
+            disabled={disabled}
+            items={nullable ? [null, ...names] : [...names]}
+            itemToString={show}
+            selectedItem={nullable || value !== '' ? ((value as string | null) ?? null) : null}
+            onChange={({ selectedItem }) => onChange(selectedItem)}
+          />
+        );
+        if (field.widget !== 'table') return picker;
+        return (
+          <div className="param-table">
+            {picker}
+            <FileUploaderButton
+              size="sm"
+              buttonKind="tertiary"
+              labelText="Add a table"
+              accept={['.csv', '.tsv']}
+              disableLabelChanges
+              disabled={disabled}
+              onChange={async ({ target }) => {
+                const file = target.files?.[0];
+                const name = file && (await choices.upload(file));
+                if (name) onChange(name);
+              }}
+            />
+          </div>
+        );
+      }
       return (
         <TextInput
           id={id}
@@ -135,6 +212,7 @@ function Input({ id, field, value, disabled, onChange }: InputProps) {
               id={id}
               fields={field.fields}
               values={value as Record<string, unknown>}
+              choices={choices}
               disabled={disabled}
               onChange={onChange}
             />
@@ -152,6 +230,8 @@ function Input({ id, field, value, disabled, onChange }: InputProps) {
                 id={`${id}-${i}`}
                 field={{ ...field.item, title: `${title} ${i + 1}` }}
                 value={item}
+                beside={beside}
+                choices={choices}
                 disabled={disabled}
                 onChange={(next) => onChange(items.map((old, j) => (j === i ? next : old)))}
               />
@@ -174,10 +254,11 @@ function Input({ id, field, value, disabled, onChange }: InputProps) {
             kind="ghost"
             size="sm"
             renderIcon={Add}
+            aria-label={`Add to ${title.toLowerCase()}`}
             disabled={disabled || items.length >= field.maxItems}
             onClick={() => onChange([...items, structuredClone(field.item.initial)])}
           >
-            Add to {title.toLowerCase()}
+            Add
           </Button>
         </Group>
       );
