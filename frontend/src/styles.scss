@@ -767,3 +767,44 @@ body,
     vertical-align: bottom;
   }
 }
+
+.compare-panes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  margin-top: 1rem;
+
+  figure {
+    margin: 0;
+    min-width: 0;
+  }
+
+  figcaption {
+    margin-bottom: 0.25rem;
+    font-size: 0.75rem;
+  }
+}
+
+.compare-canvas {
+  position: relative;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: 1px solid var(--cds-border-subtle-01);
+  background: var(--cds-background);
+}
+
+.compare-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  max-height: 6rem;
+  margin: 0.75rem 0;
+  overflow: auto;
+  font-size: 0.75rem;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+}

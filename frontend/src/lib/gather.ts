@@ -63,3 +63,14 @@ export function gatherSample(
     visible: shown === null ? null : shown.slice(0, k),
   };
 }
+
+/** x, y pairs in drawn order: the cell at `order[k]` comes `k`th. */
+export function reorder(coords: Float32Array, order: Uint32Array): Float32Array {
+  const out = new Float32Array(order.length * 2);
+  for (let k = 0; k < order.length; k++) {
+    const cell = order[k] as number;
+    out[2 * k] = coords[2 * cell] as number;
+    out[2 * k + 1] = coords[2 * cell + 1] as number;
+  }
+  return out;
+}

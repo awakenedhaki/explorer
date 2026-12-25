@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { continuousColours } from './continuous';
-import { gatherSample } from './gather';
+import { gatherSample, reorder } from './gather';
 
 describe('gatherSample', () => {
   const n = 6;
@@ -57,5 +57,14 @@ describe('gatherSample', () => {
     const got = gatherSample(colours, null, null, new Int32Array([1, 1]), new Float32Array(4));
     expect([...got.cells]).toEqual([1]);
     expect(got.positions.length).toBe(2);
+  });
+});
+
+describe('reorder', () => {
+  it('puts coordinates in drawn order', () => {
+    const coords = new Float32Array([0, 1, 2, 3, 4, 5]);
+    expect(reorder(coords, new Uint32Array([2, 0, 1]))).toEqual(
+      new Float32Array([4, 5, 0, 1, 2, 3]),
+    );
   });
 });

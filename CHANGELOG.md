@@ -18,6 +18,8 @@ All notable changes to this project are recorded here. The format follows
   variable genes, equal to scanpy's, with plots of both.
 - Principal components of the selected genes, equal to scanpy's, with the variance
   each explains, its leading genes and its correlation with cell quality.
+- A neighbour graph and two UMAPs of it, equal to scanpy's, with a window that
+  compares the two side by side.
 - `tessellum launch --workspace` chooses the folder analysis runs are kept in.
 
 ## [0.1.0] - 2026-12-24

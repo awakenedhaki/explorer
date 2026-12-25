@@ -2,10 +2,12 @@ import { useEffect, useState, type ComponentType } from 'react';
 
 import { fetchDiagnostic } from '../api/client';
 import { FeaturesReport } from './features/FeaturesReport';
+import { NeighboursReport } from './neighbours/NeighboursReport';
 import { NormaliseReport } from './normalise/NormaliseReport';
 import { PcaReport } from './pca/PcaReport';
 import { QcReport } from './qc/QcReport';
 import { MatchReport } from './sample_metadata/MatchReport';
+import { UmapReport } from './umap/UmapReport';
 
 /** How each step's diagnostic is drawn; a step without an entry shows flags only. */
 const CHARTS: Record<string, ComponentType<{ data: never }>> = {
@@ -14,6 +16,9 @@ const CHARTS: Record<string, ComponentType<{ data: never }>> = {
   normalise: NormaliseReport,
   features: FeaturesReport,
   pca: PcaReport,
+  neighbours: NeighboursReport,
+  umap_a: UmapReport,
+  umap_b: UmapReport,
 };
 
 /** The diagnostic of a finished step. Give it a new key when the step is run again. */

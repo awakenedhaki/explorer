@@ -345,6 +345,15 @@ Branch `p1b/07-umap`. Depends on P1B-06. Covers WF-F5.
 
 **Done when.** The same seed reproduces the embedding, and it appears in the embedding view.
 
+**As built (P1B-07).**
+
+- Instead of one `umap` step with a `label`, there are two steps, `umap_a` and `umap_b`. Each has its own settings, record and stale state, which the run store already gives every step; the outputs are `X_umap_a` and `X_umap_b`.
+- `start` is added: `spectral` (scanpy's default) or `pca`. The spectral start keeps √n vectors of n numbers, so it is refused above 50,000 cells when it does not fit the memory budget, and the message suggests `pca`.
+- Measured on the reference machine with default settings: the graph takes 42 s for 500,000 cells and 70 s for 1 million, within 3.0 GiB. UMAP takes 418 s and 5.1 GiB for 500,000 cells from `spectral`; from `pca`, 283 s and 1.3 GiB, and 592 s and 2.2 GiB for 1 million.
+- Graph and embedding equal direct scanpy calls, and the same seed gives identical positions on one machine, so no tolerance is needed. scanpy searches neighbours approximately above 8,192 cells.
+- The comparison is a window opened from either UMAP's report. It draws every cell, whatever the limit on points in the main views.
+- Records also list the versions of `numba`, `pynndescent` and `umap-learn`.
+
 ### P1B-08 Clustering (high-risk)
 
 Branch `p1b/08-clustering`. Depends on P1B-07 and P1B-02. Covers WF-F6, WF-N8.

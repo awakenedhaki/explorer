@@ -5,7 +5,7 @@ import { useView } from '../state/view';
 
 const number = new Intl.NumberFormat();
 
-function Swatch({ rgb }: { rgb: readonly number[] }) {
+export function Swatch({ rgb }: { rgb: readonly number[] }) {
   return <span className="swatch" style={{ background: `rgb(${rgb.join(',')})` }} aria-hidden />;
 }
 

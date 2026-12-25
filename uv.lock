@@ -4251,6 +4251,8 @@ dependencies = [
     { name = "pandas" },
     { name = "pillow" },
     { name = "platformdirs" },
+    { name = "scanpy", version = "1.12.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.13'" },
+    { name = "scanpy", version = "1.13.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.13'" },
     { name = "scipy" },
     { name = "shapely" },
     { name = "spatialdata" },
@@ -4275,8 +4277,6 @@ dev = [
     { name = "psutil" },
     { name = "pytest" },
     { name = "ruff" },
-    { name = "scanpy", version = "1.12.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.13'" },
-    { name = "scanpy", version = "1.13.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.13'" },
     { name = "scipy-stubs" },
     { name = "types-shapely" },
 ]
@@ -4294,6 +4294,7 @@ requires-dist = [
     { name = "pandas" },
     { name = "pillow", specifier = ">=11" },
     { name = "platformdirs" },
+    { name = "scanpy", specifier = ">=1.12" },
     { name = "scipy" },
     { name = "shapely", specifier = ">=2.1" },
     { name = "spatialdata" },
@@ -4315,7 +4316,6 @@ dev = [
     { name = "psutil" },
     { name = "pytest" },
     { name = "ruff" },
-    { name = "scanpy", specifier = ">=1.12" },
     { name = "scipy-stubs" },
     { name = "types-shapely", specifier = ">=2.2.0.20261122" },
 ]
