@@ -6,11 +6,13 @@ import { SidePanel } from './components/SidePanel';
 import { defaultColumn, defaultEmbedding } from './lib/outputs';
 import { useDataset } from './state/dataset';
 import { useSession } from './state/session';
+import { useImages } from './state/images';
 import { useView } from './state/view';
 import { useSpatial } from './state/spatial';
 import { useWorkflow } from './state/workflow';
 import { ControlsPanel } from './views/ControlsPanel';
 import { EmbeddingView } from './views/EmbeddingView';
+import { LandmarkTool } from './views/LandmarkTool';
 import { SpatialView } from './views/SpatialView';
 import { SummaryPanel } from './views/SummaryPanel';
 
@@ -32,6 +34,8 @@ export function App() {
   const dark = usePrefersDark();
   const { info, load } = useDataset();
   const checksum = info?.checksum;
+  const placing = useImages((s) => s.placing);
+  const run = useWorkflow((s) => s.run?.name);
   const [maximised, setMaximised] = useState<'embedding' | 'spatial' | null>(null);
   useEffect(() => {
     void load();
@@ -64,7 +68,11 @@ export function App() {
         <SidePanel title="Controls" side="left">
           <ControlsPanel />
         </SidePanel>
-        <main className={`views${maximised ? ` maximised-${maximised}` : ''}`} aria-label="Views">
+        <main
+          className={`views${placing ? ' placing' : maximised ? ` maximised-${maximised}` : ''}`}
+          aria-label="Views"
+        >
+          {placing && run !== undefined && <LandmarkTool placing={placing} run={run} />}
           <EmbeddingView
             maximised={maximised === 'embedding'}
             onMaximise={() => setMaximised(maximised === 'embedding' ? null : 'embedding')}

@@ -79,9 +79,41 @@ FeatureCollection. In QuPath, use **File > Export objects as GeoJSON** and tick
   ID of its own and keeps the name you typed in `name`, so choose `name` for its files.
 - **Coordinate system** says what the numbers in the file count. Use `global` if they
   are in the same units as the cell positions. If you drew on the tissue image that came
-  with the dataset, choose the pixels of that image. Outlines drawn on any other
-  image cannot be used yet.
+  with the dataset, choose the pixels of that image. For outlines drawn on another image,
+  first say where it lies, as described below.
 - **Sample** is needed if the dataset has several.
+
+### Place another image
+
+Regions are often drawn on another image of the tissue, such as an H&E slide made after
+the experiment. Under **Other images**, give the full path of its TIFF or OME-TIFF and
+choose **Add**. A copy is kept with the run. Then say where it lies, in one of two ways.
+
+**Place by landmarks.** The image opens beside the spatial view.
+
+1. Click a place you recognise in one view, then the same place in the other. Two pairs
+   are needed; use six or more, spread out to the edges of the tissue.
+2. Drag a landmark to adjust it, or use the arrow keys. **Delete** removes it.
+3. Turn on **Show it under the cells** to check the result, then choose **Save**.
+
+- **Off by** is how far each landmark is from where the fit puts it. **Without it** is how
+  far it is from where the other landmarks put it, and is the more honest number.
+- **Check pair** names a landmark that disagrees with the rest.
+- Slides are sometimes scanned face down. If the landmarks fit much better as a mirror
+  image, you are told so. This takes at least three pairs.
+- **Also stretch and shear** follows the landmarks more closely, and their mistakes too.
+  Use it only when the two images are truly out of proportion.
+- No choice here corrects tissue that is torn or folded.
+
+**Place by a matrix.** Choose a file with a 3 × 3 or 2 × 3 matrix, as CSV or JSON. For the
+alignment file that Xenium Explorer saves, set **Pixel size** to 0.2125 if your cells are in
+micrometres. Look at the image under the cells: if it is not there, choose **Invert**.
+
+You can use a matrix without its image: choose **Add only its matrix**. The regions can then
+be used, but you cannot check the placement by eye.
+
+Then choose the pixels of the image as the **Coordinate system** of its region file. If you
+place the image again later, the step is marked as out of date until you run it again.
 
 ### Draw regions
 

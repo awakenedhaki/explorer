@@ -362,3 +362,77 @@ export async function fetchImageName(sample: string): Promise<string | null> {
   if (image.data === undefined) fail(image.response, image.error);
   return image.data.source;
 }
+
+export type Transform = components['schemas']['Transform'];
+export type RunImageInfo = components['schemas']['RunImageInfo'];
+
+/** The images added to a run. */
+export async function fetchImages(run: string): Promise<RunImageInfo[]> {
+  const { data, error, response } = await api.GET('/api/runs/{run}/images', {
+    params: { path: { run } },
+  });
+  if (data === undefined) fail(response, error);
+  return data as RunImageInfo[]; // openapi-fetch widens tuples to number[]
+}
+
+/** Start copying an image, from a path on the backend's computer, into a run. */
+export async function startImage(run: string, path: string, name: string): Promise<JobStatus> {
+  const { data, error, response } = await api.POST('/api/runs/{run}/images', {
+    params: { path: { run } },
+    body: { path, name },
+  });
+  if (data === undefined) fail(response, error);
+  return data;
+}
+
+export async function fetchJob(id: string): Promise<JobStatus> {
+  const { data, error, response } = await api.GET('/api/jobs/{job_id}', {
+    params: { path: { job_id: id } },
+  });
+  if (data === undefined) fail(response, error);
+  return data;
+}
+
+/** Where the run's images lie. */
+export async function fetchTransforms(run: string): Promise<Transform[]> {
+  const { data, error, response } = await api.GET('/api/runs/{run}/transforms', {
+    params: { path: { run } },
+  });
+  if (data === undefined) fail(response, error);
+  return data as Transform[]; // openapi-fetch widens tuples to number[]
+}
+
+/** Save where an image lies, replacing what was saved before. */
+export async function putTransform(
+  run: string,
+  name: string,
+  body: components['schemas']['NewTransform'],
+): Promise<Transform> {
+  const { data, error, response } = await api.PUT('/api/runs/{run}/transforms/{name}', {
+    params: { path: { run, name } },
+    body,
+  });
+  if (data === undefined) fail(response, error);
+  return data as Transform; // openapi-fetch widens tuples to number[]
+}
+
+/** Read a matrix file; the backend checks it. */
+export async function parseMatrix(
+  name: string,
+  text: string,
+): Promise<components['schemas']['FromMatrix']> {
+  const { data, error, response } = await api.POST('/api/transforms/matrix', {
+    body: { name, text },
+  });
+  if (data === undefined) fail(response, error);
+  return data;
+}
+
+/** Fit a transform to landmarks, without saving it. */
+export async function fitLandmarks(
+  body: components['schemas']['FromLandmarks'],
+): Promise<components['schemas']['FitResult']> {
+  const { data, error, response } = await api.POST('/api/transforms/fit', { body });
+  if (data === undefined) fail(response, error);
+  return data;
+}

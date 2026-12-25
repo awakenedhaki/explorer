@@ -33,6 +33,12 @@ interface TestView {
   setCamera: (camera: { target: [number, number, number]; zoom: number }) => void;
 }
 
+interface TestImages {
+  camera: { target: [number, number, number]; zoom: number } | null;
+  transforms: { matrix: number[][] }[];
+  placing: { pairs: { image?: [number, number]; sample?: [number, number] }[] } | null;
+}
+
 interface TestSpatial {
   sample: string | null;
   info: { kind: string; radius: number; units: string; microns_per_unit: number | null } | null;
@@ -104,6 +110,7 @@ declare global {
       lod: () => TestLod;
       session: () => TestSession;
       summaries: () => TestSummaries;
+      images: () => TestImages;
       frames: () => number;
     };
   }

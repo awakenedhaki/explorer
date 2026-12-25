@@ -63,6 +63,8 @@ interface WorkflowState {
   uploadRegions: (file: File) => Promise<string>;
   start: (step: string) => Promise<void>;
   cancel: (step: string) => Promise<void>;
+  /** Read the open run again. */
+  refresh: () => Promise<void>;
   /** Do something, showing its error if it fails. */
   attempt: (action: () => Promise<unknown>) => Promise<void>;
 }
@@ -177,6 +179,7 @@ export const useWorkflow = create<WorkflowState>((set, get) => {
     memory: 4,
     error: null,
     attempt,
+    refresh,
 
     load: async () => {
       const steps = await fetchSteps();

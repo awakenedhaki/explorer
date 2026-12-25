@@ -248,17 +248,17 @@ body,
 }
 
 // Carbon sliders have a wide minimum; let them fit the controls panel.
-.view-controls .cds--slider-container {
+:is(.view-controls, .image-controls) .cds--slider-container {
   width: 100%;
 }
 
-.view-controls .cds--slider {
+:is(.view-controls, .image-controls) .cds--slider {
   flex: 1;
   min-width: 0;
   margin: 0 0.75rem;
 }
 
-.view-controls .cds--slider-text-input {
+:is(.view-controls, .image-controls) .cds--slider-text-input {
   width: 3.5rem;
 }
 
@@ -996,5 +996,104 @@ body,
 
   .cds--form-item {
     flex: 1;
+  }
+}
+
+.views.placing [data-pane='embedding'] {
+  display: none;
+}
+
+.landmarks {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  // Only the markers take the pointer; the view keeps the rest.
+  pointer-events: none;
+
+  g {
+    pointer-events: auto;
+    cursor: move;
+    touch-action: none;
+  }
+
+  circle,
+  path {
+    fill: none;
+    // Seen on any tissue: white over a dark edge.
+    stroke: #fff;
+    stroke-width: 2;
+    paint-order: stroke;
+    filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000);
+  }
+
+  .hit {
+    fill: transparent;
+    stroke: none;
+  }
+
+  .suspect circle:not(.hit),
+  .suspect path {
+    stroke: #f1c21b;
+  }
+
+  g:focus {
+    outline: none;
+  }
+
+  g:focus-visible .hit {
+    stroke: var(--cds-focus);
+    stroke-width: 3;
+  }
+
+  text {
+    fill: #fff;
+    stroke: #161616;
+    stroke-width: 3;
+    paint-order: stroke;
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+}
+
+.landmark-panel,
+.run-images {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.landmark-panel {
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+.landmark-table {
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+  text-align: start;
+
+  th,
+  td {
+    padding: 0.125rem 0.5rem 0.125rem 0;
+    vertical-align: middle;
+    text-align: start;
+    border-bottom: 1px solid var(--cds-border-subtle-01);
+  }
+
+  .suspect th {
+    box-shadow: inset 3px 0 var(--cds-support-warning);
+    padding-inline-start: 0.5rem;
+  }
+}
+
+.landmark-actions {
+  display: flex;
+  gap: 0.5rem;
+
+  .cds--btn {
+    min-width: 0;
+    padding-inline: 0.75rem 1.5rem;
   }
 }

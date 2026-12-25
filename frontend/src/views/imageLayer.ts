@@ -13,6 +13,7 @@ import { TileLayer, _Tileset2D as Tileset2D } from '@deck.gl/geo-layers';
 import { BitmapLayer } from '@deck.gl/layers';
 
 import { api } from '../api/client';
+import type { ShownImage } from '../lib/landmarks';
 import {
   imageBounds,
   levelFor,
@@ -84,11 +85,34 @@ function tilesetFor(info: ImageInfo): typeof Tileset2D {
   return ImageTileset;
 }
 
+function fetchTile(
+  info: ShownImage,
+  level: number,
+  col: number,
+  row: number,
+  signal?: AbortSignal,
+) {
+  const { run, source: name, sample } = info;
+  if (run === undefined) {
+    return api.GET('/api/images/{sample}/tiles/{level}/{col}/{row}', {
+      params: { path: { sample, level, col, row } },
+      parseAs: 'blob',
+      signal,
+    });
+  }
+  return api.GET('/api/runs/{run}/images/{name}/tiles/{level}/{col}/{row}', {
+    params: { path: { run, name, level, col, row } },
+    parseAs: 'blob',
+    signal,
+  });
+}
+
 /** The image layer for a sample; draw it before the points. */
-export function imageLayer(info: ImageInfo, opacity: number) {
+export function imageLayer(info: ShownImage, opacity: number) {
   const levels = info.levels.length;
   return new TileLayer<ImageBitmap | null>({
-    id: `image-${info.sample}`,
+    // A layer keeps its tiles, so an image placed elsewhere needs a new one.
+    id: info.run ? `image-${info.source}-${info.to_sample.join()}` : `image-${info.sample}`,
     TilesetClass: tilesetFor(info),
     // Without an extent, TileLayer hides everything below zoom 0, where a
     // whole tissue section usually sits.
@@ -97,11 +121,7 @@ export function imageLayer(info: ImageInfo, opacity: number) {
     opacity,
     getTileData: async ({ index, signal }) => {
       const level = levels - 1 - index.z;
-      const { data } = await api.GET('/api/images/{sample}/tiles/{level}/{col}/{row}', {
-        params: { path: { sample: info.sample, level, col: index.x, row: index.y } },
-        parseAs: 'blob',
-        signal,
-      });
+      const { data } = await fetchTile(info, level, index.x, index.y, signal);
       return data ? createImageBitmap(data as Blob) : null;
     },
     renderSubLayers: (props) => {

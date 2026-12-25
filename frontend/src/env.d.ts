@@ -1,4 +1,5 @@
 import type { useDataset } from './state/dataset';
+import type { useImages } from './state/images';
 import type { useLod } from './state/lod';
 import type { useSelection } from './state/selection';
 import type { useSession } from './state/session';
@@ -19,6 +20,7 @@ declare global {
       session: () => ReturnType<typeof useSession.getState>;
       summaries: () => ReturnType<typeof useSummaries.getState>;
       workflow: () => ReturnType<typeof useWorkflow.getState>;
+      images: () => ReturnType<typeof useImages.getState>;
       frames: () => number;
     };
   }

@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { takeTokenFromUrl } from './api/token';
 import { App } from './App';
 import { useDataset } from './state/dataset';
+import { useImages } from './state/images';
 import { useLod } from './state/lod';
 import { useSelection } from './state/selection';
 import { useSession } from './state/session';
@@ -27,6 +28,7 @@ if (import.meta.env.MODE === 'e2e') {
     session: () => useSession.getState(),
     summaries: () => useSummaries.getState(),
     workflow: () => useWorkflow.getState(),
+    images: () => useImages.getState(),
     frames: () => frameCounter.count,
   };
 }

@@ -26,7 +26,7 @@ const choose = async (page: Page, id: string, option: string) => {
 };
 const upload = (page: Page, name: string, text: string) =>
   page
-    .locator('.workflow-panel input[type=file]')
+    .locator('.param-form input[type=file]')
     .setInputFiles({ name, mimeType: 'text/csv', buffer: Buffer.from(text) });
 
 test('a sample table is joined, reported and shown', async ({ page }) => {

@@ -52,7 +52,7 @@ const accessible = async (page: Page) => {
 test('a tissue microarray gets its cores and their metadata', async ({ page }) => {
   await start(page, 'cores');
   await page.getByRole('button', { name: 'Add to region files' }).click();
-  const files = page.locator('.workflow-panel input[type=file]');
+  const files = page.locator('.param-form input[type=file]');
   await files.first().setInputFiles({
     name: 'bad.geojson',
     mimeType: 'application/json',
@@ -175,7 +175,7 @@ test('a drawn region is exported, and imported unchanged', async ({ page }, info
   await page.getByRole('button', { name: 'Delete region tumour' }).click();
   await page.getByRole('button', { name: 'Add to region files' }).click();
   await page
-    .locator('.workflow-panel input[type=file]')
+    .locator('.param-form input[type=file]')
     .first()
     .setInputFiles({
       name: 'tumour.geojson',

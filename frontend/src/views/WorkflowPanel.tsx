@@ -13,6 +13,7 @@ import { useMemo, useState } from 'react';
 import type { StepInfo, StepState } from '../api/client';
 import { JobProgress } from '../components/JobProgress';
 import { ParamForm, type Choices } from '../components/ParamForm';
+import { RunImages } from '../components/RunImages';
 import { StepDiagnostic } from '../diagnostics/StepDiagnostic';
 import { encodeCells } from '../lib/bitmask';
 import { formFields } from '../lib/schema';
@@ -127,6 +128,7 @@ function StepBody({ info, state, busy }: { info: StepInfo; state: StepState; bus
           step again.
         </p>
       )}
+      {info.name === 'regions' && <RunImages id={`${id}-images`} />}
       <ParamForm
         id={id}
         fields={fields}
