@@ -25,6 +25,7 @@ from tessellum.server.routes import (
     genes,
     images,
     meta,
+    regions,
     select,
     session,
     summaries,
@@ -86,6 +87,7 @@ def create_app(
     secured = [Depends(require_token)]
     routers = (
         meta.router,
+        regions.router,
         cells.router,
         genes.router,
         images.router,

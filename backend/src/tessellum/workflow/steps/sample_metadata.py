@@ -135,7 +135,7 @@ def _run(context: StepContext, params: SampleMetadataParams) -> None:
 def _assign(
     context: StepContext, spec: CellTable, joins: list[dict[str, Any]]
 ) -> CellKeys:
-    table = _table(context.run, spec.file, "cell", spec.key, spec.sample_column)
+    table = read_columns(context.run, spec.file, "cell", spec.key, spec.sample_column)
     samples = typed(table[spec.sample_column], text=True)
     assert isinstance(samples, pd.Categorical)
     if len(samples.categories) > MAX_CATEGORIES:
@@ -143,7 +143,7 @@ def _assign(
             f"{spec.file}: {spec.sample_column!r} has {len(samples.categories):,} "
             f"different values; a column of samples has at most {MAX_CATEGORIES:,}"
         )
-    rows = _match(cell_keys(context, spec.dataset_key), table, spec, "cells", joins)
+    rows = match_rows(cell_keys(context, spec.dataset_key), table, spec, "cells", joins)
     codes = _take(np.asarray(samples.codes), rows)
     labels = [str(label) for label in samples.categories]
     context.out.obs(spec.sample_column, _named(codes, labels))
@@ -156,22 +156,53 @@ def _describe(
     samples: CellKeys,
     joins: list[dict[str, Any]],
 ) -> np.ndarray:
-    table = _table(context.run, spec.file, "sample", spec.key, *spec.name_columns)
-    rows = _match(samples, table, spec, "samples", joins)
-    for name in table.columns.drop(spec.key):
-        values = typed(table[name], text=name in spec.name_columns)
+    table = read_columns(context.run, spec.file, "sample", spec.key, *spec.name_columns)
+    rows = match_rows(samples, table, spec, "samples", joins)
+    write_columns(context, table.drop(columns=spec.key), spec.name_columns, rows)
+    found = np.zeros(len(samples.labels), bool)
+    found[samples.codes[rows >= 0]] = True
+    return found
+
+
+def write_columns(
+    context: StepContext, table: pd.DataFrame, names: list[str], rows: np.ndarray
+) -> None:
+    """Write a table's columns as cell columns.
+
+    Args:
+        context: The running step.
+        table: The table, as text.
+        names: Columns whose numbers are names.
+        rows: The table row of each cell; -1 for none, whose values are missing.
+    """
+    for name in table.columns:
+        values = typed(table[name], text=name in names)
         if isinstance(values, pd.Categorical):
             codes = _take(np.asarray(values.codes), rows)
             labels = [str(label) for label in values.categories]
             context.out.obs(name, _named(codes, labels))
         else:
             context.out.obs(name, np.where(rows >= 0, values[rows], np.nan))
-    found = np.zeros(len(samples.labels), bool)
-    found[samples.codes[rows >= 0]] = True
-    return found
 
 
-def _table(run: AnalysisRun, file: str, field: str, *columns: str) -> pd.DataFrame:
+def read_columns(
+    run: AnalysisRun, file: str, field: str, *columns: str
+) -> pd.DataFrame:
+    """Read a table kept with the run, which must have some columns.
+
+    Args:
+        run: The run.
+        file: The table's name.
+        field: What the table is for, for messages.
+        *columns: Columns it must have.
+
+    Returns:
+        The table, as text.
+
+    Raises:
+        KeyError: If the run has no such table.
+        ValueError: If nothing was chosen, or a column is missing.
+    """
     if not file:
         raise ValueError(f"{field} table: choose a file")
     table = read_table(run.table(file))
@@ -247,14 +278,28 @@ def cell_groups(context: StepContext, column: str | None) -> CellKeys:
     return CellKeys(codes, [names[i] for i in present])
 
 
-def _match(
+def match_rows(
     keys: CellKeys,
     table: pd.DataFrame,
     spec: CellTable | SampleTable,
     kind: str,
     joins: list[dict[str, Any]],
 ) -> np.ndarray:
-    """Return the table row of each cell, -1 for none, and report the match."""
+    """Find the table row of each cell, or of anything else with a key.
+
+    Args:
+        keys: The keys to look for.
+        table: The table, as text.
+        spec: Its file and key column, and how to compare.
+        kind: What the table describes, for the report.
+        joins: The report; one entry is added.
+
+    Returns:
+        The row of each key, -1 for none.
+
+    Raises:
+        ValueError: If a key is on several rows, or none matches.
+    """
     if not keys.labels:
         raise ValueError(f"cell column {spec.dataset_key!r} is empty")
     wanted = _normalised(table[spec.key], spec.ignore_case)

@@ -14,6 +14,8 @@ from tessellum.workflow import pvalues as pv
 from tessellum.workflow.matrix import block_size, passing, passing_blocks
 from tessellum.workflow.run import AnalysisRun
 from tessellum.workflow.step import DiagnosticSet, Flag, Step, StepContext, StepParams
+from tessellum.workflow.steps.regions import AMBIGUOUS
+from tessellum.workflow.steps.regions import COLUMN as REGION
 from tessellum.workflow.steps.sample_metadata import CELL_COLUMN, CellKeys, cell_keys
 
 NAME = "de"
@@ -274,7 +276,10 @@ def _samples(
     excluded = _unmatched(context, params.sample_column)
     if not params.exclude_unmatched:
         excluded = []
-    lost = [i for i, name in enumerate(sample.labels) if name in set(excluded)]
+    out = set(excluded)
+    if params.sample_column in (REGION, f"{REGION} (regions)"):
+        out.add(AMBIGUOUS)  # cells of two regions are not a sample
+    lost = [i for i, name in enumerate(sample.labels) if name in out]
     used = passes & (sample.codes >= 0) & ~np.isin(sample.codes, lost)
     # A sample is one replicate of one condition.
     pairs = _pairs(sample.codes, condition.codes, used & (condition.codes >= 0))

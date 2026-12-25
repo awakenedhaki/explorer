@@ -14,6 +14,7 @@ from tessellum.workflow.steps.neighbours import NEIGHBOURS
 from tessellum.workflow.steps.normalise import NORMALISE
 from tessellum.workflow.steps.pca import PCA
 from tessellum.workflow.steps.qc import QC
+from tessellum.workflow.steps.regions import REGIONS
 from tessellum.workflow.steps.sample_metadata import SAMPLE_METADATA
 from tessellum.workflow.steps.umap import UMAPS
 
@@ -21,6 +22,7 @@ TEST_STEPS_VARIABLE = "TESSELLUM_TEST_STEPS"
 
 STEPS: tuple[Step, ...] = (
     SAMPLE_METADATA,
+    REGIONS,
     QC,
     NORMALISE,
     FEATURES,

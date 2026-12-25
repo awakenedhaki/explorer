@@ -23,6 +23,7 @@ from tessellum.data.dataset import open_dataset
 from tessellum.session import CellSet, encode_mask
 from tessellum.workflow import execute, registry
 from tessellum.workflow import run as runs
+from tessellum.workflow.geojson import parse_features
 from tessellum.workflow.run import AnalysisRun, StepRecord
 from tessellum.workflow.step import MEMORY_BUDGET
 from tessellum.workflow.steps.clustering import ClusteringParams
@@ -38,6 +39,12 @@ from tessellum.workflow.steps.neighbours import NeighboursParams
 from tessellum.workflow.steps.normalise import NormaliseParams
 from tessellum.workflow.steps.pca import PcaParams
 from tessellum.workflow.steps.qc import Bounds, GeneList, QcParams
+from tessellum.workflow.steps.regions import (
+    DrawnRegion,
+    RegionFile,
+    RegionsParams,
+    RegionTable,
+)
 from tessellum.workflow.steps.sample_metadata import (
     CellTable,
     SampleMetadataParams,
@@ -52,6 +59,7 @@ __all__ = [
     "CellTable",
     "ClusteringParams",
     "DeParams",
+    "DrawnRegion",
     "FeaturesParams",
     "GeneList",
     "GroupLabels",
@@ -63,8 +71,12 @@ __all__ = [
     "NormaliseParams",
     "PcaParams",
     "QcParams",
+    "RegionFile",
+    "RegionTable",
+    "RegionsParams",
     "SampleTable",
     "UmapParams",
+    "add_regions",
     "add_table",
     "cell_set",
     "clustering",
@@ -80,6 +92,7 @@ __all__ = [
     "open_run",
     "pca",
     "qc",
+    "regions",
     "run_step",
     "sample_metadata",
     "umap",
@@ -189,6 +202,44 @@ def add_table(run: AnalysisRun, path: str | Path) -> str:
     text = path.read_bytes().decode("utf-8", errors="replace")
     check_table(text, path.name)
     return run.save_table(path.name, text).name
+
+
+def add_regions(run: AnalysisRun, path: str | Path) -> str:
+    """Copy a file of regions into a run, so that the run stays complete.
+
+    Args:
+        run: The run.
+        path: A GeoJSON FeatureCollection, UTF-8.
+
+    Returns:
+        The name the regions step refers to it by.
+
+    Raises:
+        FileExistsError: If the run has a different file of that name.
+        ValueError: If it is not a FeatureCollection.
+    """
+    path = Path(path)
+    text = path.read_bytes().decode("utf-8", errors="replace")
+    parse_features(text, path.name)
+    return run.save_regions(path.name, text).name
+
+
+def regions(run: AnalysisRun, params: RegionsParams) -> StepRecord:
+    """Give each cell the region it lies in, and what is known about it.
+
+    Args:
+        run: The run.
+        params: Region files, drawn regions and a region table.
+
+    Returns:
+        The step's record.
+
+    Raises:
+        KeyError: If a file does not exist.
+        ValueError: If an ID is missing or repeated, or a coordinate system
+            has no transform.
+    """
+    return run_step(run, "regions", params.model_dump())
 
 
 def sample_metadata(
