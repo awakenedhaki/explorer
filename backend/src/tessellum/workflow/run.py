@@ -36,7 +36,7 @@ logger = logging.getLogger(__name__)
 
 SCHEMA_VERSION = 1
 SUFFIX = ".analysis.zarr"
-PACKAGES = ("numpy", "scipy", "scanpy", "anndata", "python-igraph", "pydeseq2")
+PACKAGES = ("numpy", "scipy", "scanpy", "anndata", "igraph", "pydeseq2")
 """Packages whose versions every record holds, beside this one's."""
 
 StepStatus = Literal["not run", "done", "stale"]

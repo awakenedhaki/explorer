@@ -95,6 +95,8 @@ def test_the_record_is_complete(dataset: Dataset, run: AnalysisRun) -> None:
     assert record.versions["tessellum"] == __version__
     assert set(record.versions) == {"tessellum", *PACKAGES}
     assert record.versions["numpy"] == np.__version__
+    installed = ("numpy", "scipy", "scanpy", "anndata", "igraph")
+    assert all(record.versions[name] for name in installed)
     assert record.started <= record.finished
     assert record.started.tzinfo is not None
     assert [flag.code for flag in record.flags] == ["noop"]

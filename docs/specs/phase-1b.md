@@ -136,6 +136,7 @@ Part 1:
 - A step cannot start on a missing or stale input.
 - A step interrupted while replacing its outputs gets its previous ones back when the run is next opened.
 - `noop` is available only when `TESSELLUM_TEST_STEPS` is set.
+- Records name `igraph`, not `python-igraph`: the package was renamed, and the old name is no longer installed with it.
 
 Part 2:
 
