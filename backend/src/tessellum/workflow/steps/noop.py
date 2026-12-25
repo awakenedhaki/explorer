@@ -15,7 +15,7 @@ from tessellum.workflow.step import DiagnosticSet, Flag, Step, StepContext, Step
 TICKS = 20
 
 
-class NoopParams(StepParams):
+class NoopParams(StepParams, frozen=True):
     """Parameters of the test step."""
 
     seconds: float = Field(0.0, ge=0, le=600, description="How long to take.")
