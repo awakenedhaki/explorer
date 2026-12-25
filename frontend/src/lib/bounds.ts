@@ -23,6 +23,22 @@ export function boundsOf(coords: Float32Array): Bounds {
   return { minX, maxX, minY, maxY };
 }
 
+/**
+ * Visibility with points that have no position hidden too. A workflow step
+ * gives no position to the cells it left out; other views still show them.
+ */
+export function placed(positions: Float32Array | null, visible: Float32Array | null) {
+  if (positions === null) return visible;
+  let shown = visible;
+  for (let k = 0; k < positions.length / 2; k++) {
+    if (!Number.isNaN(positions[2 * k]) && !Number.isNaN(positions[2 * k + 1])) continue;
+    if (shown === visible)
+      shown = visible?.slice() ?? new Float32Array(positions.length / 2).fill(1);
+    (shown as Float32Array)[k] = 0;
+  }
+  return shown;
+}
+
 /** Orthographic view state that shows the bounds with a 5% margin each side. */
 export function fitBounds(
   { minX, maxX, minY, maxY }: Bounds,

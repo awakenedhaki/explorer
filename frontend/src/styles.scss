@@ -518,6 +518,12 @@ body,
   display: flex;
   align-items: center;
   justify-content: space-between;
+
+  // Carbon makes a shortened tag a button, which may not sit inside another.
+  .cds--tag {
+    flex-shrink: 0;
+    max-inline-size: none;
+  }
 }
 
 .workflow-stale {
@@ -739,4 +745,25 @@ body,
   min-height: 2.5em;
   margin: 0.25rem 0;
   font-size: 0.75rem;
+}
+
+.loadings {
+  .gene {
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+
+  th {
+    text-align: left;
+  }
+}
+
+.correlations {
+  border-collapse: separate;
+  border-spacing: 1px;
+
+  th {
+    font-weight: 400;
+    vertical-align: bottom;
+  }
 }

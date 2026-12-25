@@ -16,6 +16,8 @@ All notable changes to this project are recorded here. The format follows
   cell, thresholds per sample, and a report of which cells fail and why.
 - Normalisation by library size or Pearson residuals, and selection of the most
   variable genes, equal to scanpy's, with plots of both.
+- Principal components of the selected genes, equal to scanpy's, with the variance
+  each explains, its leading genes and its correlation with cell quality.
 - `tessellum launch --workspace` chooses the folder analysis runs are kept in.
 
 ## [0.1.0] - 2026-12-24
