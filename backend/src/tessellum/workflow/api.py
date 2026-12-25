@@ -25,6 +25,7 @@ from tessellum.workflow import execute, registry
 from tessellum.workflow import run as runs
 from tessellum.workflow.run import AnalysisRun, StepRecord
 from tessellum.workflow.step import MEMORY_BUDGET
+from tessellum.workflow.steps.clustering import ClusteringParams
 from tessellum.workflow.steps.features import FeaturesParams
 from tessellum.workflow.steps.neighbours import NeighboursParams
 from tessellum.workflow.steps.normalise import NormaliseParams
@@ -42,6 +43,7 @@ __all__ = [
     "Bounds",
     "CellSet",
     "CellTable",
+    "ClusteringParams",
     "FeaturesParams",
     "GeneList",
     "NeighboursParams",
@@ -52,6 +54,7 @@ __all__ = [
     "UmapParams",
     "add_table",
     "cell_set",
+    "clustering",
     "create_run",
     "features",
     "neighbours",
@@ -305,6 +308,27 @@ def umap(
     """
     params = params or UmapParams()
     return run_step(run, f"umap_{label}", params.model_dump(), seed=seed)
+
+
+def clustering(
+    run: AnalysisRun, params: ClusteringParams | None = None, *, seed: int = 0
+) -> StepRecord:
+    """Group cells by the neighbour graph, at several resolutions.
+
+    Args:
+        run: The run, with the neighbour graph computed.
+        params: Options; the defaults when None.
+        seed: Seed of the search for clusters; it is recorded.
+
+    Returns:
+        The step's record.
+
+    Raises:
+        KeyError: If there is no such sample column.
+        ValueError: If an earlier step is missing or out of date.
+    """
+    params = params or ClusteringParams()
+    return run_step(run, "clustering", params.model_dump(), seed=seed)
 
 
 def cell_set(run: AnalysisRun, name: str, cells: np.ndarray) -> CellSet:

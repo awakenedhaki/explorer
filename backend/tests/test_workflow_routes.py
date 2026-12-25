@@ -61,6 +61,7 @@ def test_the_step_list_describes_the_form(client: TestClient) -> None:
         "neighbours",
         "umap_a",
         "umap_b",
+        "clustering",
     ]
     assert steps["noop"]["depends_on"] == []
     assert steps["noop"]["random"]
