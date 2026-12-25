@@ -442,6 +442,14 @@ Branch `p1b/10-cell-identification`. Depends on P1B-09. Covers WF-F8, WF-F9, WF-
 
 **Done when.** Predictions equal direct CellTypist calls, and no network use happens without consent.
 
+**As built (P1B-10), manual labels.** `labels_celltypist` is not built: the brief still has to say whether it is wanted.
+
+- The column and its labels are one parameter, because group 3 of one clustering is not group 3 of another. Choosing another column starts without labels.
+- The step reads only passing cells. Cells without a label are missing in `cell_label`, and a flag counts them.
+- A change is recorded when the step is run, not at each keystroke. The history is copied from the step's previous outputs, so it lasts as long as the run.
+- The step keeps a hash of the cells behind each label. When a clustering is run again and a label stays on a group with other cells, that is recorded as a change, and the flag `groups_changed` (warning) names the group.
+- The marker step also lists the top genes by group, for the label table.
+
 ## Steps P1B-11 to P1B-15: differential expression, regions, registration, export, release
 
 ### P1B-11 Pseudobulk differential expression (high-risk)

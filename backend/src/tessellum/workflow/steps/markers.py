@@ -179,12 +179,14 @@ def _measure(
 
 def _top(score: np.ndarray, stats: fx.GroupStats, names: list[str]) -> dict[str, Any]:
     """Return each group's genes with the highest mean AUC, in every group."""
-    chosen: list[int] = []
-    for row in score:
-        best = np.argsort(-row, kind="stable")[:TOP_GENES]
-        # At 0.5 or less, a gene does not mark the group.
-        chosen += [int(i) for i in best if row[i] > 0.5 and i not in chosen]
+    order = [np.argsort(-row, kind="stable")[:TOP_GENES] for row in score]
+    # At 0.5 or less, a gene does not mark the group.
+    best = [
+        [int(i) for i in o if row[i] > 0.5] for o, row in zip(order, score, strict=True)
+    ]
+    chosen = list(dict.fromkeys(i for genes in best for i in genes))
     return {
+        "by_group": [[names[i] for i in genes] for genes in best],
         "genes": [names[i] for i in chosen],
         "mean": stats.mean[:, chosen].tolist(),
         "fraction": stats.fraction[:, chosen].tolist(),
