@@ -86,7 +86,7 @@ test('a step runs, shows progress, cancels and runs again', async ({ page }) => 
 
   await page.getByLabel('Seconds').fill('0');
   await choose(page, '#step-noop-groups', '3');
-  await page.getByLabel('Random seed').fill('5');
+  await page.locator('#step-noop-seed').fill('5');
   await page.getByRole('button', { name: 'Run', exact: true }).click();
   await expect(step(page)).toContainText('done', { timeout: 20_000 });
   await expect(page.getByText('This step only tests the app.')).toBeVisible();
@@ -117,7 +117,7 @@ test('outputs appear in the pickers, and follow a rerun', async ({ page }) => {
   await step(page).click();
   // The form shows what the step last ran with.
   await expect(page.locator('#step-noop-groups')).toContainText('3');
-  await expect(page.getByLabel('Random seed')).toHaveValue('5');
+  await expect(page.locator('#step-noop-seed')).toHaveValue('5');
 
   await page.getByRole('tab', { name: 'View' }).click();
   await choose(page, '#colour-by', 'noop_group');

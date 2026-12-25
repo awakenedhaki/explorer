@@ -36,7 +36,7 @@ test('a sample table is joined, reported and shown', async ({ page }) => {
   await page.getByLabel('New run').fill('first');
   await page.getByRole('button', { name: 'Create' }).click();
   await page.getByRole('button', { name: /^Sample metadata/ }).click();
-  await expect(page.getByLabel('Random seed')).toHaveCount(0);
+  await expect(page.locator('#step-sample_metadata-seed')).toHaveCount(0);
   await page.getByText('Use sample table').click();
 
   // A table that is not one is refused when it is added.

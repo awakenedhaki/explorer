@@ -175,6 +175,36 @@ The first two components appear in the embedding view as `X_pca`. Cells that
 failed quality control have no position there, so they are not drawn; the spatial
 view still shows them.
 
+## Neighbour graph
+
+This step links each cell to the 15 cells most like it, comparing them by the
+first 30 principal components. UMAP and clustering both start from this graph.
+
+- **Components to use**: the plot of variance explained in the previous step shows
+  where more add little.
+- **Neighbours**: fewer show finer detail; more show broader structure.
+
+## UMAP
+
+UMAP places cells in two dimensions so that linked cells are close. There are two
+UMAP steps, **A** and **B**, so that you can try two settings on the same graph.
+Run both, then press **Compare A and B** to see them side by side in the same
+colours. The results appear in the embedding view as `X_umap_a` and `X_umap_b`.
+
+- **Minimum distance**: lower values draw tighter groups.
+- **Spread**: how far apart cells are drawn overall.
+- **Start from**: *spectral* is scanpy's default. For many cells it needs a lot of
+  memory: about 5 GB for 500,000 cells and 9 GB for a million. *pca* starts from
+  the first two principal components instead, needs about 2 GB for a million cells,
+  and is faster. The step tells you if *spectral* does not fit.
+
+Distances between groups in a UMAP are not meaningful, nor are the sizes of
+groups. If a pattern shows in only one of the two settings, do not rely on it.
+
+The same random seed gives the same picture on the same computer. It can differ
+slightly on another computer, or with other versions of the packages, which each
+record lists.
+
 ## From Python
 
 The same steps, with the same records:
@@ -200,4 +230,8 @@ run.mask("features", "highly_variable", "var")
 api.pca(run, api.PcaParams(n_comps=50))
 run.embedding("pca", "X_pca")  # a row per cell; NaN for cells that failed
 run.array("pca", "loadings")  # a row per gene in run.array("pca", "genes")
+
+api.neighbours(run, api.NeighboursParams(n_pcs=30, n_neighbors=15), seed=0)
+api.umap(run, api.UmapParams(min_dist=0.5), label="a", seed=0)
+api.umap(run, api.UmapParams(min_dist=0.1), label="b", seed=0)
 ```

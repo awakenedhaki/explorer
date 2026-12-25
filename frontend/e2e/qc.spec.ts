@@ -172,3 +172,44 @@ test('components are computed, explained and shown', async ({ page }) => {
   await report.scrollIntoViewIfNeeded();
   await page.screenshot({ path: 'test-results/pca.png' });
 });
+
+test('neighbours are linked, and two UMAPs compared', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto(`${server.url}/?token=${TOKEN}`);
+  await page.getByRole('tab', { name: 'Workflow' }).click();
+  await choose(page, '#run-picker', 'first');
+
+  const graph = page.getByRole('button', { name: /^Neighbour graph/ });
+  await graph.click();
+  await page.getByLabel('Components to use').fill('10');
+  await page.getByRole('button', { name: 'Run', exact: true }).click();
+  await expect(page.getByTestId('neighbours-report')).toContainText('links between', {
+    timeout: 60_000,
+  });
+  await graph.click();
+
+  const first = page.getByRole('button', { name: /^UMAP A/ });
+  await first.click();
+  await page.getByRole('button', { name: 'Run', exact: true }).click();
+  await expect(page.getByTestId('umap-report')).toContainText('Run both', { timeout: 60_000 });
+  await expect(page.locator('.workflow-step:visible')).toContainText('are not meaningful');
+  await first.click();
+
+  await page.getByRole('button', { name: /^UMAP B/ }).click();
+  await page.locator('#step-umap_b-min_dist').fill('0.1');
+  await page.getByRole('button', { name: 'Run', exact: true }).click();
+  await page.getByRole('button', { name: 'Compare A and B' }).click({ timeout: 60_000 });
+  const window = page.getByTestId('compare-umaps');
+  await expect(window.getByTestId('compare-umap_a')).toContainText('minimum distance 0.5');
+  await expect(window.getByTestId('compare-umap_b')).toContainText('minimum distance 0.1');
+  await expect(window.locator('[data-drawn="true"]')).toHaveCount(2);
+  await choose(page, '#compare-colour-by', 'cluster');
+  await expect(window.getByRole('list', { name: 'Categories of cluster' })).toBeVisible();
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+  const { violations } = await new AxeBuilder({ page }).include('.compare-umaps').analyze();
+  expect(violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
+  await page.screenshot({ path: 'test-results/umap.png' });
+  await window.getByRole('button', { name: 'Close' }).click();
+  await expect(window).toBeHidden();
+});
