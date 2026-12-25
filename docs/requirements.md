@@ -455,7 +455,7 @@ The first four should be settled before step P1-01, because they change the scaf
 
 - [x] **Name.** What are the project and package called? `tessellum`, provisional; it is not published on PyPI (owner, 2026-12-24).
 - [ ] **Licence.** Decided: GPL-3.0-or-later, because the Leiden and Louvain libraries are GPL-licensed. Say so if you meant a permissive licence such as MIT.
-- [ ] **Workflow limits.** Do you accept the three limits written into Phase 1B: effect sizes only for cluster markers, pseudobulk only for differential expression, and no test for a condition with one sample?
+- [x] **Workflow limits.** Accepted, all three (owner, 2026-12-24). Do you accept the three limits written into Phase 1B: effect sizes only for cluster markers, pseudobulk only for differential expression, and no test for a condition with one sample?
 - [ ] **Design system.** Keep Carbon, which suits a dense analysis tool, or choose another?
 - [x] **Reference laptop.** Decided: the owner's MacBook Pro (Apple M1 Pro, 16 GB). Which machine will run the benchmarks, and does 16 GB with integrated graphics match it? Needed by P1-02.
 - [ ] **Spatial platforms.** Are Visium, Visium HD and Xenium the right first three, or should CosMx or MERSCOPE replace one? Needed by P1-04.

@@ -138,6 +138,15 @@ Branch `p1b/02-r-reference-outputs`. Depends on P1-02. Covers WF-N2, WF-N3. Need
 
 **Done when.** You have run the R script, checked the outputs look sensible, and committed them with the session information.
 
+As built (P1B-02):
+
+- Run with R 4.6.2, scran 1.42.0, bluster 1.24.1 and igraph 2.3.4. The packages and their cache live in `benchmarks/r_reference/renv`, not in the user's R library.
+- Clusters are Leiden at resolution 2, giving 13 from the fixture's 8 planted groups. The planted groups are perfectly separated, so they would give a purity of 1 everywhere.
+- Labels, coordinates and graph are committed in `inputs/`, because they can differ between platforms. The counts and log-normalised matrices are not: they follow from the fixture, and `reference.py` makes the latter with the same function.
+- `scoreMarkers` runs with `full.stats = TRUE`, which only adds the pairwise effects. They are written for every tenth gene; the summaries cover every gene.
+- Recomputed in Python from the documented definitions, Cohen's d, purity and modularity agree to about 9 digits and the AUC to 2e-6. Cohen's d is 0, not missing, when a gene has no spread in either cluster.
+- scran marks its helper functions as deprecated in favour of `scrapper`. The pinned versions keep these references reproducible.
+
 ### P1B-03 Sample metadata
 
 Branch `p1b/03-sample-metadata`. Depends on P1B-01. Covers WF-F15.

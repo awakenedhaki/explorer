@@ -1,0 +1,17 @@
+{
+  "parameters": {
+    "target_sum": 10000.0,
+    "n_top_genes": 500,
+    "n_comps": 15,
+    "n_neighbors": 15,
+    "resolution": 2.0,
+    "seed": 0
+  },
+  "versions": {
+    "scanpy": "1.12.6",
+    "igraph": "1.0.0",
+    "umap-learn": "0.6.0",
+    "numpy": "2.5.5",
+    "scikit-learn": "1.9.1"
+  }
+}

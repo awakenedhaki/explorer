@@ -52,6 +52,8 @@ dev = [
     "scipy-stubs",
     "ruff",
     "types-shapely>=2.2.0.20261122",
+    "scanpy>=1.12",
+    "igraph>=1.0.0",
 ]
 docs = [
     "mkdocs-material>=9.7",
