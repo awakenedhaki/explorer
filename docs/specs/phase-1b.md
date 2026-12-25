@@ -283,6 +283,18 @@ Branch `p1b/05-normalisation-features`. Depends on P1B-04. Covers WF-F2, WF-F3, 
 
 **Done when.** Results equal scanpy, and memory stays bounded on the large fixture.
 
+As built (P1B-05), in two parts, backend then interface:
+
+- Totals are over passing genes, as scanpy gives after filtering. The counts layer is the one quality control used.
+- A zero count's residual depends only on its gene's and cell's totals, so cells with the same total are summed together and one pass over the stored counts corrects the sums. Residual variances are exact and residuals are never held.
+- Feature selection has its own `theta` and `clip`, since it can rank by residuals whichever method feeds PCA.
+- With batches and no `clip`, scanpy limits residuals by the size of the first batch, in alphabetical order, for every batch. This does the same, to give the same genes; set `clip` to choose otherwise.
+- `seurat` can select a few more genes than asked when scores tie, as scanpy does. Cells without a batch are a batch of their own. A batch with one passing cell is refused.
+- The feature plot shows the score genes are ranked by, normalised dispersion or residual variance, against mean expression.
+- Quality control also records which genes are mitochondrial and ribosomal, for the flag.
+- A flag (warning) counts passing cells without counts. Another (info) says when fewer genes than asked could be selected.
+- On one million cells (2 billion values), peak memory is 2.3 GiB for either step. Normalisation takes 62 s, or 151 s with residuals; feature selection takes 92 s, or 143 s with residuals and six batches.
+
 ## Steps P1B-06 to P1B-10: PCA, UMAP, clustering, markers, identification
 
 ### P1B-06 PCA

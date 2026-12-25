@@ -19,6 +19,7 @@ NAME = "sample_metadata"
 EXAMPLES = 20
 """Unmatched keys listed in the diagnostic; all are counted."""
 
+NO_SAMPLE = "(no sample)"
 TABLE: JsonDict = {"widget": "table"}
 TABLE_COLUMN: JsonDict = {"widget": "table-column"}
 CELL_COLUMN: JsonDict = {"widget": "cell-column"}
@@ -212,6 +213,38 @@ def cell_keys(context: StepContext, column: str | None) -> CellKeys:
         raise ValueError(f"cell column {column!r} holds measurements, not identifiers")
     codes, numbers = pd.factorize(found.values)  # NaN gets code -1
     return CellKeys(codes, [str(int(number)) for number in numbers])
+
+
+def cell_groups(context: StepContext, column: str | None) -> CellKeys:
+    """Return the sample, or other group, of each cell.
+
+    Args:
+        context: The running step.
+        column: Cell column; None for one group of all cells.
+
+    Returns:
+        A code for every cell. Cells without a value are a group of their own,
+        and a category without cells is left out.
+
+    Raises:
+        KeyError: If there is no such column.
+        ValueError: If the column holds measurements or too many groups.
+    """
+    if column is None:
+        return CellKeys(np.zeros(context.dataset.n_obs, np.int64), ["All cells"])
+    keys = cell_keys(context, column)
+    codes, names = keys.codes.astype(np.int64), list(keys.labels)
+    if (codes < 0).any():
+        codes = np.where(codes < 0, len(names), codes)
+        names.append(NO_SAMPLE)
+    # Categories without cells are not samples.
+    present, codes = np.unique(codes, return_inverse=True)
+    if len(present) > MAX_CATEGORIES:
+        raise ValueError(
+            f"cell column {column!r} has {len(present):,} different values; "
+            "choose one with fewer, such as the sample"
+        )
+    return CellKeys(codes, [names[i] for i in present])
 
 
 def _match(

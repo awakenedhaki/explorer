@@ -363,6 +363,28 @@ class AnalysisRun:
             return Column(name, values=array[:])
         return Column(name, codes=array[:], categories=list(categories))
 
+    def mask(
+        self, step: str, name: str, kind: Literal["obs", "var"] = "obs"
+    ) -> np.ndarray:
+        """Return a column of booleans a step wrote.
+
+        Args:
+            step: The step.
+            name: Column name.
+            kind: ``obs`` for cells, ``var`` for genes.
+
+        Returns:
+            A boolean per cell or gene.
+
+        Raises:
+            ValueError: If the column holds something else.
+        """
+        column = self.column(step, name, kind)
+        if column.codes is None or column.categories != ["False", "True"]:
+            raise ValueError(f"{step}: {name!r} does not hold booleans")
+        found: np.ndarray = column.codes == 1
+        return found
+
     def embeddings(self, step: str) -> list[str]:
         """Return the names of the coordinates a step wrote.
 

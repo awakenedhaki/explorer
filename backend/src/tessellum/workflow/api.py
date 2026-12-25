@@ -25,7 +25,9 @@ from tessellum.workflow import execute, registry
 from tessellum.workflow import run as runs
 from tessellum.workflow.run import AnalysisRun, StepRecord
 from tessellum.workflow.step import MEMORY_BUDGET
-from tessellum.workflow.steps.qc import GeneList, QcParams
+from tessellum.workflow.steps.features import FeaturesParams
+from tessellum.workflow.steps.normalise import NormaliseParams
+from tessellum.workflow.steps.qc import Bounds, GeneList, QcParams
 from tessellum.workflow.steps.sample_metadata import (
     CellTable,
     SampleMetadataParams,
@@ -34,14 +36,19 @@ from tessellum.workflow.steps.sample_metadata import (
 from tessellum.workflow.tables import check_table
 
 __all__ = [
+    "Bounds",
     "CellSet",
     "CellTable",
+    "FeaturesParams",
     "GeneList",
+    "NormaliseParams",
     "QcParams",
     "SampleTable",
     "add_table",
     "cell_set",
     "create_run",
+    "features",
+    "normalise",
     "open_run",
     "qc",
     "run_step",
@@ -193,6 +200,39 @@ def qc(run: AnalysisRun, params: QcParams | None = None) -> StepRecord:
         ValueError: If the matrix does not hold counts.
     """
     return run_step(run, "qc", (params or QcParams()).model_dump())
+
+
+def normalise(run: AnalysisRun, params: NormaliseParams | None = None) -> StepRecord:
+    """Compute a size factor for every passing cell, and residuals if asked.
+
+    Args:
+        run: The run, with quality control done.
+        params: Method and options; the defaults when None.
+
+    Returns:
+        The step's record.
+
+    Raises:
+        ValueError: If quality control is missing or out of date.
+    """
+    return run_step(run, "normalise", (params or NormaliseParams()).model_dump())
+
+
+def features(run: AnalysisRun, params: FeaturesParams | None = None) -> StepRecord:
+    """Select the genes that vary most.
+
+    Args:
+        run: The run, with normalisation done.
+        params: Method and options; the defaults when None.
+
+    Returns:
+        The step's record.
+
+    Raises:
+        KeyError: If the batch column does not exist.
+        ValueError: If an earlier step is missing or out of date.
+    """
+    return run_step(run, "features", (params or FeaturesParams()).model_dump())
 
 
 def cell_set(run: AnalysisRun, name: str, cells: np.ndarray) -> CellSet:
