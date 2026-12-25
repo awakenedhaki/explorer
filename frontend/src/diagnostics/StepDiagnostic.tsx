@@ -1,6 +1,7 @@
 import { useEffect, useState, type ComponentType } from 'react';
 
 import { fetchDiagnostic } from '../api/client';
+import { ClusteringReport } from './clustering/ClusteringReport';
 import { FeaturesReport } from './features/FeaturesReport';
 import { NeighboursReport } from './neighbours/NeighboursReport';
 import { NormaliseReport } from './normalise/NormaliseReport';
@@ -19,6 +20,7 @@ const CHARTS: Record<string, ComponentType<{ data: never }>> = {
   neighbours: NeighboursReport,
   umap_a: UmapReport,
   umap_b: UmapReport,
+  clustering: ClusteringReport,
 };
 
 /** The diagnostic of a finished step. Give it a new key when the step is run again. */

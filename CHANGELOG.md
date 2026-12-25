@@ -20,6 +20,8 @@ All notable changes to this project are recorded here. The format follows
   each explains, its leading genes and its correlation with cell quality.
 - A neighbour graph and two UMAPs of it, equal to scanpy's, with a window that
   compares the two side by side.
+- Leiden and Louvain clusters at several resolutions, with their modularity, the
+  links between clusters, neighbourhood purity and the samples in each cluster.
 - `tessellum launch --workspace` chooses the folder analysis runs are kept in.
 
 ## [0.1.0] - 2026-12-24

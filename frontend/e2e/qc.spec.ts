@@ -213,3 +213,34 @@ test('neighbours are linked, and two UMAPs compared', async ({ page }) => {
   await window.getByRole('button', { name: 'Close' }).click();
   await expect(window).toBeHidden();
 });
+
+test('cells are clustered, and the clusters examined', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 1440, height: 1600 });
+  await page.goto(`${server.url}/?token=${TOKEN}`);
+  await page.getByRole('tab', { name: 'Workflow' }).click();
+  await choose(page, '#run-picker', 'first');
+  await page.getByRole('button', { name: /^Clustering/ }).click();
+  await choose(page, '#step-clustering-sample_column', 'sample');
+  await page.getByRole('button', { name: 'Run', exact: true }).click();
+  const report = page.getByTestId('clustering-report');
+  await expect(report).toContainText('Least separated clusters', { timeout: 60_000 });
+  await expect(report.getByRole('table').first().getByRole('row')).toHaveCount(6);
+  await expect(page.locator('#clustering-chosen')).toContainText('leiden_r1');
+  await report.getByRole('button', { name: 'Colour cells' }).click();
+  await checkPanel(page);
+  await report.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: 'test-results/clustering.png' });
+
+  await report.getByRole('button', { name: 'Show details' }).click();
+  const window = page.getByTestId('cluster-details');
+  await expect(window).toContainText('Clusters of leiden_r1');
+  await expect(window.locator('.stacked').first()).toBeVisible();
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+  const { violations } = await new AxeBuilder({ page }).include('.cluster-details').analyze();
+  expect(violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
+  await page.screenshot({ path: 'test-results/clusters.png' });
+  await window.getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('tab', { name: 'View' }).click();
+  await expect(page.locator('#colour-by')).toContainText('leiden_r1');
+});

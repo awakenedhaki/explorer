@@ -808,3 +808,71 @@ body,
     gap: 0.25rem;
   }
 }
+
+.step-report .chart-table {
+  margin-bottom: 0.5rem;
+}
+
+.report-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.cluster-details h4 {
+  margin: 1.5rem 0 0.25rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.wide-chart {
+  overflow-x: auto;
+
+  svg {
+    display: block;
+    max-width: 100%;
+  }
+
+  rect {
+    fill: transparent;
+  }
+
+  text {
+    fill: var(--cds-text-primary);
+    font-size: 10px;
+    dominant-baseline: central;
+  }
+
+  .axis-end {
+    text-anchor: end;
+  }
+
+  .axis-middle {
+    text-anchor: middle;
+  }
+
+  .grid {
+    stroke: var(--cds-border-subtle-01);
+  }
+
+  .violin {
+    fill: var(--cds-link-primary);
+    opacity: 0.6;
+  }
+
+  .median {
+    stroke: var(--cds-text-primary);
+    stroke-width: 2;
+  }
+}
+
+.sample-bars {
+  td:last-child {
+    width: 50%;
+  }
+
+  .stacked {
+    display: flex;
+    height: 0.875rem;
+  }
+}

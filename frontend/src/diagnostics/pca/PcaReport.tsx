@@ -1,6 +1,8 @@
 import { Dropdown } from '@carbon/react';
 import { memo, useState } from 'react';
 
+import { shade } from '../../lib/diverging';
+
 interface Genes {
   gene: string[];
   loading: number[];
@@ -129,13 +131,6 @@ function Loadings({ loadings }: { loadings: PcaData['loadings'] }) {
       </table>
     </>
   );
-}
-
-/** Blue for positive and orange for negative, stronger as it nears 1. */
-function shade(value: number | null): string | undefined {
-  if (value === null) return undefined;
-  const rgb = value > 0 ? '69 137 255' : '255 131 43';
-  return `rgb(${rgb} / ${(0.6 * Math.abs(value)).toFixed(3)})`;
 }
 
 function Correlations({ metrics, values }: PcaData['correlations']) {
