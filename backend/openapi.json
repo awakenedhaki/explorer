@@ -29,6 +29,26 @@
         "summary": "Dataset Info",
         "description": "Describe the open dataset: counts, columns, embeddings, samples, layers.",
         "operationId": "dataset_info_api_dataset_get",
+        "parameters": [
+          {
+            "name": "run",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Add this run's columns and embeddings.",
+              "title": "Run"
+            },
+            "description": "Add this run's columns and embeddings."
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -36,6 +56,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/DatasetInfo"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -57,6 +87,24 @@
               "type": "string",
               "title": "Name"
             }
+          },
+          {
+            "name": "run",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Add this run's columns and embeddings.",
+              "title": "Run"
+            },
+            "description": "Add this run's columns and embeddings."
           }
         ],
         "responses": {
@@ -115,6 +163,24 @@
               "type": "string",
               "title": "Name"
             }
+          },
+          {
+            "name": "run",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Add this run's columns and embeddings.",
+              "title": "Run"
+            },
+            "description": "Add this run's columns and embeddings."
           }
         ],
         "responses": {
@@ -232,6 +298,24 @@
               "type": "string",
               "title": "Name"
             }
+          },
+          {
+            "name": "run",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Add this run's columns and embeddings.",
+              "title": "Run"
+            },
+            "description": "Add this run's columns and embeddings."
           }
         ],
         "responses": {
@@ -659,19 +743,47 @@
         "summary": "Select",
         "description": "Cells inside a polygon, ``uint32``, sorted. Points on the edge count.",
         "operationId": "select_api_select_post",
+        "parameters": [
+          {
+            "name": "run",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Add this run's columns and embeddings.",
+              "title": "Run"
+            },
+            "description": "Add this run's columns and embeddings."
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/Selection"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
             "description": "Little-endian array; see the X-Dtype and X-Shape headers.",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
             "headers": {
               "X-Dtype": {
                 "schema": {
@@ -686,14 +798,6 @@
               "X-Shape": {
                 "schema": {
                   "type": "string"
-                }
-              }
-            },
-            "content": {
-              "application/octet-stream": {
-                "schema": {
-                  "type": "string",
-                  "format": "binary"
                 }
               }
             }
@@ -861,15 +965,35 @@
         "summary": "Summary Composition",
         "description": "Cells per category, for the selection and for all cells.",
         "operationId": "summary_composition_api_summaries_composition_post",
+        "parameters": [
+          {
+            "name": "run",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Add this run's columns and embeddings.",
+              "title": "Run"
+            },
+            "description": "Add this run's columns and embeddings."
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/CompositionRequest"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -900,15 +1024,35 @@
         "summary": "Summary Expression",
         "description": "Mean, fraction above zero and histograms per group and gene.",
         "operationId": "summary_expression_api_summaries_expression_post",
+        "parameters": [
+          {
+            "name": "run",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Add this run's columns and embeddings.",
+              "title": "Run"
+            },
+            "description": "Add this run's columns and embeddings."
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ExpressionRequest"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -1014,7 +1158,7 @@
       },
       "delete": {
         "summary": "Job Cancel",
-        "description": "Ask a job to stop.",
+        "description": "Ask a job to stop; it is ``cancelled`` once it has.",
         "operationId": "job_cancel_api_jobs__job_id__delete",
         "parameters": [
           {
@@ -1034,6 +1178,336 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/JobStatus"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/workflow/steps": {
+      "get": {
+        "summary": "Workflow Steps",
+        "description": "Every step, in order, with what its form needs.",
+        "operationId": "workflow_steps_api_workflow_steps_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/StepInfo"
+                  },
+                  "type": "array",
+                  "title": "Response Workflow Steps Api Workflow Steps Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/runs": {
+      "get": {
+        "summary": "Runs",
+        "description": "The runs of the open dataset, oldest first.",
+        "operationId": "runs_api_runs_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RunSummary"
+                  },
+                  "type": "array",
+                  "title": "Response Runs Api Runs Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "New Run",
+        "description": "Create an empty run.",
+        "operationId": "new_run_api_runs_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewRun"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunSummary"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/runs/{run}": {
+      "get": {
+        "summary": "Run State",
+        "description": "The state of every step of a run.",
+        "operationId": "run_state_api_runs__run__get",
+        "parameters": [
+          {
+            "name": "run",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunState"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/runs/{run}/steps/{step}": {
+      "post": {
+        "summary": "Start Step",
+        "description": "Start a step in a worker process; poll ``GET /api/jobs/{id}`` for it.",
+        "operationId": "start_step_api_runs__run__steps__step__post",
+        "parameters": [
+          {
+            "name": "step",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Step"
+            }
+          },
+          {
+            "name": "run",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartStep"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobStatus"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/runs/{run}/steps/{step}/diagnostics": {
+      "get": {
+        "summary": "Step Diagnostics",
+        "description": "The diagnostic of a finished step.",
+        "operationId": "step_diagnostics_api_runs__run__steps__step__diagnostics_get",
+        "parameters": [
+          {
+            "name": "step",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Step"
+            }
+          },
+          {
+            "name": "run",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Diagnostic"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/runs/{run}/steps/{step}/record": {
+      "get": {
+        "summary": "Step Record",
+        "description": "How a step's outputs were made.",
+        "operationId": "step_record_api_runs__run__steps__step__record_get",
+        "parameters": [
+          {
+            "name": "step",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Step"
+            }
+          },
+          {
+            "name": "run",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepRecord"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/runs/{run}/tables": {
+      "post": {
+        "summary": "Upload Table",
+        "description": "Keep a copy of a sample or region table with the run.",
+        "operationId": "upload_table_api_runs__run__tables_post",
+        "parameters": [
+          {
+            "name": "run",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Table"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TableSaved"
                 }
               }
             }
@@ -1460,6 +1934,29 @@
         "title": "DatasetInfo",
         "description": "What the open dataset holds."
       },
+      "Diagnostic": {
+        "properties": {
+          "data": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Data"
+          },
+          "flags": {
+            "items": {
+              "$ref": "#/components/schemas/Flag"
+            },
+            "type": "array",
+            "title": "Flags"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "flags"
+        ],
+        "title": "Diagnostic",
+        "description": "What a step's diagnostic shows."
+      },
       "EmbeddingState": {
         "properties": {
           "name": {
@@ -1642,6 +2139,34 @@
         ],
         "title": "ExpressionSummary",
         "description": "Per group and gene: cells, mean, fraction above zero and a histogram.\n\nArrays are indexed ``[group][gene]``; ``counts`` adds a bin axis, and\n``edges[gene]`` are the bin edges that gene's histograms share."
+      },
+      "Flag": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "info",
+              "warning"
+            ],
+            "title": "Level"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "level",
+          "message"
+        ],
+        "title": "Flag",
+        "description": "Advice from a diagnostic. It never blocks a step or claims validity.\n\nAttributes:\n    code: Short identifier, the same whatever the data.\n    level: How much attention it asks for.\n    message: What was seen, in plain words."
       },
       "Gene": {
         "properties": {
@@ -1856,6 +2381,14 @@
                 "type": "null"
               }
             ]
+          },
+          "log": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Log",
+            "default": []
           }
         },
         "type": "object",
@@ -1864,11 +2397,24 @@
           "state",
           "progress",
           "message",
-          "error",
-          "result"
+          "error"
         ],
         "title": "JobStatus",
-        "description": "A job's state and progress; ``result`` is set once it is done."
+        "description": "A job's state and progress.\n\n``result`` is set once a ranking is done; ``log`` holds a workflow step's\nlast lines."
+      },
+      "NewRun": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "NewRun",
+        "description": "The name of a run to create."
       },
       "RankRequest": {
         "properties": {
@@ -2018,6 +2564,53 @@
         ],
         "title": "Ranking",
         "description": "Per gene effect sizes between selections A and B. No p-values."
+      },
+      "RunState": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/StepState"
+            },
+            "type": "array",
+            "title": "Steps"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "steps"
+        ],
+        "title": "RunState",
+        "description": "A run and the state of every step."
+      },
+      "RunSummary": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "created": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created"
+          },
+          "path": {
+            "type": "string",
+            "title": "Path"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "created",
+          "path"
+        ],
+        "title": "RunSummary",
+        "description": "One run of the open dataset."
       },
       "SampleInfo": {
         "properties": {
@@ -2261,6 +2854,242 @@
         ],
         "title": "SpatialState",
         "description": "The spatial view."
+      },
+      "StartStep": {
+        "properties": {
+          "params": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Params",
+            "default": {}
+          },
+          "seed": {
+            "type": "integer",
+            "maximum": 4294967295.0,
+            "minimum": 0.0,
+            "title": "Seed",
+            "default": 0
+          },
+          "memory_budget_bytes": {
+            "type": "integer",
+            "minimum": 268435456.0,
+            "title": "Memory Budget Bytes",
+            "default": 4294967296
+          }
+        },
+        "type": "object",
+        "title": "StartStep",
+        "description": "Parameters that differ from their defaults, and the seed."
+      },
+      "StepInfo": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "depends_on": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Depends On"
+          },
+          "parameters": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Parameters"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "depends_on",
+          "parameters"
+        ],
+        "title": "StepInfo",
+        "description": "A workflow step: what it needs, and the JSON schema of its parameters."
+      },
+      "StepRecord": {
+        "properties": {
+          "step": {
+            "type": "string",
+            "title": "Step"
+          },
+          "method": {
+            "type": "string",
+            "title": "Method"
+          },
+          "parameters": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Parameters"
+          },
+          "seed": {
+            "type": "integer",
+            "title": "Seed"
+          },
+          "versions": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Versions"
+          },
+          "started": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started"
+          },
+          "finished": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Finished"
+          },
+          "inputs": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Inputs"
+          },
+          "flags": {
+            "items": {
+              "$ref": "#/components/schemas/Flag"
+            },
+            "type": "array",
+            "title": "Flags"
+          }
+        },
+        "type": "object",
+        "required": [
+          "step",
+          "method",
+          "parameters",
+          "seed",
+          "versions",
+          "started",
+          "finished",
+          "inputs",
+          "flags"
+        ],
+        "title": "StepRecord",
+        "description": "How a step's outputs were made.\n\nAttributes:\n    step: The step's name.\n    method: The method chosen, or the step's name when it has only one.\n    parameters: Every parameter, defaults included.\n    seed: The seed given to the step.\n    versions: Version by package; None for one that is not installed.\n    started: Start time, UTC.\n    finished: End time, UTC.\n    inputs: Hash of the record of each step this one read.\n    flags: What the diagnostic advised."
+      },
+      "StepState": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "not run",
+              "running",
+              "done",
+              "stale",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "outputs": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "done",
+                  "stale"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outputs"
+          },
+          "flags": {
+            "items": {
+              "$ref": "#/components/schemas/Flag"
+            },
+            "type": "array",
+            "title": "Flags"
+          },
+          "finished": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished"
+          },
+          "job": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JobStatus"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The step's last job since launch."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "status",
+          "outputs",
+          "flags",
+          "finished",
+          "job"
+        ],
+        "title": "StepState",
+        "description": "How a step stands.\n\n``outputs`` says whether there are outputs to show, which there can be\nwhile the step is ``running`` again or after a rerun ``failed``."
+      },
+      "Table": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "File name, ending in .csv or .tsv."
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "text"
+        ],
+        "title": "Table",
+        "description": "A table to keep with the run."
+      },
+      "TableSaved": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "TableSaved",
+        "description": "The name a table was saved under."
       },
       "ValidationError": {
         "properties": {

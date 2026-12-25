@@ -123,6 +123,24 @@ class StepRunner:
         ).start()
         return job
 
+    def __contains__(self, job_id: str) -> bool:
+        """Whether there is a job of this id."""
+        with self._lock:
+            return job_id in self._jobs
+
+    def latest(self, run: Path) -> dict[str, StepJob]:
+        """Return the last job of each step of a run.
+
+        Args:
+            run: The run's folder.
+
+        Returns:
+            Job by step.
+        """
+        with self._lock:
+            jobs = list(self._jobs.values())
+        return {job.request.step: job for job in jobs if job.request.run == run}
+
     def status(self, job_id: str) -> StepJob:
         """Return a job.
 

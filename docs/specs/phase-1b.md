@@ -146,6 +146,14 @@ Part 2:
 - `api.run_step(run, step, params)` runs any step in the current process; Ctrl+C cancels it. Each later step adds a function of its own on top.
 - An unknown parameter is an error, not ignored, and a run records which SpatialData table it is for.
 
+Part 3:
+
+- The overlay is chosen per request with `?run=<name>`, on the routes that read columns or embeddings. The server keeps no "current run", so two browser tabs can look at two runs. Without it, every route answers as before.
+- A step's state has both `status` and `outputs`, because earlier outputs stay in place while a step runs again or after a rerun fails.
+- Errors: 404 for no such run or step, 409 for a name in use or a step already running, 422 for a parameter or an input that will not do, naming the parameter.
+- An uploaded table is never replaced by a different one of the same name, because a record may refer to it.
+- Query options for diagnostics are left to the first step that needs them (P1B-08), since the step contract has none.
+
 ### P1B-02 R reference outputs
 
 Branch `p1b/02-r-reference-outputs`. Depends on P1-02. Covers WF-N2, WF-N3. Needs you to run R.

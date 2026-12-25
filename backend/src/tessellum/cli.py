@@ -187,6 +187,10 @@ def launch(
     table: Annotated[
         str | None, typer.Option(help="SpatialData table, when there are several.")
     ] = None,
+    workspace: Annotated[
+        Path | None,
+        typer.Option(help="Folder for analysis runs; your data folder if omitted."),
+    ] = None,
     dev: Annotated[
         bool,
         typer.Option(
@@ -214,6 +218,12 @@ def launch(
     except USER_ERRORS as error:
         raise _fail(error) from error
     try:
-        serve(dataset, port=port, open_browser=not (no_browser or dev), token=token)
+        serve(
+            dataset,
+            port=port,
+            open_browser=not (no_browser or dev),
+            token=token,
+            workspace=workspace,
+        )
     finally:
         dataset.close()

@@ -410,6 +410,39 @@ class AnalysisRun:
         written.rename(final)
         shutil.rmtree(old, ignore_errors=True)
 
+    def save_table(self, name: str, text: str) -> Path:
+        """Keep a copy of an uploaded table with the run.
+
+        Args:
+            name: File name, ending in ``.csv`` or ``.tsv``.
+            text: The file's contents.
+
+        Returns:
+            Where it is.
+
+        Raises:
+            FileExistsError: If the run has another table of that name, which
+                a record may refer to.
+            ValueError: If the name cannot be used.
+        """
+        check_name(name)
+        if not name.lower().endswith((".csv", ".tsv")):
+            raise ValueError(f"{name!r}: a table must be a .csv or .tsv file")
+        path = self.path / "tables" / name
+        data = text.encode()
+        if path.exists():
+            if path.read_bytes() != data:
+                raise FileExistsError(
+                    f"run {self.name!r} already has a different table {name!r}; "
+                    "rename the new one"
+                )
+            return path
+        path.parent.mkdir(exist_ok=True)
+        tmp = path.with_name(f".{name}.tmp-{uuid.uuid4().hex[:8]}")
+        tmp.write_bytes(data)
+        tmp.rename(path)
+        return path
+
     def clear_unfinished(self) -> None:
         """Remove what an interrupted step left. Call it holding the lock."""
         for folder in (self.path / "steps").iterdir():
@@ -460,8 +493,7 @@ def create_run(
         ValueError: If the name cannot be used, or the workspace is inside
             the dataset.
     """
-    check_name(name)
-    path = runs_folder(dataset, workspace) / f"{name}{SUFFIX}"
+    path = run_path(dataset, name, workspace)
     source = dataset.path.resolve()
     if source == path.resolve() or source in path.resolve().parents:
         raise ValueError(f"{path}: a run must not be inside the dataset {source}")
@@ -530,6 +562,21 @@ def list_runs(dataset: Dataset, *, workspace: Path | None = None) -> list[Path]:
         if run.info.dataset_checksum == checksum:
             found.append(run)
     return [run.path for run in sorted(found, key=lambda run: run.info.created)]
+
+
+def run_path(dataset: Dataset, name: str, workspace: Path | None = None) -> Path:
+    """Return the folder of a run.
+
+    Args:
+        dataset: The dataset.
+        name: The run's name.
+        workspace: Folder for runs; the user data directory when None.
+
+    Returns:
+        The folder, which may not exist.
+    """
+    check_name(name)
+    return runs_folder(dataset, workspace) / f"{name}{SUFFIX}"
 
 
 def runs_folder(dataset: Dataset, workspace: Path | None = None) -> Path:

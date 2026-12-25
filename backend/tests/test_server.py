@@ -133,6 +133,8 @@ def _secured_routes() -> list[tuple[str, str]]:
         "level": "0",
         "col": "0",
         "row": "0",
+        "run": "none",
+        "step": "none",
     }
     routes = []
     for path, operations in schema["paths"].items():
@@ -159,8 +161,11 @@ def test_every_other_route_needs_the_token(
     body = BODIES.get(url)
     if method == "PUT" and url == "/api/session":
         body = blank_session(client.get("/api/dataset", headers=AUTH).json())
-    # No such job; the small fixture has no tissue image.
-    expected = 404 if url.startswith(("/api/jobs/", "/api/images/")) else 200
+    # No such job or run; the small fixture has no tissue image.
+    missing = ("/api/jobs/", "/api/images/", "/api/runs/")
+    expected = 404 if url.startswith(missing) else 200
+    if (method, url) == ("POST", "/api/runs"):
+        body, expected = {"name": "not a name"}, 422
     assert client.request(method, url, headers=AUTH, json=body).status_code == expected
 
 

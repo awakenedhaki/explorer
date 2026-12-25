@@ -27,13 +27,21 @@ from tessellum.server.routes import (
     select,
     session,
     summaries,
+    workflow,
 )
+from tessellum.workflow.jobs import StepRunner
+from tessellum.workflow.run import RunBusyError
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 """The built front end; ``npm --prefix frontend run build`` writes it here."""
 
 
-def create_app(dataset: Dataset, token: str, static_dir: Path = STATIC_DIR) -> FastAPI:
+def create_app(
+    dataset: Dataset,
+    token: str,
+    static_dir: Path = STATIC_DIR,
+    workspace: Path | None = None,
+) -> FastAPI:
     """Build the API over one open dataset.
 
     Every ``/api`` route needs ``Authorization: Bearer <token>``, except
@@ -45,19 +53,24 @@ def create_app(dataset: Dataset, token: str, static_dir: Path = STATIC_DIR) -> F
         token: The launch token.
         static_dir: The built front end, served at ``/`` with ``index.html``
             for any path that is not a file, so the app's own routes work.
+        workspace: Folder for analysis runs; the user data directory when None.
 
     Returns:
         The application.
     """
     jobs = JobRunner()
+    steps = StepRunner()
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         yield
         jobs.shutdown()  # running jobs stop at their next check
+        steps.shutdown()
 
     app = FastAPI(title="Tessellum", version=__version__, lifespan=lifespan)
     app.state.jobs = jobs
+    app.state.steps = steps
+    app.state.workspace = workspace
     app.state.dataset = dataset
     app.state.token = token
     app.state.expression_cache = ExpressionCache()
@@ -78,6 +91,7 @@ def create_app(dataset: Dataset, token: str, static_dir: Path = STATIC_DIR) -> F
         select.router,
         session.router,
         summaries.router,
+        workflow.router,
     )
     for router in routers:
         app.include_router(router, prefix="/api", dependencies=secured)
@@ -90,6 +104,15 @@ def create_app(dataset: Dataset, token: str, static_dir: Path = STATIC_DIR) -> F
     @app.exception_handler(ValueError)
     async def unprocessable(request: Request, error: ValueError) -> JSONResponse:
         return JSONResponse({"detail": str(error)}, status_code=422)
+
+    @app.exception_handler(FileNotFoundError)
+    async def no_file(request: Request, error: FileNotFoundError) -> JSONResponse:
+        return JSONResponse({"detail": str(error)}, status_code=404)
+
+    @app.exception_handler(FileExistsError)
+    @app.exception_handler(RunBusyError)
+    async def conflict(request: Request, error: Exception) -> JSONResponse:
+        return JSONResponse({"detail": str(error)}, status_code=409)
 
     @app.exception_handler(ClientGoneError)
     async def client_gone(request: Request, error: ClientGoneError) -> Response:

@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 from tessellum.data.dataset import Dataset
 from tessellum.selection import MAX_VERTICES, select_points
 from tessellum.server.binary import BINARY_RESPONSE, array_response
-from tessellum.server.deps import DatasetDep, read
+from tessellum.server.deps import ViewDep, read
 
 router = APIRouter()
 
@@ -47,7 +47,7 @@ def select_cells(ds: Dataset, selection: Selection) -> np.ndarray:
 
 @router.post("/select", response_class=Response, responses=BINARY_RESPONSE)
 async def select(
-    request: Request, ds: DatasetDep, selection: Annotated[Selection, Body()]
+    request: Request, ds: ViewDep, selection: Annotated[Selection, Body()]
 ) -> Response:
     """Cells inside a polygon, ``uint32``, sorted. Points on the edge count."""
     return array_response(await read(request, select_cells, ds, selection), request)

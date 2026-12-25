@@ -18,6 +18,9 @@ from tessellum.workflow.run import (
 )
 from tessellum.workflow.step import MEMORY_BUDGET, Step, StepContext, StepParams
 
+LOCK_SECONDS = 1.0
+"""Opening a run holds its lock for a moment, which must not fail a step."""
+
 
 def execute_step(
     run: AnalysisRun,
@@ -49,7 +52,7 @@ def execute_step(
             or stale.
     """
     try:
-        with run.lock().acquire(timeout=0):
+        with run.lock().acquire(timeout=LOCK_SECONDS):
             run.check_dataset(dataset)
             run.clear_unfinished()
             return _execute(

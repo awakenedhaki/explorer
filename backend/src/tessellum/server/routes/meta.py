@@ -9,7 +9,7 @@ from pydantic import BaseModel
 
 from tessellum import __version__
 from tessellum.data.dataset import Dataset
-from tessellum.server.deps import DatasetDep, read
+from tessellum.server.deps import DatasetDep, ViewDep, read
 
 public = APIRouter()
 router = APIRouter()
@@ -51,7 +51,7 @@ def health() -> Health:
     return Health(status="ok", version=__version__)
 
 
-def _describe(ds: Dataset) -> DatasetInfo:
+def _describe(ds: Dataset, source: Dataset) -> DatasetInfo:
     from tessellum.data.store import PreparedStore
 
     return DatasetInfo(
@@ -59,7 +59,7 @@ def _describe(ds: Dataset) -> DatasetInfo:
         n_obs=ds.n_obs,
         n_vars=ds.n_vars,
         checksum=ds.checksum(),
-        prepared=isinstance(ds, PreparedStore),
+        prepared=isinstance(source, PreparedStore),
         columns=[ColumnModel(**vars(c)) for c in ds.obs_columns()],
         embeddings=ds.embeddings(),
         samples=ds.samples(),
@@ -68,6 +68,8 @@ def _describe(ds: Dataset) -> DatasetInfo:
 
 
 @router.get("/dataset")
-async def dataset_info(request: Request, ds: DatasetDep) -> DatasetInfo:
+async def dataset_info(
+    request: Request, ds: ViewDep, source: DatasetDep
+) -> DatasetInfo:
     """Describe the open dataset: counts, columns, embeddings, samples, layers."""
-    return await read(request, _describe, ds)
+    return await read(request, _describe, ds, source)
