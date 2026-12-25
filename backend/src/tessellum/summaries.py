@@ -11,6 +11,7 @@ import logging
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from itertools import pairwise
 
 import numpy as np
 
@@ -227,36 +228,33 @@ def rank_genes(
         raise ValueError("both selections need at least one cell")
 
     n_vars = dataset.n_vars
-    sums = np.zeros((2, n_vars))
-    positive = np.zeros((2, n_vars))
-    u = np.zeros(n_vars)
+    stats = np.zeros((5, n_vars))
     blocks = -(-n_vars // RANK_BLOCK)
     with ThreadPoolExecutor(RANK_THREADS) as pool:
         for done, (first, indptr, rows, values) in enumerate(
             gene_blocks(dataset, layer)
         ):
             ctx.check()
-            cells = group[rows]
-
-            def rank_part(
-                part: tuple[int, int, int, np.ndarray],
-                cells: np.ndarray = cells,
-                values: np.ndarray = values,
-            ) -> tuple[int, tuple[np.ndarray, np.ndarray, np.ndarray]]:
-                g0, start, end, offsets = part
-                stats = _rank_block(
-                    cells[start:end], values[start:end], offsets, n_a, n_b
+            parts = {
+                first + g0: pool.submit(
+                    _rank_genes,
+                    group,
+                    rows[start:end],
+                    values[start:end],
+                    offsets,
+                    n_a,
+                    n_b,
                 )
-                return g0, stats
-
-            for g0, (part_sums, part_pos, part_u) in pool.map(
-                rank_part, _split(indptr, RANK_THREADS)
-            ):
-                span = slice(first + g0, first + g0 + len(part_u))
-                sums[:, span], positive[:, span], u[span] = part_sums, part_pos, part_u
+                for g0, start, end, offsets in _split(indptr, RANK_THREADS)
+            }
+            for g0, part in parts.items():
+                found = part.result()
+                stats[:, g0 : g0 + found.shape[1]] = found
             last = first + len(indptr) - 1
             ctx.report((done + 1) / blocks, f"{last:,} of {n_vars:,} genes")
+            del rows, values, parts, part  # before the next block is read
 
+    sums, positive, u = stats[:2], stats[2:4], stats[4]
     mean = sums / np.array([[n_a], [n_b]])
     frac = positive / np.array([[n_a], [n_b]])
     return Ranking(
@@ -274,59 +272,52 @@ def rank_genes(
     )
 
 
-def _rank_block(
-    group: np.ndarray, values: np.ndarray, indptr: np.ndarray, n_a: int, n_b: int
-) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Sums, counts above zero and Mann-Whitney U for a block of genes.
+def _rank_genes(
+    group: np.ndarray,
+    rows: np.ndarray,
+    values: np.ndarray,
+    indptr: np.ndarray,
+    n_a: int,
+    n_b: int,
+) -> np.ndarray:
+    """Rank a run of genes, one at a time so that temporary arrays stay small.
 
     Args:
-        group: 1 (A), 2 (B) or 0 (neither) for each stored value's cell.
+        group: 1 (A), 2 (B) or 0 (neither) for each cell of the dataset.
+        rows: The cell of each stored value, gene by gene.
         values: Stored values, gene by gene.
         indptr: Offsets of each gene's values.
         n_a: Cells in A.
         n_b: Cells in B.
 
     Returns:
-        Sums and counts above zero, each shape ``(2, k)``, and U, shape ``(k,)``.
+        Shape ``(5, k)``: the sums in A and B, the counts above zero in A and
+        B, and the Mann-Whitney U of A over B.
     """
-    k = len(indptr) - 1
-    gene = np.repeat(np.arange(k), np.diff(indptr))
-    keep = (group > 0) & (values != 0)  # stored zeros are zeros
-    gene, v = gene[keep], values[keep].astype(np.float64)
-    side = group[keep].astype(np.int64) - 1
+    out = np.zeros((5, len(indptr) - 1))
+    for g, (start, end) in enumerate(pairwise(indptr.tolist())):
+        side, v = group[rows[start:end]], values[start:end]
+        # Stored zeros are zeros: they are counted, not ranked.
+        a = np.sort(v[(side == 1) & (v != 0)])
+        b = np.sort(v[(side == 2) & (v != 0)])
+        above_a, above_b = np.count_nonzero(a > 0), np.count_nonzero(b > 0)
+        zeros_a, zeros_b = n_a - len(a), n_b - len(b)
+        u = (
+            _pairs_above(a, b)
+            + zeros_b * above_a  # non-zero A above B's zeros
+            + zeros_a * np.count_nonzero(b < 0)  # A's zeros above negative B
+            + 0.5 * zeros_a * zeros_b  # zero against zero: a tie
+        )
+        out[:, g] = a.sum(dtype=float), b.sum(dtype=float), above_a, above_b, u
+    return out
 
-    slot = side * k + gene
-    sums = np.bincount(slot, weights=v, minlength=2 * k).reshape(2, k)
-    positive = np.bincount(slot[v > 0], minlength=2 * k).reshape(2, k).astype(float)
-    nonzero = np.bincount(slot, minlength=2 * k).reshape(2, k).astype(float)
-    negative_b = np.bincount(gene[(side == 1) & (v < 0)], minlength=k)
 
-    # Average ranks of the non-zero values within each gene. One sort on a
-    # 64-bit key: the gene above the value's float32 bits, flipped so that
-    # unsigned order is numeric order. Equal keys are ties.
-    bits = v.astype(np.float32).view(np.uint32)
-    ordered = np.where(bits >> 31, ~bits, bits | np.uint32(1 << 31))
-    key = (gene.astype(np.uint64) << np.uint64(32)) | ordered.astype(np.uint64)
-    order = np.argsort(key)
-    sorted_key, g = key[order], gene[order]
-    starts = np.flatnonzero(np.r_[True, sorted_key[1:] != sorted_key[:-1]])
-    ends = np.r_[starts[1:], len(g)]
-    gene_start = np.searchsorted(g, np.arange(k))
-    tie_rank = (starts + ends + 1) / 2 - gene_start[g[starts]]
-    rank = np.repeat(tie_rank, ends - starts)
-    in_a = side[order] == 0
-    rank_sum_a = np.bincount(g[in_a], weights=rank[in_a], minlength=k)
-
-    nz_a, nz_b = nonzero
-    zeros_a, zeros_b = n_a - nz_a, n_b - nz_b
-    u = (
-        rank_sum_a
-        - nz_a * (nz_a + 1) / 2  # non-zero A against non-zero B
-        + zeros_b * positive[0]  # non-zero A above B's zeros
-        + zeros_a * negative_b  # A's zeros above B's negative values
-        + 0.5 * zeros_a * zeros_b  # zero against zero: a tie
-    )
-    return sums, positive, u
+def _pairs_above(a: np.ndarray, b: np.ndarray) -> float:
+    """Count the pairs where ``a`` exceeds ``b``, ties as half; both sorted."""
+    if len(a) > len(b):  # search with the shorter one
+        return len(a) * len(b) - _pairs_above(b, a)
+    below = np.searchsorted(b, a, "left").sum()
+    return float(below + np.searchsorted(b, a, "right").sum()) / 2
 
 
 def _split(
@@ -385,7 +376,7 @@ def gene_blocks(
             yield (
                 first,
                 indptr[first : last + 1] - start,
-                np.asarray(indices[start:end], np.int64),
+                np.asarray(indices[start:end]),
                 np.asarray(data[start:end], np.float32),
             )
         return

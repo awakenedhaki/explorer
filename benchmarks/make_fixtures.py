@@ -31,9 +31,9 @@ Fixtures written to ``benchmarks/fixtures/``:
 =====================  ====================================================
 
 These are committed, with their content checksums in ``CHECKSUMS.json``.
-The ``medium`` (100,000 cells), ``large`` (1 million) and ``xlarge``
-(5 million) sizes of ``small.h5ad`` (the last two about 16 GB and
-80 GB on disk) are generated on demand and never
+The ``medium`` (100,000 cells), ``half`` (500,000), ``large`` (1 million) and
+``xlarge`` (5 million) sizes of ``small.h5ad`` (the last three about 8 GB,
+16 GB and 80 GB on disk) are generated on demand and never
 committed.
 
 Reproducibility: every random draw comes from ``numpy.random.default_rng``
@@ -79,6 +79,7 @@ CHECKSUM_FILE = FIXTURE_DIR / "CHECKSUMS.json"
 SIZES: dict[str, tuple[int, int]] = {
     "small": (10_000, 2_000),
     "medium": (100_000, 20_000),
+    "half": (500_000, 20_000),
     "large": (1_000_000, 20_000),
     "xlarge": (5_000_000, 20_000),
 }

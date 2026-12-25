@@ -24,6 +24,7 @@ node_modules/
 
 # Fixtures generated on demand (benchmarks/make_fixtures.py --size ...)
 benchmarks/fixtures/medium.h5ad
+benchmarks/fixtures/half.h5ad
 benchmarks/fixtures/large.h5ad
 benchmarks/fixtures/xlarge.h5ad
 benchmarks/fixtures/*.tmp

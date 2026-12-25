@@ -1,0 +1,10 @@
+{
+  "darwin-arm64": {
+    "lasso_select": 0.00137,
+    "open": 0.00345,
+    "prepare": 0.55913,
+    "rank_all_genes": 0.29474,
+    "read_50_genes": 1.0544,
+    "summarise_50_genes": 1.07231
+  }
+}

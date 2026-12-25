@@ -5,10 +5,7 @@ with WebGL 2, which current versions of Chrome, Edge, Firefox and Safari have.
 
 ## From a release
 
-!!! note
-    Version 0.1.0 has not been released yet. Until it is, install
-    [from source](#from-source). Tessellum is not on PyPI, so
-    `pip install tessellum` does not install it.
+Tessellum is not on PyPI, so `pip install tessellum` does not install it.
 
 Releases are on the project's
 [GitHub releases page](https://github.com/awakenedhaki/explorer/releases). With

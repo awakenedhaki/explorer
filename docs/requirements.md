@@ -37,7 +37,7 @@ The project succeeds if a researcher can open a one-million-cell dataset on the 
 
 ### Goals
 
-- **G1. Speed on a laptop.** Interactive exploration of datasets up to 1 million cells, and usable exploration up to 5 million, on the reference laptop.
+- **G1. Speed on a laptop.** Interactive exploration of datasets up to 1 million cells on the reference laptop. Larger datasets open, drawn in part, but are not measured (owner, 2026-12-24).
 - **G2. Both modalities together.** Embedding and spatial views of the same cells, linked by selection.
 - **G3. Local-first.** Data is read from local disk and never leaves the machine.
 - **G4. One codebase, three deliveries.** Package, container and desktop app run the same backend and interface.
@@ -399,7 +399,7 @@ The build is 41 steps: 15 in Phase 1A, 15 in Phase 1B, 4 in Phase 2 and 7 in Pha
 | P1-11 | `p1/11-selection-summaries` (high-risk) | Composition, dot plot, violins, exploratory gene ranking (P1-F13 to F15) | Statistics equal reference values computed in tests; the exploratory label is present |
 | P1-12 | `p1/12-image-underlay` | Multiscale tissue image under the spatial view (P1-F16) | Image and spots align within 1 pixel at full resolution on the fixture |
 | P1-13 | `p1/13-session-export` | Session files; CSV, annotation, PNG and SVG export (P1-F17 to F19) | Reloading a session reproduces the view; S7 passes |
-| P1-14 | `p1/14-performance` | Level-of-detail rendering, fixes from benchmarking, 5-million-cell check (P1-F20, N1) | Benchmark report is committed with S1 to S4 met or deviations listed |
+| P1-14 | `p1/14-performance` | Level-of-detail rendering, fixes from benchmarking, measured at 500,000 and 1 million cells (P1-F20, N1) | Benchmark report is committed with S1 to S4 met or deviations listed |
 | P1-15 | `p1/15-docs-release` | User guide, README, publishing workflow, version 0.1.0 | One-command install and launch work from the package index on all three systems |
 
 P1-09 can run in parallel with P1-08 once P1-07 is merged. P1-12 can run in parallel with P1-10 and P1-11.
@@ -457,7 +457,7 @@ The first four should be settled before step P1-01, because they change the scaf
 - [ ] **Licence.** Decided: GPL-3.0-or-later, because the Leiden and Louvain libraries are GPL-licensed. Say so if you meant a permissive licence such as MIT.
 - [ ] **Workflow limits.** Do you accept the three limits written into Phase 1B: effect sizes only for cluster markers, pseudobulk only for differential expression, and no test for a condition with one sample?
 - [ ] **Design system.** Keep Carbon, which suits a dense analysis tool, or choose another?
-- [ ] **Reference laptop.** Which machine will run the benchmarks, and does 16 GB with integrated graphics match it? Needed by P1-02.
+- [x] **Reference laptop.** Decided: the owner's MacBook Pro (Apple M1 Pro, 16 GB). Which machine will run the benchmarks, and does 16 GB with integrated graphics match it? Needed by P1-02.
 - [ ] **Spatial platforms.** Are Visium, Visium HD and Xenium the right first three, or should CosMx or MERSCOPE replace one? Needed by P1-04.
 - [ ] **Fixture data.** Which public datasets may be used as test fixtures, including one tissue microarray, and under what licences? Needed by P1-02 and P1B-12.
 - [ ] **R users.** Is conversion guidance for Seurat and SingleCellExperiment objects enough, or is a converter needed? Needed by P1-15.

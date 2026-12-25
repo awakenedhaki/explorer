@@ -18,7 +18,8 @@ import { expect, test } from './test';
 import { TOKEN } from '../playwright.config';
 
 const PAN_SECONDS = 5;
-// S1 to S3 are set for 1 million cells; P1-14 asks 30 s and 20 fps of 5 million.
+// S1 to S3 are set for 1 million cells; above that, 30 s and 20 fps are
+// enough. Larger datasets are not part of the measured range.
 const targetsFor = (cells: number) =>
   cells > 1_000_000
     ? { firstView: 30, fps: 20, recolour: null }
