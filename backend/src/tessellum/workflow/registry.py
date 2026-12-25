@@ -5,10 +5,11 @@ from __future__ import annotations
 import os
 
 from tessellum.workflow.step import Step
+from tessellum.workflow.steps.sample_metadata import SAMPLE_METADATA
 
 TEST_STEPS_VARIABLE = "TESSELLUM_TEST_STEPS"
 
-STEPS: tuple[Step, ...] = ()
+STEPS: tuple[Step, ...] = (SAMPLE_METADATA,)
 """Every step users see; each depends only on steps before it."""
 
 

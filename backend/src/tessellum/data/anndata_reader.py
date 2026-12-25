@@ -588,7 +588,7 @@ def _describe(name: str, node: Node) -> ColumnInfo:
     """Describe a column from its encoding, reading values only for strings."""
     encoding = _attr(node, "encoding-type", "array")
     if encoding == "categorical":
-        return _categorical_info(name, node["categories"].shape[0])
+        return categorical_info(name, node["categories"].shape[0])
     if encoding in ("nullable-integer", "nullable-float"):
         return ColumnInfo(name, "continuous")
     if encoding == "nullable-boolean":
@@ -599,13 +599,22 @@ def _describe(name: str, node: Node) -> ColumnInfo:
         return ColumnInfo(name, "categorical", 2)
     if encoding in ("string-array", "nullable-string-array"):
         values = pd.Series(ad.io.read_elem(node))
-        return _categorical_info(name, int(values.nunique(dropna=True)))
+        return categorical_info(name, int(values.nunique(dropna=True)))
     return ColumnInfo(
         name, "unsupported", reason=f"has unsupported encoding {encoding}"
     )
 
 
-def _categorical_info(name: str, n: int) -> ColumnInfo:
+def categorical_info(name: str, n: int) -> ColumnInfo:
+    """Describe a categorical column, unsupported when it has too many categories.
+
+    Args:
+        name: Column name.
+        n: Number of categories.
+
+    Returns:
+        The description.
+    """
     if n > MAX_CATEGORIES:
         reason = f"has {n} distinct values; at most {MAX_CATEGORIES} can be coloured"
         return ColumnInfo(name, "unsupported", n, reason)
