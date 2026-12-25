@@ -1,6 +1,8 @@
 import { useEffect, useState, type ComponentType } from 'react';
 
 import { fetchDiagnostic } from '../api/client';
+import { FeaturesReport } from './features/FeaturesReport';
+import { NormaliseReport } from './normalise/NormaliseReport';
 import { QcReport } from './qc/QcReport';
 import { MatchReport } from './sample_metadata/MatchReport';
 
@@ -8,6 +10,8 @@ import { MatchReport } from './sample_metadata/MatchReport';
 const CHARTS: Record<string, ComponentType<{ data: never }>> = {
   sample_metadata: MatchReport,
   qc: QcReport,
+  normalise: NormaliseReport,
+  features: FeaturesReport,
 };
 
 /** The diagnostic of a finished step. Give it a new key when the step is run again. */
