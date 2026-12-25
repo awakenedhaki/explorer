@@ -58,6 +58,9 @@ def test_the_step_list_describes_the_form(client: TestClient) -> None:
         "normalise",
         "features",
         "pca",
+        "neighbours",
+        "umap_a",
+        "umap_b",
     ]
     assert steps["noop"]["depends_on"] == []
     assert steps["noop"]["random"]

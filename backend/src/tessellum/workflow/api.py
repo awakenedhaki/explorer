@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import numpy as np
 
@@ -26,6 +26,7 @@ from tessellum.workflow import run as runs
 from tessellum.workflow.run import AnalysisRun, StepRecord
 from tessellum.workflow.step import MEMORY_BUDGET
 from tessellum.workflow.steps.features import FeaturesParams
+from tessellum.workflow.steps.neighbours import NeighboursParams
 from tessellum.workflow.steps.normalise import NormaliseParams
 from tessellum.workflow.steps.pca import PcaParams
 from tessellum.workflow.steps.qc import Bounds, GeneList, QcParams
@@ -34,6 +35,7 @@ from tessellum.workflow.steps.sample_metadata import (
     SampleMetadataParams,
     SampleTable,
 )
+from tessellum.workflow.steps.umap import UmapParams
 from tessellum.workflow.tables import check_table
 
 __all__ = [
@@ -42,20 +44,24 @@ __all__ = [
     "CellTable",
     "FeaturesParams",
     "GeneList",
+    "NeighboursParams",
     "NormaliseParams",
     "PcaParams",
     "QcParams",
     "SampleTable",
+    "UmapParams",
     "add_table",
     "cell_set",
     "create_run",
     "features",
+    "neighbours",
     "normalise",
     "open_run",
     "pca",
     "qc",
     "run_step",
     "sample_metadata",
+    "umap",
 ]
 
 
@@ -253,6 +259,52 @@ def pca(run: AnalysisRun, params: PcaParams | None = None) -> StepRecord:
             too few cells or genes.
     """
     return run_step(run, "pca", (params or PcaParams()).model_dump())
+
+
+def neighbours(
+    run: AnalysisRun, params: NeighboursParams | None = None, *, seed: int = 0
+) -> StepRecord:
+    """Link each cell to those most like it.
+
+    Args:
+        run: The run, with principal components computed.
+        params: Options; the defaults when None.
+        seed: Seed of the approximate search; it is recorded.
+
+    Returns:
+        The step's record.
+
+    Raises:
+        ValueError: If an earlier step is missing or out of date, or there are
+            too few cells or components.
+    """
+    params = params or NeighboursParams()
+    return run_step(run, "neighbours", params.model_dump(), seed=seed)
+
+
+def umap(
+    run: AnalysisRun,
+    params: UmapParams | None = None,
+    *,
+    label: Literal["a", "b"] = "a",
+    seed: int = 0,
+) -> StepRecord:
+    """Place cells in two dimensions with UMAP.
+
+    Args:
+        run: The run, with the neighbour graph computed.
+        params: Options; the defaults when None.
+        label: Which of the two results to write, ``X_umap_a`` or ``X_umap_b``.
+        seed: Seed of the layout; it is recorded.
+
+    Returns:
+        The step's record.
+
+    Raises:
+        ValueError: If an earlier step is missing or out of date.
+    """
+    params = params or UmapParams()
+    return run_step(run, f"umap_{label}", params.model_dump(), seed=seed)
 
 
 def cell_set(run: AnalysisRun, name: str, cells: np.ndarray) -> CellSet:

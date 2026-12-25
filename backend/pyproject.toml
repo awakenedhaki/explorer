@@ -27,6 +27,7 @@ dependencies = [
     "pandas",
     "pillow>=11",
     "platformdirs",
+    "scanpy>=1.12",
     "scipy",
     "shapely>=2.1",
     "spatialdata",
@@ -53,7 +54,6 @@ dev = [
     "scipy-stubs",
     "ruff",
     "types-shapely>=2.2.0.20261122",
-    "scanpy>=1.12",
     "igraph>=1.0.0",
 ]
 docs = [
