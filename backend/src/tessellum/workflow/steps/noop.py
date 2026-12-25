@@ -43,4 +43,4 @@ def _diagnostics(run: AnalysisRun) -> DiagnosticSet:
     return DiagnosticSet({"group": group.categories, "cells": counts}, [flag])
 
 
-NOOP = Step("noop", NoopParams, (), _run, _diagnostics)
+NOOP = Step("noop", "Noop", NoopParams, (), _run, _diagnostics)

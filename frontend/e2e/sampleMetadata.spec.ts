@@ -64,7 +64,7 @@ test('a sample table is joined, reported and shown', async ({ page }) => {
   await expect(report).toBeVisible({ timeout: 20_000 });
   await expect(report).toContainText('s6 (not in the sample table)');
   await expect(report).toContainText('Rows that match no cell (1)');
-  await expect(page.locator('.workflow-step')).toContainText("Samples without a row: 's6'");
+  await expect(page.locator('.workflow-panel')).toContainText("Samples without a row: 's6'");
   // Its colour fades in as it is enabled; contrast is measured after that.
   await page.mouse.move(0, 0);
   await expect(page.getByRole('button', { name: 'Run again' })).toHaveCSS(

@@ -59,6 +59,7 @@ body,
 }
 
 .side-panel {
+  position: relative; // holds Carbon's hidden inputs, which else scroll the page
   display: flex;
   flex-direction: column;
   border-right: 1px solid var(--cds-border-subtle-01);
@@ -588,7 +589,8 @@ body,
   gap: 0.5rem;
 }
 
-.match-report h4 {
+.match-report h4,
+.qc-report h4 {
   font-size: 0.875rem;
   font-weight: 600;
   margin: 1rem 0 0.25rem;
@@ -627,4 +629,104 @@ body,
     stroke: var(--cds-text-secondary);
     vector-effect: non-scaling-stroke;
   }
+}
+
+.qc-removed {
+  max-height: 20rem;
+  overflow: auto;
+
+  th {
+    font-weight: 400;
+    vertical-align: bottom;
+  }
+
+  thead th {
+    min-width: 3.5rem;
+  }
+}
+
+.qc-histogram,
+.qc-density {
+  margin: 1rem 0 0;
+  font-size: 0.75rem;
+}
+
+.qc-report figcaption {
+  margin-bottom: 0.25rem;
+
+  strong {
+    display: block;
+    font-weight: 600;
+  }
+}
+
+.qc-histogram {
+  svg {
+    display: block;
+    width: 100%;
+    border-bottom: 1px solid var(--cds-border-strong-01);
+  }
+
+  rect {
+    fill: var(--cds-interactive);
+  }
+
+  .hit {
+    fill: transparent;
+  }
+
+  line {
+    stroke: var(--cds-text-primary);
+    stroke-dasharray: 4 2;
+    stroke-width: 1.5;
+  }
+}
+
+.qc-axis {
+  display: flex;
+  justify-content: space-between;
+  color: var(--cds-text-secondary);
+}
+
+.qc-density {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 0.25rem;
+
+  // All but the scale beside the plot.
+  > * {
+    grid-column: 1 / -1;
+  }
+
+  > .qc-density-y {
+    grid-column: 1;
+  }
+
+  > canvas,
+  > canvas + .qc-axis {
+    grid-column: 2;
+  }
+
+  canvas {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1;
+    background: var(--cds-layer-02);
+    border: 1px solid var(--cds-border-subtle-01);
+    image-rendering: pixelated;
+  }
+}
+
+.qc-density-y {
+  display: flex;
+  flex-direction: column;
+  text-align: right;
+  justify-content: space-between;
+  color: var(--cds-text-secondary);
+}
+
+.qc-readout {
+  min-height: 2.5em;
+  margin: 0.25rem 0;
+  font-size: 0.75rem;
 }

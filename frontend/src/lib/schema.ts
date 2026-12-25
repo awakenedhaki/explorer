@@ -24,7 +24,7 @@ interface JsonSchema {
   widget?: string;
 }
 
-export type Widget = 'table' | 'table-column' | 'cell-column';
+export type Widget = 'table' | 'table-column' | 'cell-column' | 'layer' | 'cell-set';
 
 type Kind =
   | { kind: 'number' | 'integer'; min?: number; max?: number }
@@ -39,7 +39,7 @@ export type Field = Kind & {
   help: string;
   /** Whether "no value" is allowed. */
   nullable: boolean;
-  /** What a text names: a table, one of its columns, or a cell column. */
+  /** What the value names, so that it can be chosen from a list. */
   widget?: Widget;
   /** What a new form, or a new item of a list, starts with. */
   initial: unknown;

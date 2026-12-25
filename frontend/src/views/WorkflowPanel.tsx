@@ -14,8 +14,10 @@ import type { StepInfo, StepState } from '../api/client';
 import { JobProgress } from '../components/JobProgress';
 import { ParamForm, type Choices } from '../components/ParamForm';
 import { StepDiagnostic } from '../diagnostics/StepDiagnostic';
-import { formFields, label } from '../lib/schema';
+import { encodeCells } from '../lib/bitmask';
+import { formFields } from '../lib/schema';
 import { useDataset } from '../state/dataset';
+import { useSelection } from '../state/selection';
 import { useWorkflow } from '../state/workflow';
 
 const SOURCE = '(no run: the source only)';
@@ -73,14 +75,22 @@ function RunPicker() {
 
 /** One step: its advice, its parameters and its progress. */
 function StepBody({ info, state, busy }: { info: StepInfo; state: StepState; busy: boolean }) {
-  const { run, forms, tables, setForm, upload, start, cancel, attempt } = useWorkflow();
-  const columns = useDataset((s) => s.info?.columns);
+  const { steps, run, forms, tables, setForm, upload, start, cancel, attempt } = useWorkflow();
+  const dataset = useDataset((s) => s.info);
+  const sets = useSelection((s) => s.sets);
+  const before = steps.slice(0, steps.indexOf(info)).map((s) => s.name);
   const choices: Choices = {
     tables,
-    // A step reads the source, so a run's own columns are not offered.
-    cellColumns: (columns ?? [])
-      .filter((c) => c.kind !== 'unsupported' && !c.step)
+    // A step reads the source and the steps before it.
+    cellColumns: (dataset?.columns ?? [])
+      .filter((c) => c.kind !== 'unsupported' && (!c.step || before.includes(c.step)))
       .map((c) => c.name),
+    layers: dataset?.layers ?? [],
+    cellSets: sets.map((s) => s.name),
+    cellSet: async (name) => {
+      const cells = sets.find((s) => s.name === name)?.cells ?? new Uint32Array();
+      return { name, cells: await encodeCells(cells, dataset?.n_obs ?? 0) };
+    },
     upload: async (file) => {
       let name: string | null = null;
       await attempt(async () => {
@@ -97,7 +107,13 @@ function StepBody({ info, state, busy }: { info: StepInfo; state: StepState; bus
   return (
     <div className="workflow-step">
       {info.depends_on.length > 0 && (
-        <p className="summary-hint">Uses: {info.depends_on.map(label).join(', ')}.</p>
+        <p className="summary-hint">
+          Uses:{' '}
+          {info.depends_on
+            .map((name) => steps.find((s) => s.name === name)?.title ?? name)
+            .join(', ')}
+          .
+        </p>
       )}
       {outputs === 'stale' && (
         <p className="workflow-stale">
@@ -193,7 +209,7 @@ export function WorkflowPanel() {
                     key={info.name}
                     title={
                       <span className="workflow-step-title">
-                        {label(info.name)}
+                        {info.title}
                         <Tag size="sm" type={TAGS[state.status]}>
                           {state.status}
                         </Tag>

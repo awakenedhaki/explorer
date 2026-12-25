@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any, Literal
 
 from pydantic import BaseModel
 
-from tessellum.data.dataset import Dataset
+from tessellum.data.dataset import Column, Dataset
 
 if TYPE_CHECKING:
     from tessellum.workflow.run import AnalysisRun, StepWriter
@@ -63,6 +63,8 @@ class StepContext:
         seed: Seed for anything random; it is recorded.
         memory_budget_bytes: Memory to plan chunks for.
         progress: Reports the fraction done, 0 to 1, and a message.
+        step: The step's name.
+        inputs: Steps read besides those it always depends on.
     """
 
     dataset: Dataset
@@ -71,6 +73,33 @@ class StepContext:
     seed: int
     memory_budget_bytes: int
     progress: Callable[[float, str], None]
+    step: str
+    inputs: set[str] = field(default_factory=set)
+
+    def column(self, name: str) -> Column:
+        """Return a cell column of the source, or of an earlier step.
+
+        Reading a step's column makes that step an input of this one: it is
+        recorded, and running it again makes this step stale.
+
+        Args:
+            name: Name, as the interface shows it.
+
+        Returns:
+            The column.
+
+        Raises:
+            KeyError: If there is no such column.
+            ValueError: If the step that wrote it is stale.
+        """
+        from tessellum.workflow.overlay import OverlayDataset
+
+        view = OverlayDataset(self.dataset, self.run, before=self.step)
+        step = view.column_step(name)
+        if step is not None:
+            self.run.input_hashes([step])  # refuses a stale one
+            self.inputs.add(step)
+        return view.obs_column(name)
 
 
 @dataclass(frozen=True)
@@ -79,6 +108,7 @@ class Step:
 
     Attributes:
         name: Identifier, also the folder its outputs are in.
+        title: What the interface calls it.
         params: Parameter model.
         depends_on: Steps whose outputs it reads.
         run: Does the work, writing through ``context.out``.
@@ -87,6 +117,7 @@ class Step:
     """
 
     name: str
+    title: str
     params: type[StepParams]
     depends_on: tuple[str, ...]
     run: Callable[[StepContext, Any], None]

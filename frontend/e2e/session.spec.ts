@@ -124,6 +124,9 @@ test('a session autosaves, is offered at the next launch, and restores', async (
   await open(page);
   const prompt = page.getByRole('dialog', { name: 'Restore your last session?' });
   await expect(prompt).toContainText('2 saved selection sets');
+  // The dialog fades in; contrast is measured after that.
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+  await expect(page.locator('.cds--modal.is-visible')).toHaveCSS('opacity', '1');
   const { violations } = await new AxeBuilder({ page }).include('[role=dialog]').analyze();
   expect(violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
   expect(await state(page)).not.toEqual(before);

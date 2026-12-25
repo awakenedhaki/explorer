@@ -33,6 +33,7 @@ class StepInfo(BaseModel):
     """
 
     name: str
+    title: str
     depends_on: list[str]
     parameters: dict[str, Any]
     random: bool
@@ -109,6 +110,7 @@ async def workflow_steps() -> list[StepInfo]:
     return [
         StepInfo(
             name=step.name,
+            title=step.title,
             depends_on=list(step.depends_on),
             parameters=step.params.model_json_schema(),
             random=step.random,
