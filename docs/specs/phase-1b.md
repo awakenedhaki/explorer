@@ -137,6 +137,15 @@ Part 1:
 - A step interrupted while replacing its outputs gets its previous ones back when the run is next opened.
 - `noop` is available only when `TESSELLUM_TEST_STEPS` is set.
 
+Part 2:
+
+- Progress and log lines travel through one pipe per job rather than a shared queue: ending a process while it writes can break a shared queue for every other job, but not a pipe of its own.
+- A job is `cancelled` only once its process is gone and its folder removed, so the step can be started again at once.
+- Library warnings and log messages from the worker appear in the job's last 50 lines. A process that dies by itself, as when memory runs out, is reported as `failed` with its exit code.
+- Outputs are added to the overlay as each step finishes. An output that shares a name with a source column is shown as `name (step)`, so neither is hidden.
+- `api.run_step(run, step, params)` runs any step in the current process; Ctrl+C cancels it. Each later step adds a function of its own on top.
+- An unknown parameter is an error, not ignored, and a run records which SpatialData table it is for.
+
 ### P1B-02 R reference outputs
 
 Branch `p1b/02-r-reference-outputs`. Depends on P1-02. Covers WF-N2, WF-N3. Needs you to run R.
