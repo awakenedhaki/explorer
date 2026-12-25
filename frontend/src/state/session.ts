@@ -19,6 +19,7 @@ import { useDataset } from './dataset';
 import { useSelection, type SelectionSet } from './selection';
 import { useSpatial } from './spatial';
 import { useView } from './view';
+import { useWorkflow } from './workflow';
 
 export const AUTOSAVE_MS = 5_000;
 
@@ -67,6 +68,7 @@ async function snapshot(): Promise<Session> {
   return {
     schema_version: 1,
     dataset_checksum: checksum,
+    run: useDataset.getState().run,
     embedding: { name: view.embedding, camera: view.camera },
     spatial: {
       sample: spatial.sample,
@@ -97,6 +99,8 @@ async function apply(session: Session): Promise<void> {
   const sets = await Promise.all(
     session.sets.map(async (s) => ({ name: s.name, cells: await decodeCells(s.cells, n_obs) })),
   );
+  // First, since the views may show the run's outputs.
+  await useWorkflow.getState().open(session.run ?? null);
   await Promise.all([
     useView.getState().restore(session),
     useSpatial.getState().restore(session.spatial),
@@ -112,6 +116,7 @@ function watched(): unknown[] {
   const spatial = useSpatial.getState();
   const { cells, sets } = useSelection.getState();
   return [
+    useDataset.getState().run,
     ...[view.embedding, view.camera, view.colourBy, view.colourKind, view.layer, view.colourMap],
     ...[view.range, view.zerosGrey, view.hidden, view.pointSize, view.opacity],
     ...[spatial.sample, spatial.camera, spatial.showImage, spatial.imageOpacity],
@@ -150,6 +155,7 @@ export const useSession = create<SessionState>((set, get) => {
     window.clearTimeout(timer);
     timer = window.setTimeout(() => void attempt(save), AUTOSAVE_MS);
   }
+  useDataset.subscribe(noticeChanges);
   useView.subscribe(noticeChanges);
   useSpatial.subscribe(noticeChanges);
   useSelection.subscribe(noticeChanges);

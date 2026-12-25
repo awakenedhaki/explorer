@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any, cast
 
 import numpy as np
@@ -43,8 +44,8 @@ class OverlayDataset:
         """Describe the source's columns, then the run's."""
         columns = self.source.obs_columns()
         added = [
-            ColumnInfo(shown, info.kind, info.n_categories)
-            for shown, (_, info) in self._columns().items()
+            replace(info, name=shown, step=step)
+            for shown, (step, info) in self._columns().items()
         ]
         return columns + added
 
@@ -67,6 +68,10 @@ class OverlayDataset:
     def embeddings(self) -> list[str]:
         """Return the source's embeddings, then the run's."""
         return self.source.embeddings() + list(self._embeddings())
+
+    def embedding_steps(self) -> dict[str, str]:
+        """Return the step that wrote each of the run's embeddings."""
+        return {shown: step for shown, (step, _) in self._embeddings().items()}
 
     def embedding(self, name: str) -> np.ndarray:
         """Return the first 2 dimensions of an embedding.

@@ -25,6 +25,7 @@ import { CAVEAT, rankingCsv, topGenes, type Direction } from '../lib/ranking';
 import { useDataset } from '../state/dataset';
 import { useSelection } from '../state/selection';
 import { useSummaries, type Side } from '../state/summaries';
+import { useOutputLabels } from '../state/outputLabels';
 import { useView } from '../state/view';
 
 const MAX_GENES = 50;
@@ -38,6 +39,7 @@ function useCategorical(): string[] {
 
 function CompositionTab() {
   const columns = useCategorical();
+  const labels = useOutputLabels();
   const cells = useSelection((s) => s.cells);
   const dark = useView((s) => s.dark);
   const { compositionColumn, composition, setCompositionColumn } = useSummaries();
@@ -49,6 +51,7 @@ function CompositionTab() {
         titleText="Composition by"
         label="Choose a column"
         items={columns}
+        itemToString={labels.column}
         selectedItem={compositionColumn}
         onChange={({ selectedItem }) => void setCompositionColumn(selectedItem ?? null)}
       />
@@ -63,6 +66,7 @@ function CompositionTab() {
 
 function ExpressionTab() {
   const columns = useCategorical();
+  const labels = useOutputLabels();
   const layer = useView((s) => s.layer);
   const { genes, groupColumn, onlySelected, expression } = useSummaries();
   const { setGenes, setGroupColumn, setOnlySelected } = useSummaries();
@@ -96,6 +100,7 @@ function ExpressionTab() {
         titleText="Groups"
         label="Choose a column"
         items={columns}
+        itemToString={labels.column}
         selectedItem={groupColumn}
         onChange={({ selectedItem }) => void setGroupColumn(selectedItem ?? null)}
       />

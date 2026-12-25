@@ -55,8 +55,16 @@ function describe(detail: unknown): string {
     .join('; ');
 }
 
-export async function fetchDataset(): Promise<DatasetInfo> {
-  const { data, error, response } = await api.GET('/api/dataset');
+/** The query that adds a run's outputs to a route's columns and embeddings. */
+export function runQuery(run: string | null): { run?: string } {
+  return run === null ? {} : { run };
+}
+
+/** The dataset, with a run's outputs when one is given. */
+export async function fetchDataset(run: string | null): Promise<DatasetInfo> {
+  const { data, error, response } = await api.GET('/api/dataset', {
+    params: { query: runQuery(run) },
+  });
   if (data === undefined) fail(response, error);
   return data;
 }
@@ -96,8 +104,12 @@ export async function fetchArray<P extends BinaryPath>(
 export type SelectionRequest = components['schemas']['Selection'];
 
 /** Cells inside a polygon, as decided by the backend: sorted `uint32`. */
-export async function selectCells(body: SelectionRequest): Promise<Uint32Array> {
+export async function selectCells(
+  body: SelectionRequest,
+  run: string | null,
+): Promise<Uint32Array> {
   const { data, error, response } = await api.POST('/api/select', {
+    params: { query: runQuery(run) },
     body,
     parseAs: 'arrayBuffer',
   });
@@ -143,4 +155,67 @@ export async function exportAnnotations(sets: CellSet[]): Promise<Blob> {
   });
   if (data === undefined) fail(response, error);
   return data;
+}
+
+export type StepInfo = components['schemas']['StepInfo'];
+export type RunSummary = components['schemas']['RunSummary'];
+export type RunState = components['schemas']['RunState'];
+export type StepState = components['schemas']['StepState'];
+export type StepRecord = components['schemas']['StepRecord'];
+export type JobStatus = components['schemas']['JobStatus'];
+
+/** The workflow's steps, in order. */
+export async function fetchSteps(): Promise<StepInfo[]> {
+  const { data, error, response } = await api.GET('/api/workflow/steps');
+  if (data === undefined) fail(response, error);
+  return data;
+}
+
+/** The dataset's runs, oldest first. */
+export async function fetchRuns(): Promise<RunSummary[]> {
+  const { data, error, response } = await api.GET('/api/runs');
+  if (data === undefined) fail(response, error);
+  return data;
+}
+
+export async function createRun(name: string): Promise<RunSummary> {
+  const { data, error, response } = await api.POST('/api/runs', { body: { name } });
+  if (data === undefined) fail(response, error);
+  return data;
+}
+
+/** The state of every step of a run. */
+export async function fetchRun(run: string): Promise<RunState> {
+  const { data, error, response } = await api.GET('/api/runs/{run}', { params: { path: { run } } });
+  if (data === undefined) fail(response, error);
+  return data;
+}
+
+/** How a step's outputs were made. */
+export async function fetchRecord(run: string, step: string): Promise<StepRecord> {
+  const { data, error, response } = await api.GET('/api/runs/{run}/steps/{step}/record', {
+    params: { path: { run, step } },
+  });
+  if (data === undefined) fail(response, error);
+  return data;
+}
+
+/** Start a step; its job is then part of the run's state. */
+export async function startStep(
+  run: string,
+  step: string,
+  body: components['schemas']['StartStep'],
+): Promise<void> {
+  const { data, error, response } = await api.POST('/api/runs/{run}/steps/{step}', {
+    params: { path: { run, step } },
+    body,
+  });
+  if (data === undefined) fail(response, error);
+}
+
+export async function cancelJob(id: string): Promise<void> {
+  const { data, error, response } = await api.DELETE('/api/jobs/{job_id}', {
+    params: { path: { job_id: id } },
+  });
+  if (data === undefined) fail(response, error);
 }

@@ -1,0 +1,143 @@
+{
+  "$defs": {
+    "Flavour": {
+      "enum": ["seurat", "pearson"],
+      "title": "Flavour",
+      "type": "string"
+    },
+    "Limits": {
+      "description": "Lowest and highest.",
+      "properties": {
+        "low": {
+          "default": 0.5,
+          "description": "Lowest value.",
+          "title": "Low",
+          "type": "number"
+        },
+        "high": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Highest value.",
+          "title": "High"
+        }
+      },
+      "title": "Limits",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "n_genes": {
+      "default": 2000,
+      "description": "Genes to keep.",
+      "maximum": 10000,
+      "minimum": 1,
+      "title": "N Genes",
+      "type": "integer"
+    },
+    "fraction": {
+      "default": 0.2,
+      "description": "Largest fraction.",
+      "maximum": 1,
+      "minimum": 0,
+      "title": "Fraction",
+      "type": "number"
+    },
+    "log": {
+      "default": true,
+      "description": "Take logs.",
+      "title": "Log",
+      "type": "boolean"
+    },
+    "layer": {
+      "default": "counts",
+      "description": "Layer to read.",
+      "title": "Layer",
+      "type": "string"
+    },
+    "sample_column": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Column of samples.",
+      "title": "Sample Column"
+    },
+    "method": {
+      "default": "mad",
+      "description": "How limits are set.",
+      "enum": ["mad", "fixed"],
+      "title": "Method",
+      "type": "string"
+    },
+    "flavour": {
+      "$ref": "#/$defs/Flavour",
+      "default": "seurat",
+      "description": "Which method."
+    },
+    "limits": {
+      "$ref": "#/$defs/Limits",
+      "default": {
+        "low": 0.5,
+        "high": null
+      },
+      "description": "Limits on counts."
+    },
+    "other_limits": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Limits"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "More limits."
+    },
+    "resolutions": {
+      "default": [0.5, 1.0],
+      "description": "Resolutions to try.",
+      "items": {
+        "type": "number"
+      },
+      "maxItems": 3,
+      "minItems": 1,
+      "title": "Resolutions",
+      "type": "array"
+    },
+    "groups": {
+      "default": [],
+      "description": "One per group.",
+      "items": {
+        "$ref": "#/$defs/Limits"
+      },
+      "title": "Groups",
+      "type": "array"
+    },
+    "table": {
+      "additionalProperties": {
+        "type": "integer"
+      },
+      "default": {
+        "a": 1
+      },
+      "description": "Anything else.",
+      "title": "Table",
+      "type": "object"
+    }
+  },
+  "title": "M",
+  "type": "object"
+}

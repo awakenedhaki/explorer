@@ -28,5 +28,5 @@ export default defineConfig({
   },
   server: { proxy: { '/api': backend } },
   css: { preprocessorOptions: { scss: { quietDeps: true } } },
-  test: { environment: 'jsdom', include: ['src/**/*.test.ts'] },
+  test: { environment: 'jsdom', include: ['src/**/*.test.{ts,tsx}'] },
 });

@@ -33,12 +33,14 @@ class ColumnInfo:
             that cannot be coloured.
         n_categories: Number of categories, for categorical columns.
         reason: Why the column is unsupported, for unsupported columns.
+        step: The workflow step that wrote it; None for the source's columns.
     """
 
     name: str
     kind: ColumnKind
     n_categories: int | None = None
     reason: str | None = None
+    step: str | None = None
 
 
 @dataclass(frozen=True)

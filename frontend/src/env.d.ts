@@ -4,6 +4,7 @@ import type { useSelection } from './state/selection';
 import type { useSession } from './state/session';
 import type { useSpatial } from './state/spatial';
 import type { useSummaries } from './state/summaries';
+import type { useWorkflow } from './state/workflow';
 import type { useView } from './state/view';
 
 declare global {
@@ -17,6 +18,7 @@ declare global {
       lod: () => ReturnType<typeof useLod.getState>;
       session: () => ReturnType<typeof useSession.getState>;
       summaries: () => ReturnType<typeof useSummaries.getState>;
+      workflow: () => ReturnType<typeof useWorkflow.getState>;
       frames: () => number;
     };
   }

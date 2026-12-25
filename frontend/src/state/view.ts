@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-import { api, fetchArray, type Session } from '../api/client';
+import { api, fetchArray, runQuery, type Session } from '../api/client';
 import { lruCache } from '../lib/cache';
 import { computeColours } from '../lib/colourer';
 import type { ColourMap } from '../lib/colourmaps';
@@ -66,8 +66,8 @@ interface ViewState {
   /** Whether the camera should be fitted to `coords`, rather than kept. */
   fit: boolean;
   error: string | null;
-  /** Show an embedding, fitted to the view unless a camera is given. */
-  setEmbedding: (name: string, camera?: Camera | null) => Promise<void>;
+  /** Show an embedding, fitted to the view unless a camera is given; null for none. */
+  setEmbedding: (name: string | null, camera?: Camera | null) => Promise<void>;
   /** Colour by a cell column, or by nothing when `name` is null. */
   setColourBy: (name: string | null) => Promise<void>;
   setGene: (name: string) => Promise<void>;
@@ -196,8 +196,14 @@ export const useView = create<ViewState>((set, get) => {
     setEmbedding: async (name, camera = null) => {
       const seq = ++embeddingSeq;
       set({ embedding: name, error: null });
+      if (name === null) {
+        set({ coords: null, positions: null, hover: null });
+        await recolour();
+        return;
+      }
       try {
-        const { data } = await fetchArray('/api/embeddings/{name}', { path: { name } });
+        const query = runQuery(useDataset.getState().run);
+        const { data } = await fetchArray('/api/embeddings/{name}', { path: { name }, query });
         if (seq !== embeddingSeq) return;
         set({
           coords: data as Float32Array,
@@ -222,17 +228,18 @@ export const useView = create<ViewState>((set, get) => {
         return;
       }
       set({ colourBy: name, colourKind: kind, error: null });
+      const query = runQuery(useDataset.getState().run);
       try {
         if (name === null || kind === null) {
           set(NO_COLOUR);
         } else if (kind === 'continuous') {
-          const { data } = await fetchArray('/api/obs/{name}', { path: { name } });
+          const { data } = await fetchArray('/api/obs/{name}', { path: { name }, query });
           if (seq !== colourSeq) return;
           set({ ...NO_COLOUR, values: data as Float32Array, zerosGrey: false });
         } else {
           const [codes, info] = await Promise.all([
-            fetchArray('/api/obs/{name}', { path: { name } }),
-            api.GET('/api/obs/{name}/categories', { params: { path: { name } } }),
+            fetchArray('/api/obs/{name}', { path: { name }, query }),
+            api.GET('/api/obs/{name}/categories', { params: { path: { name }, query } }),
           ]);
           if (seq !== colourSeq) return;
           if (info.data === undefined) throw new Error(`no categories for ${name}`);

@@ -155,6 +155,17 @@ Part 3:
 - An uploaded table is never replaced by a different one of the same name, because a record may refer to it.
 - Query options for diagnostics are left to the first step that needs them (P1B-08), since the step contract has none.
 
+Part 4:
+
+- The panel is a Workflow tab beside the view controls. It shows only when the server offers steps, so nothing changes for users until P1B-03 adds the first.
+- Columns and embeddings now say which step wrote them. The pickers use this to mark stale outputs, as in `leiden (stale)`; the name itself does not change, so a chosen colouring survives.
+- When a step finishes, a view that shows one of its outputs loads it again and keeps its camera.
+- A form opens with what the step last ran with in that run, otherwise with the defaults. Every step also has a seed.
+- `ParamForm` covers numbers, text, switches, choices, optional values, nested models and lists. A type it cannot edit is shown with its value and a note, so no parameter is hidden. A choice between different models is not covered yet.
+- The memory budget is one setting in the panel. It is not in the records, because it must not change results.
+- Sessions hold the open run. The session format stays at version 1: older files still open, but 0.1.0 cannot open a session saved by a later version.
+- Diagnostic charts are left to the steps; the panel shows flags. The stale label is tested in the browser with an altered response, since `noop` reads no other step.
+
 ### P1B-02 R reference outputs
 
 Branch `p1b/02-r-reference-outputs`. Depends on P1-02. Covers WF-N2, WF-N3. Needs you to run R.

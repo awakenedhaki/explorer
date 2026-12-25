@@ -87,6 +87,7 @@ class Session(_Strict):
     """One dataset's views, colouring and selections.
 
     ``app_version`` and ``saved_at`` are set by the backend when it saves.
+    ``run`` names the analysis run whose outputs are shown, if any.
     ``selection`` is the bitmask of the cells selected now, or null.
     """
 
@@ -94,6 +95,7 @@ class Session(_Strict):
     dataset_checksum: str
     app_version: str | None = None
     saved_at: datetime | None = None
+    run: str | None = None
     embedding: EmbeddingState
     spatial: SpatialState
     colouring: ColouringState

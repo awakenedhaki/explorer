@@ -1,7 +1,8 @@
 import { create } from 'zustand';
 
-import { api } from '../api/client';
+import { api, runQuery } from '../api/client';
 import type { components } from '../api/schema';
+import { useDataset } from './dataset';
 import { useSelection } from './selection';
 import { useView } from './view';
 
@@ -56,6 +57,7 @@ export const useSummaries = create<SummaryState>((set, get) => {
       return;
     }
     const { data, error } = await api.POST('/api/summaries/composition', {
+      params: { query: runQuery(useDataset.getState().run) },
       body: { column, cells: [...cells] },
     });
     if (get().compositionColumn !== column) return;
@@ -71,6 +73,7 @@ export const useSummaries = create<SummaryState>((set, get) => {
     const cells = useSelection.getState().cells;
     const { layer } = useView.getState();
     const { data, error } = await api.POST('/api/summaries/expression', {
+      params: { query: runQuery(useDataset.getState().run) },
       body: {
         genes,
         group_column: groupColumn,

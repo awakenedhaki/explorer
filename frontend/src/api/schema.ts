@@ -695,7 +695,7 @@ export interface components {
         };
         /**
          * ColumnModel
-         * @description One cell metadata column.
+         * @description One cell metadata column; ``step`` names the workflow step that wrote it.
          */
         ColumnModel: {
             /** Name */
@@ -709,6 +709,8 @@ export interface components {
             n_categories?: number | null;
             /** Reason */
             reason?: string | null;
+            /** Step */
+            step?: string | null;
         };
         /**
          * Composition
@@ -745,7 +747,10 @@ export interface components {
         };
         /**
          * DatasetInfo
-         * @description What the open dataset holds.
+         * @description What the open dataset holds, with a run's outputs when one was named.
+         *
+         *     ``embedding_steps`` gives the workflow step that wrote an embedding, for
+         *     those the run added.
          */
         DatasetInfo: {
             /** Name */
@@ -762,6 +767,10 @@ export interface components {
             columns: components["schemas"]["ColumnModel"][];
             /** Embeddings */
             embeddings: string[];
+            /** Embedding Steps */
+            embedding_steps: {
+                [key: string]: string;
+            };
             /** Samples */
             samples: string[];
             /** Layers */
@@ -1103,6 +1112,7 @@ export interface components {
          * @description One dataset's views, colouring and selections.
          *
          *     ``app_version`` and ``saved_at`` are set by the backend when it saves.
+         *     ``run`` names the analysis run whose outputs are shown, if any.
          *     ``selection`` is the bitmask of the cells selected now, or null.
          */
         Session: {
@@ -1117,6 +1127,8 @@ export interface components {
             app_version?: string | null;
             /** Saved At */
             saved_at?: string | null;
+            /** Run */
+            run?: string | null;
             embedding: components["schemas"]["EmbeddingState"];
             spatial: components["schemas"]["SpatialState"];
             colouring: components["schemas"]["ColouringState"];

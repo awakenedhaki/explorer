@@ -14,12 +14,18 @@ export interface Server {
  * Start `tessellum launch <dataset> --dev` on `port` and wait until it answers.
  *
  * @param dataDir Where it keeps sessions; tests that save any give their own.
+ * @param env More environment variables for the server.
  */
-export async function serve(dataset: string, port: number, dataDir = DATA_DIR): Promise<Server> {
+export async function serve(
+  dataset: string,
+  port: number,
+  dataDir = DATA_DIR,
+  env: Record<string, string> = {},
+): Promise<Server> {
   const child = spawn(`${tessellum} launch ${dataset} --dev --port ${port}`, {
     shell: true,
     detached: process.platform !== 'win32',
-    env: { ...process.env, TESSELLUM_DEV_TOKEN: TOKEN, TESSELLUM_DATA_DIR: dataDir },
+    env: { ...process.env, TESSELLUM_DEV_TOKEN: TOKEN, TESSELLUM_DATA_DIR: dataDir, ...env },
     stdio: 'ignore',
   });
   const stop = () => {

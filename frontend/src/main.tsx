@@ -9,6 +9,7 @@ import { useSelection } from './state/selection';
 import { useSession } from './state/session';
 import { useSpatial } from './state/spatial';
 import { useSummaries } from './state/summaries';
+import { useWorkflow } from './state/workflow';
 import { frameCounter, useView } from './state/view';
 import './styles.scss';
 
@@ -25,6 +26,7 @@ if (import.meta.env.MODE === 'e2e') {
     lod: () => useLod.getState(),
     session: () => useSession.getState(),
     summaries: () => useSummaries.getState(),
+    workflow: () => useWorkflow.getState(),
     frames: () => frameCounter.count,
   };
 }

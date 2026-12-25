@@ -3,11 +3,13 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 
 import { SessionControls, SessionError, SessionPrompt } from './components/SessionControls';
 import { SidePanel } from './components/SidePanel';
-import { ViewControls } from './components/ViewControls';
+import { defaultColumn, defaultEmbedding } from './lib/outputs';
 import { useDataset } from './state/dataset';
 import { useSession } from './state/session';
 import { useView } from './state/view';
 import { useSpatial } from './state/spatial';
+import { useWorkflow } from './state/workflow';
+import { ControlsPanel } from './views/ControlsPanel';
 import { EmbeddingView } from './views/EmbeddingView';
 import { SpatialView } from './views/SpatialView';
 import { SummaryPanel } from './views/SummaryPanel';
@@ -29,24 +31,25 @@ const number = new Intl.NumberFormat();
 export function App() {
   const dark = usePrefersDark();
   const { info, load } = useDataset();
+  const checksum = info?.checksum;
   const [maximised, setMaximised] = useState<'embedding' | 'spatial' | null>(null);
   useEffect(() => {
     void load();
   }, [load]);
   useEffect(() => useView.getState().setDark(dark), [dark]);
   useEffect(() => {
-    // Sensible first view: a UMAP if there is one, coloured by cluster.
-    if (info === null) return;
+    // The first view of a dataset; opening a run later changes `info` but not this.
+    const { info } = useDataset.getState();
+    if (checksum === undefined || info === null) return;
     const view = useView.getState();
-    const embedding = info.embeddings.includes('X_umap') ? 'X_umap' : info.embeddings[0];
-    if (embedding !== undefined) void view.setEmbedding(embedding);
-    const categorical = info.columns.filter((c) => c.kind === 'categorical').map((c) => c.name);
-    const colourBy = categorical.includes('cluster') ? 'cluster' : (categorical[0] ?? null);
-    void view.setColourBy(colourBy);
+    void view.setEmbedding(defaultEmbedding(info));
+    void view.setColourBy(defaultColumn(info));
     const sample = info.samples[0];
     if (sample !== undefined) void useSpatial.getState().setSample(sample);
-    void useSession.getState().start();
-  }, [info]);
+    const workflow = useWorkflow.getState();
+    // The steps first: restoring a session may open a run.
+    void workflow.attempt(workflow.load).then(() => useSession.getState().start());
+  }, [checksum]);
 
   return (
     <Theme theme={dark ? 'g100' : 'g10'} className="app">
@@ -59,7 +62,7 @@ export function App() {
       <SessionPrompt />
       <div className="app-body">
         <SidePanel title="Controls" side="left">
-          <ViewControls />
+          <ControlsPanel />
         </SidePanel>
         <main className={`views${maximised ? ` maximised-${maximised}` : ''}`} aria-label="Views">
           <EmbeddingView

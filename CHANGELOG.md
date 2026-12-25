@@ -6,6 +6,13 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The foundation of the analysis workflow: runs kept apart from the data, steps
+  that can be cancelled, and a record of how each result was made. There are no
+  analysis steps yet, so the interface does not show it.
+- `tessellum launch --workspace` chooses the folder analysis runs are kept in.
+
 ## [0.1.0] - 2026-12-24
 
 The first release: an explorer for processed single-cell and spatial data.

@@ -10,6 +10,7 @@ from pydantic import BaseModel
 from tessellum import __version__
 from tessellum.data.dataset import Dataset
 from tessellum.server.deps import DatasetDep, ViewDep, read
+from tessellum.workflow.overlay import OverlayDataset
 
 public = APIRouter()
 router = APIRouter()
@@ -23,16 +24,21 @@ class Health(BaseModel):
 
 
 class ColumnModel(BaseModel):
-    """One cell metadata column."""
+    """One cell metadata column; ``step`` names the workflow step that wrote it."""
 
     name: str
     kind: Literal["categorical", "continuous", "unsupported"]
     n_categories: int | None = None
     reason: str | None = None
+    step: str | None = None
 
 
 class DatasetInfo(BaseModel):
-    """What the open dataset holds."""
+    """What the open dataset holds, with a run's outputs when one was named.
+
+    ``embedding_steps`` gives the workflow step that wrote an embedding, for
+    those the run added.
+    """
 
     name: str
     n_obs: int
@@ -41,6 +47,7 @@ class DatasetInfo(BaseModel):
     prepared: bool
     columns: list[ColumnModel]
     embeddings: list[str]
+    embedding_steps: dict[str, str]
     samples: list[str]
     layers: list[str]
 
@@ -62,6 +69,9 @@ def _describe(ds: Dataset, source: Dataset) -> DatasetInfo:
         prepared=isinstance(source, PreparedStore),
         columns=[ColumnModel(**vars(c)) for c in ds.obs_columns()],
         embeddings=ds.embeddings(),
+        embedding_steps=(
+            ds.embedding_steps() if isinstance(ds, OverlayDataset) else {}
+        ),
         samples=ds.samples(),
         layers=ds.layers(),
     )
