@@ -8,9 +8,10 @@ All notable changes to this project are recorded here. The format follows
 
 ### Added
 
-- The foundation of the analysis workflow: runs kept apart from the data, steps
-  that can be cancelled, and a record of how each result was made. There are no
-  analysis steps yet, so the interface does not show it.
+- A Workflow tab for analysis: runs kept apart from the data, steps that can be
+  cancelled, and a record of how each result was made.
+- Sample metadata: give each cell its sample's condition, donor or batch from a
+  CSV or TSV table, with a report of what did not match.
 - `tessellum launch --workspace` chooses the folder analysis runs are kept in.
 
 ## [0.1.0] - 2026-12-24

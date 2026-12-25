@@ -12,8 +12,10 @@ import { useMemo, useState } from 'react';
 
 import type { StepInfo, StepState } from '../api/client';
 import { JobProgress } from '../components/JobProgress';
-import { ParamForm } from '../components/ParamForm';
+import { ParamForm, type Choices } from '../components/ParamForm';
+import { StepDiagnostic } from '../diagnostics/StepDiagnostic';
 import { formFields, label } from '../lib/schema';
+import { useDataset } from '../state/dataset';
 import { useWorkflow } from '../state/workflow';
 
 const SOURCE = '(no run: the source only)';
@@ -71,7 +73,22 @@ function RunPicker() {
 
 /** One step: its advice, its parameters and its progress. */
 function StepBody({ info, state, busy }: { info: StepInfo; state: StepState; busy: boolean }) {
-  const { forms, setForm, start, cancel, attempt } = useWorkflow();
+  const { run, forms, tables, setForm, upload, start, cancel, attempt } = useWorkflow();
+  const columns = useDataset((s) => s.info?.columns);
+  const choices: Choices = {
+    tables,
+    // A step reads the source, so a run's own columns are not offered.
+    cellColumns: (columns ?? [])
+      .filter((c) => c.kind !== 'unsupported' && !c.step)
+      .map((c) => c.name),
+    upload: async (file) => {
+      let name: string | null = null;
+      await attempt(async () => {
+        name = await upload(file);
+      });
+      return name;
+    },
+  };
   const fields = useMemo(() => formFields(info.parameters), [info]);
   const form = forms[info.name];
   if (form === undefined) return null;
@@ -88,6 +105,36 @@ function StepBody({ info, state, busy }: { info: StepInfo; state: StepState; bus
           step again.
         </p>
       )}
+      <ParamForm
+        id={id}
+        fields={fields}
+        values={form.params}
+        choices={choices}
+        disabled={busy}
+        onChange={(params) => setForm(info.name, { ...form, params })}
+      />
+      {info.random && (
+        <NumberInput
+          id={`${id}-seed`}
+          size="sm"
+          label="Random seed"
+          helperText="The same seed gives the same result."
+          min={0}
+          max={2 ** 32 - 1}
+          disabled={busy}
+          value={form.seed}
+          onChange={(_, { value }) => setForm(info.name, { ...form, seed: Number(value) })}
+        />
+      )}
+      <Button size="sm" disabled={busy} onClick={() => void attempt(() => start(info.name))}>
+        {outputs === null ? 'Run' : 'Run again'}
+      </Button>
+      {job && job.state !== 'done' && (
+        <JobProgress job={job} onCancel={() => void attempt(() => cancel(info.name))} />
+      )}
+      {finished && (
+        <p className="summary-hint">Results from {dateTime.format(new Date(finished))}.</p>
+      )}
       {flags.map((flag) => (
         <InlineNotification
           key={flag.code}
@@ -98,33 +145,7 @@ function StepBody({ info, state, busy }: { info: StepInfo; state: StepState; bus
           subtitle={flag.message}
         />
       ))}
-      <ParamForm
-        id={id}
-        fields={fields}
-        values={form.params}
-        disabled={busy}
-        onChange={(params) => setForm(info.name, { ...form, params })}
-      />
-      <NumberInput
-        id={`${id}-seed`}
-        size="sm"
-        label="Random seed"
-        helperText="The same seed gives the same result."
-        min={0}
-        max={2 ** 32 - 1}
-        disabled={busy}
-        value={form.seed}
-        onChange={(_, { value }) => setForm(info.name, { ...form, seed: Number(value) })}
-      />
-      <Button size="sm" disabled={busy} onClick={() => void attempt(() => start(info.name))}>
-        {outputs === null ? 'Run' : 'Run again'}
-      </Button>
-      {job && job.state !== 'done' && (
-        <JobProgress job={job} onCancel={() => void attempt(() => cancel(info.name))} />
-      )}
-      {finished && (
-        <p className="summary-hint">Results from {dateTime.format(new Date(finished))}.</p>
-      )}
+      {run && finished && <StepDiagnostic key={finished} run={run.name} step={info.name} />}
     </div>
   );
 }

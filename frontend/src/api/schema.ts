@@ -586,7 +586,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Tables
+         * @description The tables kept with the run.
+         */
+        get: operations["tables_api_runs__run__tables_get"];
         put?: never;
         /**
          * Upload Table
@@ -1180,6 +1184,8 @@ export interface components {
         /**
          * StepInfo
          * @description A workflow step: what it needs, and the JSON schema of its parameters.
+         *
+         *     ``random`` says whether the seed matters.
          */
         StepInfo: {
             /** Name */
@@ -1190,6 +1196,8 @@ export interface components {
             parameters: {
                 [key: string]: unknown;
             };
+            /** Random */
+            random: boolean;
         };
         /**
          * StepRecord
@@ -1276,12 +1284,14 @@ export interface components {
             text: string;
         };
         /**
-         * TableSaved
-         * @description The name a table was saved under.
+         * TableInfo
+         * @description A table kept with the run, and its columns.
          */
-        TableSaved: {
+        TableInfo: {
             /** Name */
             name: string;
+            /** Columns */
+            columns: string[];
         };
         /** ValidationError */
         ValidationError: {
@@ -2281,6 +2291,37 @@ export interface operations {
             };
         };
     };
+    tables_api_runs__run__tables_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TableInfo"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     upload_table_api_runs__run__tables_post: {
         parameters: {
             query?: never;
@@ -2302,7 +2343,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TableSaved"];
+                    "application/json": components["schemas"]["TableInfo"];
                 };
             };
             /** @description Validation Error */

@@ -50,11 +50,17 @@ def noop_state(client: TestClient) -> dict[str, Any]:
 
 
 def test_the_step_list_describes_the_form(client: TestClient) -> None:
-    (step,) = client.get("/api/workflow/steps").json()
-    assert (step["name"], step["depends_on"]) == ("noop", [])
-    for field in step["parameters"]["properties"].values():
-        assert field["description"]
-        assert "default" in field
+    steps = {step["name"]: step for step in client.get("/api/workflow/steps").json()}
+    assert list(steps) == ["noop", "sample_metadata"]
+    assert steps["noop"]["depends_on"] == []
+    assert steps["noop"]["random"]
+    assert not steps["sample_metadata"]["random"]
+    for step in steps.values():
+        schema = step["parameters"]
+        for model in (schema, *schema.get("$defs", {}).values()):
+            for name, field in model["properties"].items():
+                assert field["description"], name
+                assert "default" in field, name
 
 
 def test_runs_are_created_and_listed(client: TestClient, tmp_path: Path) -> None:
@@ -152,10 +158,13 @@ def test_bad_requests_are_explained(client: TestClient) -> None:
 
 def test_tables_are_kept_and_never_replaced(client: TestClient, tmp_path: Path) -> None:
     url, table = "/api/runs/first/tables", {"name": "samples.csv", "text": "a,b\r\n1,2"}
-    assert client.post(url, json=table).json() == {"name": "samples.csv"}
+    info = {"name": "samples.csv", "columns": ["a", "b"]}
+    assert client.get(url).json() == []
+    assert client.post(url, json=table).json() == info
+    assert client.get(url).json() == [info]
     saved = tmp_path / "small" / "first.analysis.zarr" / "tables" / "samples.csv"
     assert saved.read_bytes() == b"a,b\r\n1,2"
     assert client.post(url, json=table).status_code == 200
-    assert client.post(url, json={**table, "text": "a"}).status_code == 409
+    assert client.post(url, json={**table, "text": "a\n1"}).status_code == 409
     for name in ("../samples.csv", "samples.xlsx"):
         assert client.post(url, json={**table, "name": name}).status_code == 422

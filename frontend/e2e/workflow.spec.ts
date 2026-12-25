@@ -97,6 +97,12 @@ test('a step runs, shows progress, cancels and runs again', async ({ page }) => 
     .locator('.side-panel.left')
     .evaluate((panel) => panel.scrollWidth - panel.clientWidth);
   expect(overflow).toBe(0);
+  // Its colour fades in as it is enabled; contrast is measured after that.
+  await page.mouse.move(0, 0);
+  await expect(page.getByRole('button', { name: 'Run again' })).toHaveCSS(
+    'background-color',
+    'rgb(15, 98, 254)',
+  );
   const { violations } = await new AxeBuilder({ page }).include('.side-panel.left').analyze();
   expect(violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
   await page.screenshot({ path: 'test-results/workflow-panel.png' });
@@ -168,7 +174,8 @@ test('stale outputs are labelled, and errors are explained', async ({ page }) =>
   await page.route('**/api/runs/first', async (route) => {
     const response = await route.fetch();
     const json = (await response.json()) as { steps: Record<string, unknown>[] };
-    for (const s of json.steps) Object.assign(s, { status: 'stale', outputs: 'stale' });
+    const noop = json.steps.find((s) => s.name === 'noop');
+    Object.assign(noop ?? {}, { status: 'stale', outputs: 'stale' });
     await route.fulfill({ json });
   });
   await open(page);

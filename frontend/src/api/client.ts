@@ -219,3 +219,33 @@ export async function cancelJob(id: string): Promise<void> {
   });
   if (data === undefined) fail(response, error);
 }
+
+export type TableInfo = components['schemas']['TableInfo'];
+
+/** The tables kept with a run. */
+export async function fetchTables(run: string): Promise<TableInfo[]> {
+  const { data, error, response } = await api.GET('/api/runs/{run}/tables', {
+    params: { path: { run } },
+  });
+  if (data === undefined) fail(response, error);
+  return data;
+}
+
+/** Keep a copy of a table with a run. */
+export async function uploadTable(run: string, file: File): Promise<TableInfo> {
+  const { data, error, response } = await api.POST('/api/runs/{run}/tables', {
+    params: { path: { run } },
+    body: { name: file.name, text: await file.text() },
+  });
+  if (data === undefined) fail(response, error);
+  return data;
+}
+
+/** The data of a finished step's diagnostic; each step has its own shape. */
+export async function fetchDiagnostic(run: string, step: string): Promise<unknown> {
+  const { data, error, response } = await api.GET('/api/runs/{run}/steps/{step}/diagnostics', {
+    params: { path: { run, step } },
+  });
+  if (data === undefined) fail(response, error);
+  return data.data;
+}

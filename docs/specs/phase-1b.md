@@ -213,6 +213,19 @@ Branch `p1b/03-sample-metadata`. Depends on P1B-01. Covers WF-F15.
 
 **Done when.** Join tests pass, including duplicate and missing keys.
 
+As built (P1B-03), in two parts, backend then interface:
+
+- Either table can be used alone. With both, the sample table joins through the samples the cell table assigned, unless a cell column is chosen.
+- Columns of numbers become numbers; everything else is categorical, in order of appearance. `name_columns` lists number columns that are names, such as donors 1, 2 and 3. Numbers with leading zeros, and whole numbers too long for `float32`, stay names without being asked.
+- Empty, `NA`, `N/A` and `NaN` are missing. `None` is not, since it can be a treatment.
+- A table where no key matches is an error that shows keys from both sides, not a run with every value missing.
+- Of the cell table, only the sample column is added. It can have at most 1,000 samples.
+- Tables must be UTF-8, with the same number of values on every line; an error names the line.
+- Outputs can now have any name, as a table's columns do. A joined column named like one in the source is shown as `condition (sample_metadata)`.
+- A step can say that it uses no random numbers, and the interface then does not ask for a seed.
+- One million cells join in 2.2 s with a peak of 0.7 GiB on the reference machine.
+- Parameters that name a table or a column say so in their schema (`widget`), and `ParamForm` offers a list to choose from. Later steps can use the same.
+
 ### P1B-04 Cell-level quality control
 
 Branch `p1b/04-cell-qc`. Depends on P1B-03. Covers WF-F1.

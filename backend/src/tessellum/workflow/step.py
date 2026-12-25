@@ -83,6 +83,7 @@ class Step:
         depends_on: Steps whose outputs it reads.
         run: Does the work, writing through ``context.out``.
         diagnostics: Computes the diagnostic from the finished outputs.
+        random: Whether the seed matters; if not, the interface does not ask.
     """
 
     name: str
@@ -90,3 +91,4 @@ class Step:
     depends_on: tuple[str, ...]
     run: Callable[[StepContext, Any], None]
     diagnostics: Callable[[AnalysisRun], DiagnosticSet]
+    random: bool = True

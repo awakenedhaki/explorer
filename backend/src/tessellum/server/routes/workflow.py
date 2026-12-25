@@ -21,16 +21,21 @@ from tessellum.workflow.run import (
     table_of,
 )
 from tessellum.workflow.step import MEMORY_BUDGET, Flag, Step, StepParams
+from tessellum.workflow.tables import check_table, table_columns
 
 router = APIRouter()
 
 
 class StepInfo(BaseModel):
-    """A workflow step: what it needs, and the JSON schema of its parameters."""
+    """A workflow step: what it needs, and the JSON schema of its parameters.
+
+    ``random`` says whether the seed matters.
+    """
 
     name: str
     depends_on: list[str]
     parameters: dict[str, Any]
+    random: bool
 
 
 class RunSummary(BaseModel):
@@ -91,10 +96,11 @@ class Table(BaseModel):
     text: str
 
 
-class TableSaved(BaseModel):
-    """The name a table was saved under."""
+class TableInfo(BaseModel):
+    """A table kept with the run, and its columns."""
 
     name: str
+    columns: list[str]
 
 
 @router.get("/workflow/steps")
@@ -105,6 +111,7 @@ async def workflow_steps() -> list[StepInfo]:
             name=step.name,
             depends_on=list(step.depends_on),
             parameters=step.params.model_json_schema(),
+            random=step.random,
         )
         for step in steps().values()
     ]
@@ -181,13 +188,23 @@ async def step_record(run: RunDep, step: str) -> StepRecord:
     return run.record(step)
 
 
+@router.get("/runs/{run}/tables")
+async def tables(request: Request, run: RunDep) -> list[TableInfo]:
+    """The tables kept with the run."""
+    return await read(request, lambda: [_table_info(path) for path in run.tables()])
+
+
 @router.post("/runs/{run}/tables")
 async def upload_table(
     request: Request, run: RunDep, body: Annotated[Table, Body()]
-) -> TableSaved:
+) -> TableInfo:
     """Keep a copy of a sample or region table with the run."""
-    saved = await read(request, run.save_table, body.name, body.text)
-    return TableSaved(name=saved.name)
+    check_table(body.text, body.name)
+    return _table_info(await read(request, run.save_table, body.name, body.text))
+
+
+def _table_info(path: Path) -> TableInfo:
+    return TableInfo(name=path.name, columns=table_columns(path))
 
 
 def _summary(run: AnalysisRun) -> RunSummary:

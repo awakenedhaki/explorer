@@ -1476,6 +1476,48 @@
       }
     },
     "/api/runs/{run}/tables": {
+      "get": {
+        "summary": "Tables",
+        "description": "The tables kept with the run.",
+        "operationId": "tables_api_runs__run__tables_get",
+        "parameters": [
+          {
+            "name": "run",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TableInfo"
+                  },
+                  "title": "Response Tables Api Runs  Run  Tables Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
       "post": {
         "summary": "Upload Table",
         "description": "Keep a copy of a sample or region table with the run.",
@@ -1507,7 +1549,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TableSaved"
+                  "$ref": "#/components/schemas/TableInfo"
                 }
               }
             }
@@ -2928,16 +2970,21 @@
             "additionalProperties": true,
             "type": "object",
             "title": "Parameters"
+          },
+          "random": {
+            "type": "boolean",
+            "title": "Random"
           }
         },
         "type": "object",
         "required": [
           "name",
           "depends_on",
-          "parameters"
+          "parameters",
+          "random"
         ],
         "title": "StepInfo",
-        "description": "A workflow step: what it needs, and the JSON schema of its parameters."
+        "description": "A workflow step: what it needs, and the JSON schema of its parameters.\n\n``random`` says whether the seed matters."
       },
       "StepRecord": {
         "properties": {
@@ -3107,19 +3154,27 @@
         "title": "Table",
         "description": "A table to keep with the run."
       },
-      "TableSaved": {
+      "TableInfo": {
         "properties": {
           "name": {
             "type": "string",
             "title": "Name"
+          },
+          "columns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Columns"
           }
         },
         "type": "object",
         "required": [
-          "name"
+          "name",
+          "columns"
         ],
-        "title": "TableSaved",
-        "description": "The name a table was saved under."
+        "title": "TableInfo",
+        "description": "A table kept with the run, and its columns."
       },
       "ValidationError": {
         "properties": {

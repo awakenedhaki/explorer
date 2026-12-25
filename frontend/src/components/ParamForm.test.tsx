@@ -51,7 +51,7 @@ function type(id: string, text: string) {
 function press(name: string) {
   const button = [...host.querySelectorAll('button')].find(
     (b) =>
-      b.textContent === name ||
+      b.getAttribute('aria-label') === name ||
       document.getElementById(b.getAttribute('aria-labelledby') ?? '')?.textContent === name,
   );
   if (button === undefined) throw new Error(`no button ${name}`);
@@ -93,7 +93,7 @@ it('adds to and removes from lists, within their limits', () => {
   type('f-resolutions-2', '2');
   expect(values.resolutions).toEqual([0.5, 1, 2]);
   const add = [...host.querySelectorAll('button')].find(
-    (b) => b.textContent === 'Add to resolutions',
+    (b) => b.getAttribute('aria-label') === 'Add to resolutions',
   );
   expect(add?.disabled).toBe(true);
   press('Remove resolutions 1');

@@ -27,7 +27,7 @@ from filelock import FileLock, Timeout
 from pydantic import BaseModel
 
 from tessellum import __version__
-from tessellum.data.anndata_reader import to_column
+from tessellum.data.anndata_reader import categorical_info, to_column
 from tessellum.data.dataset import Column, ColumnInfo, Dataset
 from tessellum.session import data_dir
 from tessellum.workflow.step import Flag
@@ -97,6 +97,7 @@ class StepWriter:
             n_vars: Genes in the dataset.
         """
         self._root: Any = zarr.create_group(path)
+        self._written: set[tuple[str, str]] = set()
         self._length = {"obs": n_obs, "var": n_vars, "obsm": n_obs}
 
     def obs(self, name: str, values: Any) -> None:
@@ -140,6 +141,15 @@ class StepWriter:
         """
         self._array("uns", name, np.asarray(values))
 
+    def data(self, name: str, value: Any) -> None:
+        """Write diagnostic data that is not an array.
+
+        Args:
+            name: Its name.
+            value: Anything JSON can hold.
+        """
+        self._root.require_group("uns").attrs[name] = value
+
     def _column(self, kind: str, name: str, values: Any) -> None:
         column = to_column(name, values)
         array = column.codes if column.is_categorical else column.values
@@ -149,13 +159,19 @@ class StepWriter:
             stored.attrs["categories"] = column.categories
 
     def _array(self, kind: str, name: str, values: np.ndarray) -> Any:
-        check_name(name)
         expected = self._length.get(kind)
         if expected is not None and len(values) != expected:
             raise ValueError(
                 f"{kind} {name!r} has {len(values):,} rows; expected {expected:,}"
             )
-        return self._root.create_array(f"{kind}/{name}", data=values)
+        if (kind, name) in self._written:
+            raise ValueError(f"there are two {kind} outputs named {name!r}")
+        self._written.add((kind, name))
+        # A table's column can have any name; a file cannot.
+        key = name if _is_name(name) else f"named-{uuid.uuid4().hex}"
+        array = self._root.create_array(f"{kind}/{key}", data=values)
+        array.attrs["name"] = name
+        return array
 
 
 class AnalysisRun:
@@ -325,7 +341,7 @@ class AnalysisRun:
             if categories is None:
                 infos.append(ColumnInfo(name, "continuous"))
             else:
-                infos.append(ColumnInfo(name, "categorical", len(categories)))
+                infos.append(categorical_info(name, len(categories)))
         return infos
 
     def column(
@@ -382,6 +398,19 @@ class AnalysisRun:
         """
         return np.asarray(self._output(step, "uns", name)[...])
 
+    def data(self, step: str, name: str) -> Any:
+        """Return diagnostic data a step wrote.
+
+        Args:
+            step: The step.
+            name: Its name.
+
+        Returns:
+            What ``StepWriter.data`` was given.
+        """
+        root: Any = zarr.open_group(self._folder(step), mode="r")
+        return root["uns"].attrs[name]
+
     # Writing ------------------------------------------------------------------
 
     def temporary(self, step: str) -> Path:
@@ -428,6 +457,8 @@ class AnalysisRun:
         check_name(name)
         if not name.lower().endswith((".csv", ".tsv")):
             raise ValueError(f"{name!r}: a table must be a .csv or .tsv file")
+        if "\ufffd" in text:
+            raise ValueError(f"{name}: not UTF-8 text; save it as CSV UTF-8")
         path = self.path / "tables" / name
         data = text.encode()
         if path.exists():
@@ -441,6 +472,28 @@ class AnalysisRun:
         tmp = path.with_name(f".{name}.tmp-{uuid.uuid4().hex[:8]}")
         tmp.write_bytes(data)
         tmp.rename(path)
+        return path
+
+    def tables(self) -> list[Path]:
+        """Return the uploaded tables, by name."""
+        folder = self.path / "tables"
+        return sorted(p for p in folder.glob("*") if _is_name(p.name))
+
+    def table(self, name: str) -> Path:
+        """Return where an uploaded table is.
+
+        Args:
+            name: Its file name.
+
+        Returns:
+            The path.
+
+        Raises:
+            KeyError: If the run has no such table.
+        """
+        path = self.path / "tables" / name
+        if path not in self.tables():
+            raise KeyError(f"run {self.name!r} has no table {name!r}")
         return path
 
     def clear_unfinished(self) -> None:
@@ -466,7 +519,8 @@ class AnalysisRun:
         if not folder.is_dir():
             raise KeyError(f"run {self.name!r}: step {step!r} has not been run")
         root: Any = zarr.open_group(folder, mode="r")
-        return dict(sorted(root[kind].arrays())) if kind in root else {}
+        arrays = root[kind].arrays() if kind in root else ()
+        return dict(sorted((str(a.attrs["name"]), a) for _, a in arrays))
 
     def _output(self, step: str, kind: str, name: str) -> Any:
         arrays = self._arrays(step, kind)

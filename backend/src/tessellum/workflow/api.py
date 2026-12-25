@@ -3,7 +3,9 @@
     from tessellum.workflow import api
 
     run = api.create_run("pbmc.tessellum.zarr", "first")
-    api.run_step(run, "qc")
+    table = api.add_table(run, "samples.csv")
+    api.sample_metadata(run, samples=api.SampleTable(
+        file=table, key="sample", dataset_key="sample"))
 
 Steps run in the current process. Interrupt one (Ctrl+C) to cancel it; it
 leaves nothing behind.
@@ -20,8 +22,22 @@ from tessellum.workflow import execute, registry
 from tessellum.workflow import run as runs
 from tessellum.workflow.run import AnalysisRun, StepRecord
 from tessellum.workflow.step import MEMORY_BUDGET
+from tessellum.workflow.steps.sample_metadata import (
+    CellTable,
+    SampleMetadataParams,
+    SampleTable,
+)
+from tessellum.workflow.tables import check_table
 
-__all__ = ["create_run", "open_run", "run_step"]
+__all__ = [
+    "CellTable",
+    "SampleTable",
+    "add_table",
+    "create_run",
+    "open_run",
+    "run_step",
+    "sample_metadata",
+]
 
 
 def create_run(
@@ -107,3 +123,47 @@ def run_step(
         )
     finally:
         dataset.close()
+
+
+def add_table(run: AnalysisRun, path: str | Path) -> str:
+    """Copy a table into a run, so that the run stays complete.
+
+    Args:
+        run: The run.
+        path: A ``.csv`` or ``.tsv`` file, UTF-8.
+
+    Returns:
+        The name steps refer to it by.
+
+    Raises:
+        FileExistsError: If the run has a different table of that name.
+        ValueError: If it cannot be read as a table.
+    """
+    path = Path(path)
+    text = path.read_bytes().decode("utf-8", errors="replace")
+    check_table(text, path.name)
+    return run.save_table(path.name, text).name
+
+
+def sample_metadata(
+    run: AnalysisRun,
+    *,
+    cells: CellTable | None = None,
+    samples: SampleTable | None = None,
+) -> StepRecord:
+    """Give each cell its sample, and what is known about that sample.
+
+    Args:
+        run: The run.
+        cells: Table that assigns cells to samples.
+        samples: Table that describes samples.
+
+    Returns:
+        The step's record.
+
+    Raises:
+        KeyError: If a table or column does not exist.
+        ValueError: If a key is repeated, or none matches.
+    """
+    params = SampleMetadataParams(cells=cells, samples=samples)
+    return run_step(run, "sample_metadata", params.model_dump())

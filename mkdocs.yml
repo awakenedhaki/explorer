@@ -23,6 +23,7 @@ nav:
   - Preparing data: preparing-data.md
   - The interface: interface.md
   - Selections and summaries: selections.md
+  - Analysis: analysis.md
   - Sessions and export: sessions-export.md
   - From R: from-r.md
   - Troubleshooting: troubleshooting.md

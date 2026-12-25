@@ -21,7 +21,10 @@ interface JsonSchema {
   maximum?: number;
   minItems?: number;
   maxItems?: number;
+  widget?: string;
 }
+
+export type Widget = 'table' | 'table-column' | 'cell-column';
 
 type Kind =
   | { kind: 'number' | 'integer'; min?: number; max?: number }
@@ -36,6 +39,8 @@ export type Field = Kind & {
   help: string;
   /** Whether "no value" is allowed. */
   nullable: boolean;
+  /** What a text names: a table, one of its columns, or a cell column. */
+  widget?: Widget;
   /** What a new form, or a new item of a list, starts with. */
   initial: unknown;
 };
@@ -63,9 +68,10 @@ function field(name: string, schema: JsonSchema, defs: Defs): Field {
   return {
     ...kind,
     name,
-    title: label(name),
+    title: titleOf(name, schema),
     help: schema.description ?? type.description ?? '',
     nullable,
+    widget: schema.widget as Widget | undefined,
     initial: 'default' in schema ? schema.default : nullable ? null : empty(kind),
   };
 }
@@ -129,6 +135,12 @@ function empty(kind: Kind): unknown {
     default:
       return null;
   }
+}
+
+/** The title the model gives, unless Pydantic only derived it from the name. */
+function titleOf(name: string, { title }: JsonSchema): string {
+  const own = label(name);
+  return title === undefined || title.toLowerCase() === own.toLowerCase() ? own : title;
 }
 
 /** `sample_metadata` as `Sample metadata`. */
