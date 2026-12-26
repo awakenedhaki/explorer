@@ -407,6 +407,37 @@ condition, or one that lies far from the rest.
 If the groups are clusters, remember that a condition can also change which cells
 fall in a cluster.
 
+## Read and share a run
+
+Each result has a note, **How to read this**, that says what it shows, what to look
+for and what it cannot tell.
+
+**Export run**, below the name of the run, has two choices:
+
+- **HTML report**: one file with every result, its notes and warnings, and every
+  parameter and seed. It opens in any browser, without the app or a network, and
+  can be printed. Results that are out of date are marked. It holds the names
+  of your samples and genes and their results, so share it with care.
+- **Python script**: see below.
+
+## Repeat a run
+
+The script of a run, from **Export run**, holds every step that is up to date, with every parameter and
+seed. It makes a new run, so the first one stays as it is.
+
+```bash
+python first.py              # makes first-rerun
+python first.py second-try   # or another name
+```
+
+It first checks that the dataset, the tables and the region files are the same as
+they were, and stops if one is not. It reads those files from the first run's
+folder, so keep that folder. If other package versions are installed it says so,
+because results can then differ slightly. On the same computer, with the same
+versions, they are identical.
+
+Where scanpy has the same step, a comment beside it gives the call.
+
 ## From Python
 
 The same steps, with the same records:

@@ -26,6 +26,9 @@ All notable changes to this project are recorded here. The format follows
   dot plot and a heatmap. There are no p-values.
 - Cell labels given to clusters or selections beside their marker genes, with the
   time of every change.
+- A Python script of a run, which repeats it as a new run with the same results.
+- An HTML report of a run in one file: every diagnostic, note, warning and parameter.
+- A short note with each diagnostic on how to read it and what it cannot tell.
 - Differential expression between conditions, by sample, with PyDESeq2. It checks
   the samples and the design first, and flags suspect p-value histograms.
 - Regions, such as the cores of a tissue microarray: import GeoJSON outlines or draw

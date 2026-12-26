@@ -579,6 +579,19 @@ Branch `p1b/14-script-report`. Depends on P1B-11 and P1B-13. Covers WF-F26 to WF
 
 **Done when.** S10 passes.
 
+**As built (P1B-14).** Two branches: `p1b/14-script-report` has the script, and `p1b/14b-script-report-panel` the report, the reading notes and the menu.
+
+- S10 is exact for every array and every diagnostic, UMAP included, on one machine. Only the times in the history of label changes differ.
+- The record now holds the memory a step planned for. It sets the size of the chunks, so it can change the last digits of a sum, and a step may refuse to run with less. The script gives it where it is not the default, through `api.run_step`.
+- `api.create_run` takes the checksum of the original dataset and refuses another one. `api.check_files` checks the tables and region files. Other package versions are named, and do not stop the script.
+- The script reads tables and region files from the original run's folder, so it needs that folder. Transforms are written out in full; images are not needed.
+- Steps that are out of date are left out, and named at the top of the script.
+- The scanpy comments are run by the tests, up to the principal components, and give the same selected genes and explained variance.
+- The report is drawn by the same components as the panel. In a report they show every choice at once (each sample, component, group and resolution) and draw canvas plots as SVG. The file has no script, and a policy in it stops it from loading anything.
+- The report also has a density plot of each UMAP, because the comparison window needs WebGL. Tables of markers and differential expression hold the first 20 genes of each group.
+- Steps that are out of date are in the report, and marked. Both UMAP steps share `umap.md`.
+- The reading notes use only headings, lists and paragraphs, so no Markdown library is needed.
+
 ### P1B-15 Workflow release 0.2.0
 
 Branch `p1b/15-workflow-release`. Depends on P1B-14. Covers WF-N1 and WF-N6.

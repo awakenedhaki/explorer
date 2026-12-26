@@ -1,9 +1,8 @@
-import { useState } from 'react';
-
 import { label } from '../../lib/schema';
+import { useReport } from '../../report/context';
 import { DensityPlot } from '../charts/DensityPlot';
 import { Histogram } from '../charts/Histogram';
-import { SamplePicker } from '../charts/SamplePicker';
+import { PerSample } from '../charts/PerSample';
 import { worstSample, type Metric, type QcData } from './data';
 
 const number = new Intl.NumberFormat();
@@ -16,7 +15,6 @@ const reasonTitle = (reason: string) => label(reason).replace(/ mt$/, ' mitochon
 /** How many cells each sample lost and why, and where its limits lie. */
 export function QcReport({ data }: { data: QcData }) {
   const { samples, removed, histograms, density, facts } = data;
-  const [sample, setSample] = useState(() => worstSample(removed));
   return (
     <div className="step-report" data-testid="qc-report">
       <h4>Cells removed</h4>
@@ -32,10 +30,13 @@ export function QcReport({ data }: { data: QcData }) {
         Mitochondrial genes found: {number.format(facts.mt_genes)}.
       </p>
       <h4>Distributions</h4>
-      <SamplePicker id="qc-sample" samples={samples} sample={sample} onChange={setSample} />
-      {histograms.map((metric) => (
-        <Distribution key={metric.metric} metric={metric} sample={sample} />
-      ))}
+      <PerSample id="qc-sample" samples={samples} first={worstSample(removed)}>
+        {(sample) =>
+          histograms.map((metric) => (
+            <Distribution key={metric.metric} metric={metric} sample={sample} />
+          ))
+        }
+      </PerSample>
       {density && (
         <DensityPlot
           title="Counts and genes detected"
@@ -54,6 +55,7 @@ export function QcReport({ data }: { data: QcData }) {
 
 function Removed({ samples, removed }: Pick<QcData, 'samples' | 'removed'>) {
   const reasons = Object.entries(removed.reasons);
+  const report = useReport();
   return (
     <>
       {/* Focusable, so the keyboard can scroll it. */}
@@ -89,7 +91,8 @@ function Removed({ samples, removed }: Pick<QcData, 'samples' | 'removed'>) {
       </div>
       {reasons.length > 1 && (
         <p className="summary-hint">
-          Scroll the table sideways for each reason. A cell can fail for more than one.
+          {!report && 'Scroll the table sideways for each reason. '}A cell can fail for more than
+          one reason.
         </p>
       )}
     </>

@@ -1,9 +1,10 @@
 import { Button, Dropdown } from '@carbon/react';
 import { memo, useState } from 'react';
 
+import { useReport } from '../../report/context';
 import { useDataset } from '../../state/dataset';
 import { useView } from '../../state/view';
-import { ClusterDetails } from './ClusterDetails';
+import { ClusterDetails, ClusterPlots } from './ClusterDetails';
 import type { Clustering, ClusteringData } from './data';
 
 const number = new Intl.NumberFormat();
@@ -12,6 +13,7 @@ const three = new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 });
 /** How many clusters each resolution gives, and a closer look at one of them. */
 export const ClusteringReport = memo(function ClusteringReport({ data }: { data: ClusteringData }) {
   const { results } = data;
+  const report = useReport();
   const [name, setName] = useState((results.find((r) => r.resolution === 1) ?? results[0])?.name);
   const [open, setOpen] = useState(false);
   const columns = useDataset((s) => s.info?.columns);
@@ -46,30 +48,43 @@ export const ClusteringReport = memo(function ClusteringReport({ data }: { data:
         Modularity is the share of links inside clusters, less that expected by chance. The highest
         is not always the most useful.
       </p>
-      <Dropdown
-        id="clustering-chosen"
-        size="sm"
-        titleText="Look closer at"
-        label="Choose a clustering"
-        items={results.map((r) => r.name)}
-        selectedItem={name ?? null}
-        onChange={({ selectedItem }) => selectedItem && setName(selectedItem)}
-      />
-      <Sizes sizes={chosen.sizes} />
-      <Closest closest={chosen.closest} />
-      <div className="report-actions">
-        <Button
-          size="sm"
-          kind="tertiary"
-          disabled={!column}
-          onClick={() => column && void setColourBy(column.name)}
-        >
-          Colour cells
-        </Button>
-        <Button size="sm" kind="tertiary" onClick={() => setOpen(true)}>
-          Show details
-        </Button>
-      </div>
+      {report ? (
+        results.map((result) => (
+          <section key={result.name} className="cluster-details">
+            <h4>{result.name}</h4>
+            <Sizes sizes={result.sizes} />
+            <Closest closest={result.closest} />
+            <ClusterPlots clustering={result} facts={data.facts} />
+          </section>
+        ))
+      ) : (
+        <>
+          <Dropdown
+            id="clustering-chosen"
+            size="sm"
+            titleText="Look closer at"
+            label="Choose a clustering"
+            items={results.map((r) => r.name)}
+            selectedItem={name ?? null}
+            onChange={({ selectedItem }) => selectedItem && setName(selectedItem)}
+          />
+          <Sizes sizes={chosen.sizes} />
+          <Closest closest={chosen.closest} />
+          <div className="report-actions">
+            <Button
+              size="sm"
+              kind="tertiary"
+              disabled={!column}
+              onClick={() => column && void setColourBy(column.name)}
+            >
+              Colour cells
+            </Button>
+            <Button size="sm" kind="tertiary" onClick={() => setOpen(true)}>
+              Show details
+            </Button>
+          </div>
+        </>
+      )}
       {open && (
         <ClusterDetails clustering={chosen} facts={data.facts} onClose={() => setOpen(false)} />
       )}

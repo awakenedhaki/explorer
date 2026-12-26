@@ -21,6 +21,7 @@ from tessellum.workflow.run import (
     list_runs,
     table_of,
 )
+from tessellum.workflow.script import run_script
 from tessellum.workflow.step import MEMORY_BUDGET, Flag, Step, StepParams
 from tessellum.workflow.steps.markers import (
     EFFECTS,
@@ -168,6 +169,13 @@ async def run_state(request: Request, run: RunDep) -> RunState:
     """The state of every step of a run."""
     runner: StepRunner = request.app.state.steps
     return await read(request, _run_state, run, runner.latest(run.path))
+
+
+@router.get("/runs/{run}/script", response_class=Response)
+async def script(request: Request, run: RunDep) -> Response:
+    """A Python script that repeats the run as a new one."""
+    text = await read(request, lambda: run_script(run))
+    return Response(text, media_type="text/x-python")
 
 
 @router.post("/runs/{run}/steps/{step}")

@@ -86,6 +86,7 @@ def _execute(
             method=str(getattr(params, "method", step.name)),
             parameters=params.model_dump(mode="json"),
             seed=seed,
+            memory_budget_bytes=memory_budget_bytes,
             versions=package_versions(),
             started=started,
             finished=dt.datetime.now(dt.UTC),

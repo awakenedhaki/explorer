@@ -1,7 +1,10 @@
 import { Button } from '@carbon/react';
 import { useState } from 'react';
 
+import { useReport } from '../../report/context';
 import { useWorkflow } from '../../state/workflow';
+import { BinsSvg } from '../charts/BinsSvg';
+import { binPositions } from '../charts/pixels';
 import { CompareUmaps } from './CompareUmaps';
 
 /** What `workflow/steps/umap.py` reports. */
@@ -10,14 +13,38 @@ export interface UmapData {
 }
 
 const number = new Intl.NumberFormat();
+const BINS = 160;
 
 /** Where the result is, and a way to see both results together. */
 export function UmapReport({ data: { facts } }: { data: UmapData }) {
   const run = useWorkflow((s) => s.run);
+  const report = useReport();
   const [open, setOpen] = useState(false);
   const both = ['umap_a', 'umap_b'].every(
     (name) => run?.steps.find((s) => s.name === name)?.outputs != null,
   );
+  if (report) {
+    const coords = report.umaps[facts.embedding.replace('X_', '')];
+    if (coords === undefined) return null;
+    const { x, y, cells } = binPositions(coords, BINS);
+    return (
+      <div className="step-report">
+        <p>{number.format(facts.cells)} cells placed.</p>
+        <figure className="gene-scatter">
+          <figcaption>
+            <strong>Cells by position</strong> Lighter where there are more cells, on a log scale
+          </figcaption>
+          <BinsSvg
+            bins={BINS}
+            x={x}
+            y={y}
+            colours={cells.map((n) => Math.log10(1 + n))}
+            label="Cells by position"
+          />
+        </figure>
+      </div>
+    );
+  }
   return (
     <div className="step-report" data-testid="umap-report">
       <p className="summary-hint">

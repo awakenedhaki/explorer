@@ -1,6 +1,7 @@
 import { Button, Modal } from '@carbon/react';
 import { memo, useState } from 'react';
 
+import { useReport } from '../../report/context';
 import { useDataset } from '../../state/dataset';
 import { useOutputLabels } from '../../state/outputLabels';
 import { useView } from '../../state/view';
@@ -30,6 +31,7 @@ const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeS
 /** The cells of each label, and how the labels came to be. */
 export const LabelsReport = memo(function LabelsReport({ data }: { data: LabelsData }) {
   const { facts, history } = data;
+  const report = useReport();
   const [open, setOpen] = useState(false);
   const setColourBy = useView((s) => s.setColourBy);
   // Its name may show the step, when the source has a column of the same name.
@@ -54,26 +56,32 @@ export const LabelsReport = memo(function LabelsReport({ data }: { data: LabelsD
           ))}
         </tbody>
       </table>
-      <div className="report-actions">
-        <Button
-          size="sm"
-          kind="tertiary"
-          disabled={!column}
-          onClick={() => column && void setColourBy(column)}
-        >
-          Colour cells
-        </Button>
-        <Button size="sm" kind="tertiary" onClick={() => setOpen(true)}>
-          Show {history.length} {history.length === 1 ? 'change' : 'changes'}
-        </Button>
-      </div>
+      {report ? (
+        <>
+          <h4>Changes</h4>
+          <Changes history={history} />
+        </>
+      ) : (
+        <div className="report-actions">
+          <Button
+            size="sm"
+            kind="tertiary"
+            disabled={!column}
+            onClick={() => column && void setColourBy(column)}
+          >
+            Colour cells
+          </Button>
+          <Button size="sm" kind="tertiary" onClick={() => setOpen(true)}>
+            Show {history.length} {history.length === 1 ? 'change' : 'changes'}
+          </Button>
+        </div>
+      )}
       {open && <History history={history} onClose={() => setOpen(false)} />}
     </div>
   );
 });
 
 function History({ history, onClose }: { history: LabelsData['history']; onClose: () => void }) {
-  const labels = useOutputLabels();
   return (
     <Modal
       open
@@ -84,6 +92,15 @@ function History({ history, onClose }: { history: LabelsData['history']; onClose
       className="cluster-details"
       data-testid="label-history"
     >
+      <Changes history={history} />
+    </Modal>
+  );
+}
+
+function Changes({ history }: Pick<LabelsData, 'history'>) {
+  const labels = useOutputLabels();
+  return (
+    <>
       <p className="summary-hint">
         What changed each time the step was run, the latest first. A label that is the same before
         and after was kept while its cells changed.
@@ -114,6 +131,6 @@ function History({ history, onClose }: { history: LabelsData['history']; onClose
           ))}
         </tbody>
       </table>
-    </Modal>
+    </>
   );
 }
