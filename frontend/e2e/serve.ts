@@ -25,7 +25,7 @@ export async function serve(
   const child = spawn(`${tessellum} launch ${dataset} --dev --port ${port}`, {
     shell: true,
     detached: process.platform !== 'win32',
-    env: { ...process.env, TESSELLUM_DEV_TOKEN: TOKEN, TESSELLUM_DATA_DIR: dataDir, ...env },
+    env: { ...process.env, TESSELLUM_DEV_TOKEN: TOKEN, TESSELLUM_WORKSPACE: dataDir, ...env },
     stdio: 'ignore',
   });
   const stop = () => {

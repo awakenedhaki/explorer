@@ -24,6 +24,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/ready": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ready
+         * @description Whether the data folder is readable and the workspace writable. No token.
+         */
+        get: operations["ready_api_ready_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/dataset": {
         parameters: {
             query?: never;
@@ -38,6 +58,66 @@ export interface paths {
         get: operations["dataset_info_api_dataset_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/server": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Server Info
+         * @description What this server offers.
+         */
+        get: operations["server_info_api_server_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/datasets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Datasets
+         * @description The datasets in the data folder, to a depth of 3.
+         */
+        get: operations["datasets_api_datasets_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/datasets/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open From Folder
+         * @description Open a dataset of the data folder, or start preparing it.
+         */
+        post: operations["open_from_folder_api_datasets_open_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1042,6 +1122,27 @@ export interface components {
             cells: number[];
         };
         /**
+         * DatasetEntry
+         * @description A dataset in the folder.
+         *
+         *     ``path`` is relative to the folder. ``size`` is in bytes, for files only.
+         *     ``prepared`` says whether it opens at once: it is a prepared store, or the
+         *     workspace holds one made from it.
+         */
+        DatasetEntry: {
+            /** Path */
+            path: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "AnnData" | "SpatialData" | "prepared";
+            /** Size */
+            size: number | null;
+            /** Prepared */
+            prepared: boolean;
+        };
+        /**
          * DatasetInfo
          * @description What the open dataset holds, with a run's outputs when one was named.
          *
@@ -1474,6 +1575,36 @@ export interface components {
             origin: components["schemas"]["FromLandmarks"] | components["schemas"]["FromMatrix"];
         };
         /**
+         * OpenRequest
+         * @description The dataset to open.
+         */
+        OpenRequest: {
+            /**
+             * Path
+             * @description Relative to the data folder.
+             */
+            path: string;
+            /**
+             * Prepare
+             * @description Prepare it first if needed. Without, it opens as it is: slower by gene, but with every layer.
+             * @default true
+             */
+            prepare: boolean;
+        };
+        /**
+         * Opened
+         * @description An open dataset, or the job that prepares it.
+         *
+         *     ``dataset`` goes in the ``X-Tessellum-Dataset`` header of every request
+         *     about it. When a ``job`` is given instead, open the dataset again once it
+         *     is done.
+         */
+        Opened: {
+            /** Dataset */
+            dataset?: string | null;
+            job?: components["schemas"]["JobStatus"] | null;
+        };
+        /**
          * RankRequest
          * @description Rank genes between selection A and B (every other cell when omitted).
          */
@@ -1525,6 +1656,16 @@ export interface components {
              * @default Exploratory ranking. Cells are not independent replicates, so these numbers are not evidence of differential expression.
              */
             caveat: string;
+        };
+        /**
+         * Readiness
+         * @description Whether the server can do its work, and what is in the way.
+         */
+        Readiness: {
+            /** Ready */
+            ready: boolean;
+            /** Problems */
+            problems: string[];
         };
         /**
          * RegionFileInfo
@@ -1683,6 +1824,18 @@ export interface components {
             polygon: number[][];
         };
         /**
+         * ServerInfo
+         * @description What this server offers.
+         *
+         *     ``choose`` says whether datasets are chosen from a folder.
+         */
+        ServerInfo: {
+            /** Choose */
+            choose: boolean;
+            /** Step Memory Bytes */
+            step_memory_bytes: number;
+        };
+        /**
          * Session
          * @description One dataset's views, colouring and selections.
          *
@@ -1748,9 +1901,9 @@ export interface components {
             seed: number;
             /**
              * Memory Budget Bytes
-             * @default 4294967296
+             * @description The server's if omitted.
              */
-            memory_budget_bytes: number;
+            memory_budget_bytes?: number | null;
         };
         /**
          * StepInfo
@@ -1944,6 +2097,35 @@ export interface operations {
             };
         };
     };
+    ready_api_ready_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Readiness"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Readiness"];
+                };
+            };
+        };
+    };
     dataset_info_api_dataset_get: {
         parameters: {
             query?: {
@@ -1963,6 +2145,79 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DatasetInfo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    server_info_api_server_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerInfo"];
+                };
+            };
+        };
+    };
+    datasets_api_datasets_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatasetEntry"][];
+                };
+            };
+        };
+    };
+    open_from_folder_api_datasets_open_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpenRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Opened"];
                 };
             };
             /** @description Validation Error */

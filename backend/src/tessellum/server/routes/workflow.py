@@ -22,7 +22,7 @@ from tessellum.workflow.run import (
     table_of,
 )
 from tessellum.workflow.script import run_script
-from tessellum.workflow.step import MEMORY_BUDGET, Flag, Step, StepParams
+from tessellum.workflow.step import SMALLEST_BUDGET, Flag, Step, StepParams
 from tessellum.workflow.steps.markers import (
     EFFECTS,
     Effect,
@@ -89,7 +89,9 @@ class StartStep(BaseModel):
 
     params: dict[str, Any] = {}
     seed: int = Field(default=0, ge=0, le=2**32 - 1)
-    memory_budget_bytes: int = Field(default=MEMORY_BUDGET, ge=256 << 20)
+    memory_budget_bytes: int | None = Field(
+        default=None, ge=SMALLEST_BUDGET, description="The server's if omitted."
+    )
 
 
 class Diagnostic(BaseModel):
@@ -201,7 +203,8 @@ async def start_step(
             step=step,
             params=params.model_dump(mode="json"),
             seed=body.seed,
-            memory_budget_bytes=body.memory_budget_bytes,
+            memory_budget_bytes=body.memory_budget_bytes
+            or request.app.state.step_memory,
             table=table_of(ds),
         ),
     )

@@ -30,7 +30,7 @@ import datetime as dt
 import json
 import shutil
 import uuid
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from functools import cached_property
 from pathlib import Path
 from typing import Any
@@ -55,7 +55,9 @@ SCHEMA_VERSION = 2
 MANIFEST = "manifest.json"
 SUFFIX = ".tessellum.zarr"
 BLOCK_ENTRIES = 1 << 28
-"""Values gathered in memory per pass over the source: about 2 GB."""
+"""Values gathered in memory per pass over the source, at most: about 2 GB."""
+BYTES_PER_ENTRY = 16
+"""Memory to plan for each gathered value, with room for sorting."""
 
 
 def is_prepared_store(path: Path) -> bool:
@@ -120,6 +122,8 @@ def write_store(
     *,
     force: bool = False,
     source: Path | None = None,
+    memory_budget_bytes: int | None = None,
+    progress: Callable[[float], None] = lambda fraction: None,
 ) -> Path:
     """Write a prepared store from a dataset, in bounded memory.
 
@@ -138,6 +142,9 @@ def write_store(
         source: The original input, when ``dataset`` reads a converted copy
             of it (vendor folders). Recorded in the manifest and protected by
             the output checks. Defaults to ``dataset.path``.
+        memory_budget_bytes: Memory to plan for; less means more passes.
+        progress: Receives the fraction done, often. An exception it raises
+            stops the work and leaves nothing behind.
 
     Returns:
         The store path.
@@ -148,7 +155,12 @@ def write_store(
     tmp = out_path.parent / f".{out_path.name}.tmp-{uuid.uuid4().hex[:8]}"
     try:
         root = zarr.open_group(tmp, mode="w")
-        manifest = _write_contents(root, dataset, layer, chunk_mb * 2**20 // 4)
+        block = BLOCK_ENTRIES
+        if memory_budget_bytes is not None:
+            block = max(1, min(block, memory_budget_bytes // BYTES_PER_ENTRY))
+        manifest = _write_contents(
+            root, dataset, layer, chunk_mb * 2**20 // 4, block, progress
+        )
         manifest["source_path"] = str(source.resolve())
         manifest["source_checksum"] = fast_checksum(source)
         (tmp / MANIFEST).write_text(json.dumps(manifest, indent=2) + "\n")
@@ -162,7 +174,12 @@ def write_store(
 
 
 def _write_contents(
-    root: Any, dataset: AnnDataReader, layer: str | None, chunk_entries: int
+    root: Any,
+    dataset: AnnDataReader,
+    layer: str | None,
+    chunk_entries: int,
+    block_entries: int,
+    progress: Callable[[float], None],
 ) -> dict[str, Any]:
     _strings(root, "obs/_index", dataset.obs_names())
     columns = []
@@ -204,7 +221,7 @@ def _write_contents(
         samples.append(sample_entry)
 
     root.create_array("lod/order", data=make_lod_order(dataset.n_obs))
-    nnz = _write_matrix(root, dataset, layer, chunk_entries)
+    nnz = _write_matrix(root, dataset, layer, chunk_entries, block_entries, progress)
 
     return {
         "schema_version": SCHEMA_VERSION,
@@ -250,28 +267,37 @@ def _strings(root: Any, name: str, values: np.ndarray) -> None:
 
 
 def _write_matrix(
-    root: Any, dataset: AnnDataReader, layer: str | None, chunk_entries: int
+    root: Any,
+    dataset: AnnDataReader,
+    layer: str | None,
+    chunk_entries: int,
+    block_entries: int,
+    progress: Callable[[float], None],
 ) -> int:
     """Write ``X`` gene by gene and return the number of stored values."""
     if dataset.matrix_encoding(layer) == "csc_matrix":
         indptr, indices, data = dataset.csc_parts(layer)
         out_indices, out_data = _matrix_arrays(root, indptr, chunk_entries)
         for start, end in _spans(int(indptr[-1]), chunk_entries):
+            progress(start / int(indptr[-1]))
             out_indices[start:end] = np.asarray(indices[start:end], np.uint32)
             out_data[start:end] = np.asarray(data[start:end], np.float32)
         return int(indptr[-1])
 
     counts = np.zeros(dataset.n_vars, np.int64)
-    for _, block in dataset.row_blocks(layer):
+    for row0, block in dataset.row_blocks(layer):
+        progress(row0 / dataset.n_obs / 10)  # counting takes little of the time
         counts += np.bincount(block.indices, minlength=dataset.n_vars)
     indptr = np.concatenate([[0], np.cumsum(counts)])
     out_indices, out_data = _matrix_arrays(root, indptr, chunk_entries)
-    for first, last in ranges_by_entries(indptr, BLOCK_ENTRIES):
+    passes = list(ranges_by_entries(indptr, block_entries))
+    for n, (first, last) in enumerate(passes):
         base, size = int(indptr[first]), int(indptr[last] - indptr[first])
         rows = np.empty(size, np.uint32)
         values = np.empty(size, np.float32)
         cursor = indptr[first:last] - base
         for row0, block in dataset.row_blocks(layer):
+            progress(0.1 + 0.9 * (n + row0 / dataset.n_obs) / len(passes))
             keep = (block.indices >= first) & (block.indices < last)
             if not keep.any():
                 continue

@@ -22,7 +22,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from tessellum import __version__
 
-DATA_DIR_VARIABLE = "TESSELLUM_DATA_DIR"
+WORKSPACE_VARIABLE = "TESSELLUM_WORKSPACE"
 MAX_SETS = 50
 
 Finite = Annotated[float, Field(allow_inf_nan=False)]
@@ -151,12 +151,12 @@ def decode_mask(encoded: str, n_obs: int) -> np.ndarray:
 
 
 def data_dir() -> Path:
-    """Return where sessions are kept.
+    """Return where sessions, analysis runs and prepared stores are kept.
 
     Returns:
-        ``TESSELLUM_DATA_DIR`` when set, otherwise the user data directory.
+        ``TESSELLUM_WORKSPACE`` when set, otherwise the user data directory.
     """
-    chosen = os.environ.get(DATA_DIR_VARIABLE)
+    chosen = os.environ.get(WORKSPACE_VARIABLE)
     return Path(chosen) if chosen else Path(user_data_dir("tessellum", appauthor=False))
 
 

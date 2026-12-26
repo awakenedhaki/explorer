@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 
 from tessellum.data.dataset import Dataset
 from tessellum.export import annotations_csv, cell_ids_csv
-from tessellum.server.deps import DatasetDep, read
+from tessellum.server.deps import DatasetDep, OpenDep, read
 from tessellum.session import (
     MAX_SETS,
     CellSet,
@@ -74,25 +74,25 @@ def _csv(text: str) -> Response:
 
 @router.post("/export/cells", response_class=Response, responses=CSV_RESPONSE)
 async def export_cells(
-    request: Request, ds: DatasetDep, cell_set: Annotated[CellSet, Body()]
+    request: Request, opened: OpenDep, cell_set: Annotated[CellSet, Body()]
 ) -> Response:
     """One set's cell identifiers as CSV, column ``cell_id``."""
-    names: np.ndarray = request.app.state.obs_names
-    mask = decode_mask(cell_set.cells, ds.n_obs)
+    names = opened.obs_names
+    mask = decode_mask(cell_set.cells, len(names))
     return _csv(await read(request, cell_ids_csv, names, mask))
 
 
 @router.post("/export/annotations", response_class=Response, responses=CSV_RESPONSE)
 async def export_annotations(
-    request: Request, ds: DatasetDep, annotations: Annotated[Annotations, Body()]
+    request: Request, opened: OpenDep, annotations: Annotated[Annotations, Body()]
 ) -> Response:
     """Every cell as CSV: ``cell_id``, then TRUE or FALSE for each set."""
-    names: np.ndarray = request.app.state.obs_names
+    names = opened.obs_names
     masks: dict[str, np.ndarray] = {}
     for cell_set in annotations.sets:
         if cell_set.name in masks:
             raise ValueError(
                 f"two selection sets are named {cell_set.name!r}; rename one to export"
             )
-        masks[cell_set.name] = decode_mask(cell_set.cells, ds.n_obs)
+        masks[cell_set.name] = decode_mask(cell_set.cells, len(names))
     return _csv(await read(request, annotations_csv, names, masks))
