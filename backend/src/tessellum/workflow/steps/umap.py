@@ -67,7 +67,8 @@ def _run(context: StepContext, params: UmapParams, *, label: str) -> None:
         data,
         min_dist=params.min_dist,
         spread=params.spread,
-        init_pos=params.start,
+        # As numbers: scanpy 1.13 no longer takes "pca" by name.
+        init_pos=data.obsm["X_pca"][:, :2] if params.start == "pca" else "spectral",
         random_state=context.seed,
     )
     context.progress(0.95, "Saving positions")
