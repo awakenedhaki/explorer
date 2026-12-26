@@ -29,6 +29,9 @@ folder of your own as the workspace, add `--user "$(id -u):$(id -g)"`.
 - The first neighbour graph and UMAP in a new workspace take some minutes longer, while code
   is compiled for the processor.
 
+[Recipes](recipes/README.md) say how to use it on a server, a Slurm cluster, Open OnDemand
+and JupyterHub.
+
 ## Build and check
 
 With the wheel in `dist/`, from the repository's folder:
@@ -37,6 +40,8 @@ With the wheel in `dist/`, from the repository's folder:
 uv build --package tessellum -o dist
 docker build -f container/Dockerfile --build-arg VERSION=X.Y.Z -t tessellum:X.Y.Z .
 container/smoke.sh tessellum:X.Y.Z --all-steps
+apptainer build tessellum.sif docker-daemon:tessellum:X.Y.Z
+container/smoke-apptainer.sh tessellum.sif --all-steps
 ```
 
 The packages have the versions in `uv.lock`, which are those the tests ran with.

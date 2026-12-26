@@ -22,6 +22,10 @@ tunnel, leave it running, and open the printed address in your browser:
 ssh -N -L 8080:127.0.0.1:8080 you@server
 ```
 
+The project also has a [container image](https://github.com/awakenedhaki/explorer/tree/main/container),
+and [recipes](https://github.com/awakenedhaki/explorer/tree/main/container/recipes) for
+Docker, Slurm with Apptainer, Open OnDemand and JupyterHub.
+
 ## One person, one server
 
 The token is the only protection. Anyone who has it can do all that you can: read every
