@@ -21,6 +21,7 @@ Usage::
 
     uv run python benchmarks/run.py --size small
     uv run python benchmarks/run.py --size large   # after make_fixtures --size large
+    uv run python benchmarks/run.py --size medium --workflow   # S11
 """
 
 from __future__ import annotations
@@ -28,6 +29,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import math
 import os
 import platform
 import subprocess
@@ -59,7 +61,7 @@ class Row:
         metric: What was measured.
         value: The measurement, or ``None`` for a stub.
         unit: Unit of ``value`` and ``threshold``.
-        threshold: The target's limit.
+        threshold: The target's limit; ``None`` when it is only reported.
         better: ``"lower"`` or ``"higher"``.
         met: Whether ``value`` meets the threshold; ``None`` for a stub.
         status: ``"measured"``, or ``"stub"`` until the code it measures
@@ -76,7 +78,7 @@ class Row:
     metric: str
     value: float | None
     unit: str
-    threshold: float
+    threshold: float | None
     better: str
     met: bool | None
     status: str
@@ -324,6 +326,51 @@ def _rank_probe(path: Path, n_selected: int) -> dict[str, float]:
     }
 
 
+def workflow_timing(path: Path) -> list[Row]:
+    """Time the whole workflow, and its peak memory.
+
+    The time has a limit at 100,000 cells (S11); above that it is reported
+    only. The memory has a limit at 1 million cells (WF-N6), and is held to it
+    at every size.
+
+    Args:
+        path: Fixture file or prepared store.
+
+    Returns:
+        A row for the total time, one for the peak memory, and a time and a
+        peak for each step, which have no limit.
+    """
+    from benchmarks.workflow import MOST_SPECTRAL, run_workflow
+    from tessellum.data.dataset import open_dataset
+
+    dataset = open_dataset(path)
+    n_obs = dataset.n_obs
+    dataset.close()
+    found = run_workflow(path)
+    total = sum(each.seconds for each in found)
+    peak = max(each.peak_bytes for each in found) / GIB
+    start = "; UMAP starts from PCA" if n_obs > MOST_SPECTRAL else ""
+    scope = (
+        f"{n_obs:,} cells, 12 steps, each in its own process, defaults but for "
+        f"the columns and the second UMAP{start}"
+    )
+    limit = 600.0 if n_obs <= SIZES["medium"][0] else math.inf
+    rows = [
+        _row("S11", "workflow_seconds", total, "s", limit, "lower", scope),
+        _row("WF-N6", "workflow_peak_memory", peak, "GiB", 16.0, "lower", scope),
+    ]
+    for each in found:
+        gib = each.peak_bytes / GIB
+        rows += [
+            _row("S11", f"{each.step}_s", each.seconds, "s", math.inf, "lower", scope),
+            _row("WF-N6", f"{each.step}_gib", gib, "GiB", math.inf, "lower", scope),
+        ]
+    for row in rows:
+        if math.isinf(row.threshold):  # JSON has no infinity
+            row.threshold = row.met = None
+    return rows
+
+
 def _machine() -> dict[str, Any]:
     import psutil
 
@@ -369,7 +416,7 @@ def append_rows(rows: list[Row], report_dir: Path) -> Path:
 
 
 def run(
-    size: str, fixture: Path, n_genes: int, report_dir: Path, *, rank: bool = False
+    size: str, fixture: Path, n_genes: int, report_dir: Path, *, only: str | None = None
 ) -> list[Row]:
     """Measure every target on one fixture and append the rows to the report.
 
@@ -378,14 +425,16 @@ def run(
         fixture: Fixture file.
         n_genes: Number of genes for S3.
         report_dir: Directory holding reports.
-        rank: Measure the exploratory ranking instead of S1 to S4.
+        only: ``"rank"`` or ``"workflow"``, to measure that instead of S1 to S4.
 
     Returns:
         The rows written.
     """
     measures: list[Callable[[], list[Row]]] = (
         [lambda: rank_timing(fixture)]
-        if rank
+        if only == "rank"
+        else [lambda: workflow_timing(fixture)]
+        if only == "workflow"
         else [
             lambda: [s1_first_view(fixture)],
             lambda: [s2_pan_fps(fixture)],
@@ -417,9 +466,12 @@ def _print(rows: list[Row]) -> None:
         value = "-" if row.value is None else f"{row.value:.3f}"
         verdict = {None: row.status, True: "met", False: "NOT MET"}[row.met]
         limit = "<=" if row.better == "lower" else ">="
+        target = "no target"
+        if row.threshold is not None:
+            target = f"target {limit} {row.threshold:g}"
         print(
             f"{row.target}  {row.metric:<22} {value:>9} {row.unit:<4} "
-            f"(target {limit} {row.threshold:g})  {verdict}"
+            f"({target})  {verdict}"
         )
 
 
@@ -445,7 +497,18 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--report-dir", type=Path, default=REPORT_DIR)
     parser.add_argument(
-        "--rank", action="store_true", help="time the exploratory ranking instead"
+        "--rank",
+        action="store_const",
+        const="rank",
+        dest="only",
+        help="time the exploratory ranking instead",
+    )
+    parser.add_argument(
+        "--workflow",
+        action="store_const",
+        const="workflow",
+        dest="only",
+        help="time the whole workflow instead (S11, WF-N6)",
     )
     opts = parser.parse_args(args)
 
@@ -458,7 +521,7 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 2
     n_genes = opts.genes or (20 if SIZES[opts.size][0] <= SIZES["medium"][0] else 5)
-    rows = run(opts.size, fixture, n_genes, opts.report_dir, rank=opts.rank)
+    rows = run(opts.size, fixture, n_genes, opts.report_dir, only=opts.only)
     _print(rows)
     print(f"report: {opts.report_dir / (dt.date.today().isoformat() + '.json')}")
     return 0

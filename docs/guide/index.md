@@ -1,6 +1,6 @@
 # Tessellum
 
-Tessellum opens processed single-cell and spatial transcriptomics data in your
+Tessellum opens single-cell and spatial transcriptomics data in your
 browser. It runs entirely on your own machine and never changes your data.
 
 ![Tessellum showing an embedding beside the tissue positions of the same cells](images/interface.png)
@@ -14,8 +14,11 @@ With it you can:
   gene ranking;
 - pick up where you left off, and export selections and figures.
 
-It reads AnnData (`.h5ad` and `.zarr`) and SpatialData (`.zarr`) files. It does
-not run quality control, clustering or differential expression.
+It also has a [guided analysis](workflow/index.md), from raw counts through quality
+control, clustering and cell labels to differential expression. Every step records what it
+did, and a run can be exported as a report or as a script that repeats it.
+
+It reads AnnData (`.h5ad` and `.zarr`) and SpatialData (`.zarr`) files.
 
 Start with [Install](install.md), then the [Quick start](quick-start.md). If
 your data is in R, see [From R](from-r.md).

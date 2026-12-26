@@ -606,3 +606,10 @@ Branch `p1b/15-workflow-release`. Depends on P1B-14. Covers WF-N1 and WF-N6.
 - Your validation: one real single-cell dataset and one real tissue microarray, compared with your own R analysis, written up in `docs/validation/`.
 
 **Done when.** S11 is met or a deviation is agreed, and the Phase 1B acceptance in the requirements is met.
+
+**As built (P1B-15).**
+
+- `benchmarks/run.py --workflow` runs twelve steps, each in a process of its own as in the interface, and adds time and peak memory to the report. S11 is met: 6.1 minutes at 100,000 cells. WF-N6 is met: 4.5 GiB at 1 million cells, in 34 minutes, with UMAP started from the principal components.
+- The guide's parameter tables are made from the code, and the reading notes from `docs/diagnostics/`, by `docs/hooks.py` when the guide is built. The docs workflow installs the package for this.
+- `docs/validation/` has a table of requirements and their tests, the timings, and a form for the owner's two comparisons.
+- Still open: the owner's validation on real data, then the version number and the tag.

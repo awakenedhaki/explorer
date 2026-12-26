@@ -64,6 +64,7 @@ packages and overrides the specs where they disagree.
 - uv run python benchmarks/make_fixtures.py --check  verify fixture checksums
 - uv run python benchmarks/make_fixtures.py --size large   1M-cell fixture (16 GB)
 - uv run python benchmarks/run.py --size small       speed targets S1 to S4
+- uv run python benchmarks/run.py --size medium --workflow   the workflow, S11
 - uv run python benchmarks/guard.py [--update]       backend speed against the baseline
 - uv run python backend/scripts/export_openapi.py    after changing a route
 - npm --prefix frontend ci     install front-end dependencies (set

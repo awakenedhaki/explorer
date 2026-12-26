@@ -18,11 +18,11 @@ jobs:
         with:
           enable-cache: true
       - name: Build, failing on any broken link within the guide
-        run: uv run --locked --only-group docs mkdocs build --strict
+        run: uv run --locked --group docs mkdocs build --strict
       - name: Check links to other sites
         uses: lycheeverse/lychee-action@v2
         with:
-          args: --no-progress --max-retries 3 --exclude github.com/awakenedhaki docs/guide/*.md README.md
+          args: --no-progress --max-retries 3 --exclude github.com/awakenedhaki 'docs/guide/**/*.md' README.md
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site

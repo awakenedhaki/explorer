@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from benchmarks import guard, run
+from benchmarks import guard, run, workflow
 
 
 def test_run_small_writes_a_report(small_dataset_path: Path, tmp_path: Path) -> None:
@@ -57,3 +57,21 @@ def test_guard_measures_every_operation(small_dataset_path: Path) -> None:
     timings = guard.measure(small_dataset_path)
     assert all(seconds > 0 for seconds in timings.values())
     assert {"read_50_genes", "rank_all_genes"} <= timings.keys()
+
+
+def test_the_workflow_is_timed_in_the_report(
+    small_dataset_path: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(workflow, "STEPS", workflow.STEPS[:2])
+    options = ["--size", "small", "--workflow", "--report-dir", str(tmp_path)]
+    assert run.main(options) == 0
+    (report,) = tmp_path.glob("*.json")
+    rows = {row["metric"]: row for row in json.loads(report.read_text())["rows"]}
+    total, peak = rows["workflow_seconds"], rows["workflow_peak_memory"]
+    assert (total["threshold"], peak["threshold"]) == (600, 16)
+    assert total["met"]
+    assert peak["value"] > 0.05
+    assert rows["qc_s"]["threshold"] is None
+    assert total["value"] == pytest.approx(
+        rows["qc_s"]["value"] + rows["sample_metadata_s"]["value"]
+    )

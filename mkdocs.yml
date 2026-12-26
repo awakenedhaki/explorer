@@ -5,11 +5,13 @@ repo_url: https://github.com/awakenedhaki/explorer
 edit_uri: ""
 # Only the user guide is published; specs and requirements sit beside it.
 docs_dir: docs/guide
+# Fills in parameters and reading notes, so it needs the package installed.
+hooks: [docs/hooks.py]
 
 theme:
   name: material
   font: false # no fonts from outside
-  features: [navigation.footer, content.code.copy]
+  features: [navigation.footer, navigation.indexes, content.code.copy]
   palette:
     - media: "(prefers-color-scheme: light)"
       scheme: default
@@ -23,7 +25,21 @@ nav:
   - Preparing data: preparing-data.md
   - The interface: interface.md
   - Selections and summaries: selections.md
-  - Analysis: analysis.md
+  - Workflow:
+      - workflow/index.md
+      - Sample metadata: workflow/sample-metadata.md
+      - Regions: workflow/regions.md
+      - Quality control: workflow/quality-control.md
+      - Normalisation: workflow/normalisation.md
+      - Feature selection: workflow/feature-selection.md
+      - Principal components: workflow/principal-components.md
+      - Neighbour graph: workflow/neighbour-graph.md
+      - UMAP: workflow/umap.md
+      - Clustering: workflow/clustering.md
+      - Cluster markers: workflow/markers.md
+      - Cell labels: workflow/labels.md
+      - Differential expression: workflow/differential-expression.md
+      - Three limits: workflow/limits.md
   - Sessions and export: sessions-export.md
   - From R: from-r.md
   - Troubleshooting: troubleshooting.md
