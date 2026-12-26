@@ -103,7 +103,7 @@ async def run_image_tile(
 ) -> Response:
     """One tile of an added image."""
     body = await read(request, _jpeg, run, name, level, col, row)
-    return Response(body, media_type="image/jpeg", headers={"Cache-Control": CACHE})
+    return Response(body, media_type="image/jpeg", headers=CACHE)
 
 
 @router.post("/transforms/matrix")

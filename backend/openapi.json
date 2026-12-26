@@ -24,6 +24,35 @@
         }
       }
     },
+    "/api/ready": {
+      "get": {
+        "summary": "Ready",
+        "description": "Whether the data folder is readable and the workspace writable. No token.",
+        "operationId": "ready_api_ready_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Readiness"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Readiness"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/dataset": {
       "get": {
         "summary": "Dataset Info",
@@ -56,6 +85,87 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/DatasetInfo"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/server": {
+      "get": {
+        "summary": "Server Info",
+        "description": "What this server offers.",
+        "operationId": "server_info_api_server_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServerInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/datasets": {
+      "get": {
+        "summary": "Datasets",
+        "description": "The datasets in the data folder, to a depth of 3.",
+        "operationId": "datasets_api_datasets_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DatasetEntry"
+                  },
+                  "type": "array",
+                  "title": "Response Datasets Api Datasets Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/datasets/open": {
+      "post": {
+        "summary": "Open From Folder",
+        "description": "Open a dataset of the data folder, or start preparing it.",
+        "operationId": "open_from_folder_api_datasets_open_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Opened"
                 }
               }
             }
@@ -2773,6 +2883,47 @@
         "title": "CompositionRequest",
         "description": "Count a selection's cells in each category of a column."
       },
+      "DatasetEntry": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "AnnData",
+              "SpatialData",
+              "prepared"
+            ],
+            "title": "Kind"
+          },
+          "size": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size"
+          },
+          "prepared": {
+            "type": "boolean",
+            "title": "Prepared"
+          }
+        },
+        "type": "object",
+        "required": [
+          "path",
+          "kind",
+          "size",
+          "prepared"
+        ],
+        "title": "DatasetEntry",
+        "description": "A dataset in the folder.\n\n``path`` is relative to the folder. ``size`` is in bytes, for files only.\n``prepared`` says whether it opens at once: it is a prepared store, or the\nworkspace holds one made from it."
+      },
       "DatasetInfo": {
         "properties": {
           "name": {
@@ -3857,6 +4008,55 @@
         "title": "NewTransform",
         "description": "How to place an image on a sample."
       },
+      "OpenRequest": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path",
+            "description": "Relative to the data folder."
+          },
+          "prepare": {
+            "type": "boolean",
+            "title": "Prepare",
+            "description": "Prepare it first if needed. Without, it opens as it is: slower by gene, but with every layer.",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "path"
+        ],
+        "title": "OpenRequest",
+        "description": "The dataset to open."
+      },
+      "Opened": {
+        "properties": {
+          "dataset": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dataset"
+          },
+          "job": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JobStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "Opened",
+        "description": "An open dataset, or the job that prepares it.\n\n``dataset`` goes in the ``X-Tessellum-Dataset`` header of every request\nabout it. When a ``job`` is given instead, open the dataset again once it\nis done."
+      },
       "RankRequest": {
         "properties": {
           "a": {
@@ -4005,6 +4205,28 @@
         ],
         "title": "Ranking",
         "description": "Per gene effect sizes between selections A and B. No p-values."
+      },
+      "Readiness": {
+        "properties": {
+          "ready": {
+            "type": "boolean",
+            "title": "Ready"
+          },
+          "problems": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Problems"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ready",
+          "problems"
+        ],
+        "title": "Readiness",
+        "description": "Whether the server can do its work, and what is in the way."
       },
       "RegionFileInfo": {
         "properties": {
@@ -4320,6 +4542,25 @@
         "title": "Selection",
         "description": "A polygon drawn in one view, in that view's data coordinates."
       },
+      "ServerInfo": {
+        "properties": {
+          "choose": {
+            "type": "boolean",
+            "title": "Choose"
+          },
+          "step_memory_bytes": {
+            "type": "integer",
+            "title": "Step Memory Bytes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "choose",
+          "step_memory_bytes"
+        ],
+        "title": "ServerInfo",
+        "description": "What this server offers.\n\n``choose`` says whether datasets are chosen from a folder."
+      },
       "Session": {
         "properties": {
           "schema_version": {
@@ -4483,10 +4724,17 @@
             "default": 0
           },
           "memory_budget_bytes": {
-            "type": "integer",
-            "minimum": 268435456.0,
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 268435456.0
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Memory Budget Bytes",
-            "default": 4294967296
+            "description": "The server's if omitted."
           }
         },
         "type": "object",

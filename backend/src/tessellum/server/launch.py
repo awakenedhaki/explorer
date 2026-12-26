@@ -1,7 +1,8 @@
-"""Start the server on the loopback interface with a per-launch token."""
+"""Start the server: for one dataset on this machine, or for a folder of them."""
 
 from __future__ import annotations
 
+import json
 import secrets
 import socket
 import threading
@@ -18,7 +19,7 @@ HOST = "127.0.0.1"
 
 
 def check_host(host: str) -> None:
-    """Refuse any address but loopback; Phase 1 serves this machine only.
+    """Refuse any address but loopback; ``launch`` serves this machine only.
 
     Args:
         host: The address to bind.
@@ -101,6 +102,49 @@ def serve(
             target=_open_when_started, args=(server, url), daemon=True
         ).start()
     server.run()
+
+
+def serve_folder(
+    data_dir: Path,
+    *,
+    host: str,
+    port: int,
+    base_path: str,
+    token: str,
+    step_memory: int,
+) -> None:
+    """Serve a folder of datasets until stopped, and say when it is ready.
+
+    Prints the address, then a line of JSON, ``{"event": "ready", "port": N}``,
+    once requests are answered.
+
+    Args:
+        data_dir: Folder of datasets; only read.
+        host: Address to bind.
+        port: Port; a free one when 0.
+        base_path: Path to serve below, from ``clean_base_path``.
+        token: The token every request needs.
+        step_memory: Bytes a workflow step plans for.
+    """
+    app = create_app(
+        None, token, data_dir=data_dir, base_path=base_path, step_memory=step_memory
+    )
+    config = uvicorn.Config(app, host=host, port=port, log_level="warning")
+    with config.bind_socket() as sock:  # now, so that nobody can take the port
+        port = sock.getsockname()[1]
+        address = f"[{host}]" if ":" in host else host
+        print(f"Open: http://{address}:{port}{base_path}/?token={token}", flush=True)
+        server = uvicorn.Server(config)
+        threading.Thread(
+            target=_say_when_started, args=(server, port), daemon=True
+        ).start()
+        server.run(sockets=[sock])
+
+
+def _say_when_started(server: uvicorn.Server, port: int) -> None:
+    while not server.started:
+        time.sleep(0.05)
+    print(json.dumps({"event": "ready", "port": port}), flush=True)
 
 
 def _open_when_started(server: uvicorn.Server, url: str) -> None:

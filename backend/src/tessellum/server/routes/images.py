@@ -11,11 +11,12 @@ from pydantic import BaseModel
 
 from tessellum.data.dataset import Dataset
 from tessellum.data.images import TILE, SampleImage, tile
-from tessellum.server.deps import DatasetDep, read
+from tessellum.server.deps import DATASET_HEADER, DatasetDep, read
 
 router = APIRouter()
 JPEG_QUALITY = 90
-CACHE = "private, max-age=86400"
+# The same address can be a tile of another dataset, as its header says.
+CACHE = {"Cache-Control": "private, max-age=86400", "Vary": DATASET_HEADER}
 
 
 class ImageLevelInfo(BaseModel):
@@ -126,4 +127,4 @@ async def image_tile(
 ) -> Response:
     """One 256-pixel tile, JPEG at quality 90, smaller at the image edges."""
     body = await read(request, jpeg_tile, ds, sample, level, col, row)
-    return Response(body, media_type="image/jpeg", headers={"Cache-Control": CACHE})
+    return Response(body, media_type="image/jpeg", headers=CACHE)

@@ -1,6 +1,8 @@
-import { Theme } from '@carbon/react';
+import { Button, Theme } from '@carbon/react';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 
+import { restart } from './api/token';
+import { DatasetPicker } from './components/DatasetPicker';
 import { SessionControls, SessionError, SessionPrompt } from './components/SessionControls';
 import { SidePanel } from './components/SidePanel';
 import { defaultColumn, defaultEmbedding } from './lib/outputs';
@@ -30,9 +32,15 @@ function usePrefersDark(): boolean {
 
 const number = new Intl.NumberFormat();
 
+/** Go back to the folder of datasets, once the session is saved. */
+async function changeDataset() {
+  await useSession.getState().flush();
+  if (useSession.getState().error === null) restart();
+}
+
 export function App() {
   const dark = usePrefersDark();
-  const { info, load } = useDataset();
+  const { status, info, server, load } = useDataset();
   const checksum = info?.checksum;
   const placing = useImages((s) => s.placing);
   const run = useWorkflow((s) => s.run?.name);
@@ -60,32 +68,41 @@ export function App() {
       <header className="app-header">
         <h1>{info?.name ?? 'Tessellum'}</h1>
         {info && <span>{number.format(info.n_obs)} cells</span>}
-        <SessionControls />
+        {info && server?.choose && (
+          <Button size="sm" kind="ghost" onClick={() => void changeDataset()}>
+            Change dataset
+          </Button>
+        )}
+        {status !== 'choosing' && <SessionControls />}
       </header>
       <SessionError />
       <SessionPrompt />
-      <div className="app-body">
-        <SidePanel title="Controls" side="left">
-          <ControlsPanel />
-        </SidePanel>
-        <main
-          className={`views${placing ? ' placing' : maximised ? ` maximised-${maximised}` : ''}`}
-          aria-label="Views"
-        >
-          {placing && run !== undefined && <LandmarkTool placing={placing} run={run} />}
-          <EmbeddingView
-            maximised={maximised === 'embedding'}
-            onMaximise={() => setMaximised(maximised === 'embedding' ? null : 'embedding')}
-          />
-          <SpatialView
-            maximised={maximised === 'spatial'}
-            onMaximise={() => setMaximised(maximised === 'spatial' ? null : 'spatial')}
-          />
-        </main>
-        <SidePanel title="Summary" side="right">
-          <SummaryPanel />
-        </SidePanel>
-      </div>
+      {status === 'choosing' ? (
+        <DatasetPicker />
+      ) : (
+        <div className="app-body">
+          <SidePanel title="Controls" side="left">
+            <ControlsPanel />
+          </SidePanel>
+          <main
+            className={`views${placing ? ' placing' : maximised ? ` maximised-${maximised}` : ''}`}
+            aria-label="Views"
+          >
+            {placing && run !== undefined && <LandmarkTool placing={placing} run={run} />}
+            <EmbeddingView
+              maximised={maximised === 'embedding'}
+              onMaximise={() => setMaximised(maximised === 'embedding' ? null : 'embedding')}
+            />
+            <SpatialView
+              maximised={maximised === 'spatial'}
+              onMaximise={() => setMaximised(maximised === 'spatial' ? null : 'spatial')}
+            />
+          </main>
+          <SidePanel title="Summary" side="right">
+            <SummaryPanel />
+          </SidePanel>
+        </div>
+      )}
     </Theme>
   );
 }

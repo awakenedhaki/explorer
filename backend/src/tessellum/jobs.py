@@ -78,7 +78,9 @@ class JobRunner:
         """
         self._pool = ThreadPoolExecutor(max_workers=workers, thread_name_prefix="job")
         self._jobs: dict[str, Job] = {}
+        self._named: dict[str, str] = {}
         self._lock = threading.Lock()
+        self._name_lock = threading.Lock()
 
     def submit(self, fn: Callable[..., Any], *args: Any) -> str:
         """Start ``fn(context, *args)`` and return the job's id.
@@ -96,6 +98,27 @@ class JobRunner:
             self._forget_old()
         self._pool.submit(self._run, job, fn, args)
         return job.id
+
+    def submit_once(self, name: str, fn: Callable[..., Any], *args: Any) -> str:
+        """Start a job, unless one of the same name is still going.
+
+        Args:
+            name: What the job does, and to what.
+            fn: The job function; its first argument is a ``JobContext``.
+            *args: Its other arguments.
+
+        Returns:
+            The id of the new job, or of the one that is going.
+        """
+        with self._name_lock:
+            job = self._jobs.get(self._named.get(name, ""))
+            if (
+                job is None
+                or job.state not in ("queued", "running")
+                or job.context.cancel_event.is_set()
+            ):
+                self._named[name] = self.submit(fn, *args)
+            return self._named[name]
 
     def status(self, job_id: str) -> Job:
         """Return a job.

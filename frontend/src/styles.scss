@@ -691,3 +691,28 @@ body,
     padding-inline: 0.75rem 1.5rem;
   }
 }
+
+.dataset-picker {
+  overflow: auto;
+  padding: 2rem 1rem;
+
+  > * {
+    max-width: 60rem;
+    margin: 0 auto 1rem;
+  }
+
+  h2 {
+    font-size: 1.25rem;
+    font-weight: 400;
+  }
+
+  // Paths can be long, and have no spaces to break at.
+  td:first-child {
+    overflow-wrap: anywhere;
+  }
+
+  .actions {
+    display: flex;
+    justify-content: flex-end;
+  }
+}

@@ -37,6 +37,15 @@ All notable changes to this project are recorded here. The format follows
 - Other images of a sample, such as an H&E slide: add a TIFF, place it with landmarks
   or a matrix such as Xenium Explorer's, and use regions drawn on it.
 
+- `tessellum serve` for a lab server or cluster node: a read-only folder of datasets,
+  prepared when first opened, below any URL path, within a container's or job's limits.
+- A page to choose a dataset from that folder, and a guide page on running on a server.
+
+### Changed
+
+- The environment variable for the folder of sessions, `TESSELLUM_DATA_DIR`, is now
+  `TESSELLUM_WORKSPACE`. The old name is the folder of datasets for `tessellum serve`.
+
 ### Fixed
 
 - Processes that a library starts for a step end when the step is cancelled.

@@ -1,11 +1,11 @@
-"""The FastAPI application over one dataset."""
+"""The FastAPI application, over one dataset or a folder of them."""
 
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
@@ -13,14 +13,17 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from tessellum import __version__
 from tessellum.data.dataset import Dataset
 from tessellum.jobs import JobRunner
+from tessellum.server.base_path import BasePath
 from tessellum.server.deps import (
     ClientGoneError,
-    ExpressionCache,
+    OpenDataset,
+    OpenDatasets,
     gone_response,
     require_token,
 )
 from tessellum.server.routes import (
     cells,
+    datasets,
     de,
     genes,
     images,
@@ -34,29 +37,38 @@ from tessellum.server.routes import (
 )
 from tessellum.workflow.jobs import StepRunner
 from tessellum.workflow.run import RunBusyError
+from tessellum.workflow.step import MEMORY_BUDGET
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 """The built front end; ``npm --prefix frontend run build`` writes it here."""
 
 
 def create_app(
-    dataset: Dataset,
+    dataset: Dataset | None,
     token: str,
     static_dir: Path = STATIC_DIR,
     workspace: Path | None = None,
+    *,
+    data_dir: Path | None = None,
+    base_path: str = "",
+    step_memory: int = MEMORY_BUDGET,
 ) -> FastAPI:
-    """Build the API over one open dataset.
+    """Build the API over one open dataset, or a folder to choose from.
 
     Every ``/api`` route needs ``Authorization: Bearer <token>``, except
-    ``/api/health``. Errors are JSON with a ``detail`` naming the file and
-    the problem: 404 for unknown names, 422 for values that cannot be served.
+    ``/api/health`` and ``/api/ready``. Errors are JSON with a ``detail``
+    naming the file and the problem: 404 for unknown names, 422 for values
+    that cannot be served.
 
     Args:
-        dataset: The open dataset.
+        dataset: The open dataset, or None to choose from ``data_dir``.
         token: The launch token.
         static_dir: The built front end, served at ``/`` with ``index.html``
             for any path that is not a file, so the app's own routes work.
         workspace: Folder for analysis runs; the user data directory when None.
+        data_dir: Folder of datasets to choose from.
+        base_path: Path the app is served below, from ``clean_base_path``.
+        step_memory: Bytes a workflow step plans for, unless a request says.
 
     Returns:
         The application.
@@ -74,20 +86,20 @@ def create_app(
     app.state.jobs = jobs
     app.state.steps = steps
     app.state.workspace = workspace
-    app.state.dataset = dataset
+    app.state.dataset = None if dataset is None else OpenDataset(dataset)
+    app.state.datasets = OpenDatasets()
+    app.state.data_dir = data_dir
+    app.state.step_memory = step_memory
     app.state.token = token
-    app.state.expression_cache = ExpressionCache()
-    app.state.sample_info = {}
-    if dataset is not None:
-        app.state.gene_names = [str(g) for g in dataset.var_names()]
-        ids = dataset.gene_ids()
-        app.state.gene_ids = None if ids is None else [str(g) for g in ids]
-        app.state.obs_names = dataset.obs_names()
+    if base_path:
+        app.add_middleware(BasePath, base=base_path)
 
     app.include_router(meta.public, prefix="/api")
+    app.include_router(datasets.public, prefix="/api")
     secured = [Depends(require_token)]
     routers = (
         meta.router,
+        datasets.router,
         regions.router,
         transforms.router,
         cells.router,
@@ -156,4 +168,4 @@ def openapi_schema() -> dict[str, Any]:
     Returns:
         The OpenAPI document.
     """
-    return create_app(cast(Dataset, None), "").openapi()
+    return create_app(None, "").openapi()

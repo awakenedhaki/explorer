@@ -50,6 +50,15 @@ Branch `p2/01-server-mode`. Depends on P1B-15. Covers P2-F1 to P2-F4, P2-N6, P2-
 
 **Done when.** Tests pass behind a path prefix, and a read-only data directory works.
 
+**As built (P2-01).** Two branches: `p2/01-server-mode` has the server, and `p2/01b-dataset-picker` the picker and the user guide.
+
+- `TESSELLUM_DATA_DIR` was the folder of sessions in 0.1.0. It is now `TESSELLUM_WORKSPACE`, which holds `sessions/`, `runs/` and `prepared/`, for `launch` too.
+- Tabs may show different datasets. `POST /api/datasets/open` gives an id, and every request about the dataset carries it in the `X-Tessellum-Dataset` header. The last 4 datasets stay open.
+- The base path is taken off by a small middleware instead of Uvicorn's `root_path`, which expects the proxy to have removed it. Both kinds of proxy work.
+- `GET /api/server` says whether there is a folder to choose from, and the memory a step plans for.
+- Opening an unprepared dataset gives the job that prepares it. With `prepare: false` it opens as it is, with every layer.
+- 10x output folders are not listed, and a SpatialData store with several tables cannot be opened yet: prepare those by command.
+
 ### P2-02 Container image
 
 Branch `p2/02-image`. Depends on P2-01. Covers P2-N1 to P2-N5, P2-N7.

@@ -149,7 +149,7 @@ def scripted_session(path: Path, n_genes: int = 20) -> SessionResult:
     with tempfile.TemporaryDirectory() as data_dir:
         env = os.environ | {
             "TESSELLUM_DEV_TOKEN": TOKEN,
-            "TESSELLUM_DATA_DIR": data_dir,
+            "TESSELLUM_WORKSPACE": data_dir,
         }
         start = time.perf_counter()
         server = subprocess.Popen(

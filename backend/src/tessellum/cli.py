@@ -227,3 +227,113 @@ def launch(
         )
     finally:
         dataset.close()
+
+
+@app.command(name="serve")
+def serve_command(
+    data_dir: Annotated[
+        Path,
+        typer.Option(
+            envvar="TESSELLUM_DATA_DIR", help="Folder of datasets; only read."
+        ),
+    ],
+    host: Annotated[
+        str, typer.Option(envvar="TESSELLUM_HOST", help="Address to listen on.")
+    ] = "127.0.0.1",
+    port: Annotated[
+        int,
+        typer.Option(
+            envvar="TESSELLUM_PORT", min=0, max=65535, help="0 picks a free port."
+        ),
+    ] = 8080,
+    base_path: Annotated[
+        str,
+        typer.Option(
+            envvar="TESSELLUM_BASE_PATH",
+            help="Path the app is served below, such as /tessellum.",
+        ),
+    ] = "",
+    workspace: Annotated[
+        Path | None,
+        typer.Option(
+            envvar="TESSELLUM_WORKSPACE",
+            help="Folder for prepared stores, analysis runs and sessions; your "
+            "data folder if omitted.",
+        ),
+    ] = None,
+    cache_dir: Annotated[
+        Path | None,
+        typer.Option(
+            envvar="TESSELLUM_CACHE_DIR",
+            help="Folder for compiled code; your cache folder if omitted.",
+        ),
+    ] = None,
+    memory_limit: Annotated[
+        str | None,
+        typer.Option(
+            envvar="TESSELLUM_MEMORY_LIMIT",
+            help="Such as 16G; the container's or job's limit if omitted. A "
+            "workflow step plans for half.",
+        ),
+    ] = None,
+    threads: Annotated[
+        int | None,
+        typer.Option(
+            envvar="TESSELLUM_THREADS",
+            min=1,
+            help="The container's or job's processors if omitted.",
+        ),
+    ] = None,
+) -> None:
+    """Serve a folder of datasets to one user, without opening a browser.
+
+    The token comes from TESSELLUM_TOKEN, or is made and printed.
+
+    Raises:
+        typer.Exit: With status 1, and a message, when a setting is refused.
+    """
+    from tessellum import limits
+
+    # First of all: numerical libraries read the threads when imported.
+    allowed = limits.read_limits()
+    limits.set_threads(threads or limits.usable_threads(allowed))
+    try:
+        memory = allowed.memory_bytes
+        if memory_limit is not None:
+            memory = limits.parse_size(memory_limit)
+        _use_folders(data_dir, workspace, cache_dir)
+    except (OSError, ValueError) as error:
+        raise _fail(error) from error
+
+    from tessellum.server.base_path import clean_base_path
+    from tessellum.server.launch import make_token, serve_folder
+    from tessellum.workflow.step import MEMORY_BUDGET, SMALLEST_BUDGET
+
+    try:
+        serve_folder(
+            data_dir.resolve(),
+            host=host,
+            port=port,
+            base_path=clean_base_path(base_path),
+            token=os.environ.get("TESSELLUM_TOKEN") or make_token(),
+            step_memory=(
+                MEMORY_BUDGET if memory is None else max(SMALLEST_BUDGET, memory // 2)
+            ),
+        )
+    except ValueError as error:
+        raise _fail(error) from error
+
+
+def _use_folders(data_dir: Path, workspace: Path | None, cache: Path | None) -> None:
+    """Check the folders, and pass them on to this process and its workers."""
+    from platformdirs import user_cache_dir
+
+    if not data_dir.is_dir():
+        raise ValueError(f"{data_dir}: no such folder")
+    if workspace is not None:
+        workspace.mkdir(parents=True, exist_ok=True)
+        os.environ["TESSELLUM_WORKSPACE"] = str(workspace.resolve())
+    cache = (cache or Path(user_cache_dir("tessellum", appauthor=False))).resolve()
+    for name, folder in (("NUMBA_CACHE_DIR", "numba"), ("MPLCONFIGDIR", "matplotlib")):
+        chosen = Path(os.environ.setdefault(name, str(cache / folder)))
+        chosen.mkdir(parents=True, exist_ok=True)

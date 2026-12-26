@@ -8,7 +8,7 @@ from fastapi import APIRouter, Query, Request, Response
 from pydantic import BaseModel
 
 from tessellum.server.binary import BINARY_RESPONSE, array_response
-from tessellum.server.deps import DatasetDep, read
+from tessellum.server.deps import OpenDep, read
 
 router = APIRouter()
 MAX_MATCHES = 20
@@ -68,14 +68,13 @@ def search_genes(
 
 @router.get("/genes")
 async def genes(
-    request: Request,
+    opened: OpenDep,
     query: Annotated[
         str, Query(description="Text to match against gene symbols and identifiers.")
     ] = "",
 ) -> GeneMatches:
     """Up to 20 genes matching ``query``."""
-    names: list[str] = request.app.state.gene_names
-    ids: list[str] | None = request.app.state.gene_ids
+    names, ids = opened.gene_names, opened.gene_ids
     found = search_genes(names, query, ids)
     return GeneMatches(
         query=query,
@@ -89,11 +88,11 @@ async def genes(
 async def expression(
     gene: str,
     request: Request,
-    ds: DatasetDep,
+    opened: OpenDep,
     layer: Annotated[
         str | None, Query(description="Layer; the main matrix if omitted.")
     ] = None,
 ) -> Response:
     """One gene's values for every cell, ``float32``, shape ``(n_obs,)``."""
-    cache = request.app.state.expression_cache
-    return array_response(await read(request, cache.get, ds, gene, layer), request)
+    get, ds = opened.expression.get, opened.dataset
+    return array_response(await read(request, get, ds, gene, layer), request)

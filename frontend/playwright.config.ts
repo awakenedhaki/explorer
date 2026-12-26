@@ -40,7 +40,7 @@ export default defineConfig({
   webServer: {
     command: `${tessellum} launch ${dataset} --dev --port ${PORT}`,
     url: `http://127.0.0.1:${PORT}/api/health`,
-    env: { TESSELLUM_DEV_TOKEN: TOKEN, TESSELLUM_DATA_DIR: DATA_DIR },
+    env: { TESSELLUM_DEV_TOKEN: TOKEN, TESSELLUM_WORKSPACE: DATA_DIR },
     reuseExistingServer: !process.env.CI,
     timeout: 60_000,
   },

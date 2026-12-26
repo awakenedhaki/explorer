@@ -11,7 +11,7 @@ from pydantic import BaseModel
 from tessellum.data.dataset import Column, Dataset
 from tessellum.data.spatial_info import spatial_info
 from tessellum.server.binary import BINARY_RESPONSE, array_response
-from tessellum.server.deps import DatasetDep, ViewDep, read
+from tessellum.server.deps import DatasetDep, OpenDep, ViewDep, read
 
 router = APIRouter()
 
@@ -61,9 +61,9 @@ async def obs_categories(name: str, request: Request, ds: ViewDep) -> Categories
 
 
 @router.get("/cells/{index}")
-async def cell(index: int, request: Request) -> Cell:
+async def cell(index: int, opened: OpenDep) -> Cell:
     """The name of the cell at ``index``, for tooltips."""
-    names = request.app.state.obs_names
+    names = opened.obs_names
     if not 0 <= index < len(names):
         raise KeyError(f"no cell {index}; there are {len(names)}")
     return Cell(index=index, name=str(names[index]))
@@ -142,10 +142,10 @@ def describe_sample(ds: Dataset, sample: str) -> SampleInfo:
 
 @router.get("/spatial/{sample}/info")
 async def spatial_sample_info(
-    sample: str, request: Request, ds: DatasetDep
+    sample: str, request: Request, opened: OpenDep
 ) -> SampleInfo:
     """A sample's kind, bounds, units and suggested point radius."""
-    cache: dict[str, SampleInfo] = request.app.state.sample_info
+    cache: dict[str, SampleInfo] = opened.samples
     if sample not in cache:
-        cache[sample] = await read(request, describe_sample, ds, sample)
+        cache[sample] = await read(request, describe_sample, opened.dataset, sample)
     return cache[sample]

@@ -14,6 +14,7 @@ if TYPE_CHECKING:
     from tessellum.workflow.run import AnalysisRun, StepWriter
 
 MEMORY_BUDGET = 4 << 30
+SMALLEST_BUDGET = 256 << 20
 """Bytes a step may plan for, unless told otherwise."""
 
 

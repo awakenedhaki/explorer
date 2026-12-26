@@ -41,6 +41,7 @@ nav:
       - Differential expression: workflow/differential-expression.md
       - Three limits: workflow/limits.md
   - Sessions and export: sessions-export.md
+  - On a server: server.md
   - From R: from-r.md
   - Troubleshooting: troubleshooting.md
 

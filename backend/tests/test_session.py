@@ -193,7 +193,7 @@ def test_saving_leaves_no_partial_files(session: Session) -> None:
 def test_data_dir_defaults_to_the_user_data_directory(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.delenv("TESSELLUM_DATA_DIR")
+    monkeypatch.delenv("TESSELLUM_WORKSPACE")
     assert data_dir().name == "tessellum"
     assert Path.home() in data_dir().parents
 

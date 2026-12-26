@@ -22,7 +22,7 @@ Sessions are kept in your user data directory, never beside your data:
 | macOS | `~/Library/Application Support/tessellum/sessions` |
 | Windows | `%LOCALAPPDATA%\tessellum\sessions` |
 
-Set the environment variable `TESSELLUM_DATA_DIR` to use another folder in place
+Set the environment variable `TESSELLUM_WORKSPACE` to use another folder in place
 of `tessellum`.
 
 ## Exporting selections

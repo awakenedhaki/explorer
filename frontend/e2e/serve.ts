@@ -16,16 +16,29 @@ export interface Server {
  * @param dataDir Where it keeps sessions; tests that save any give their own.
  * @param env More environment variables for the server.
  */
-export async function serve(
+export function serve(
   dataset: string,
   port: number,
   dataDir = DATA_DIR,
   env: Record<string, string> = {},
 ): Promise<Server> {
-  const child = spawn(`${tessellum} launch ${dataset} --dev --port ${port}`, {
+  return startServer(`launch ${dataset} --dev --port ${port}`, `http://127.0.0.1:${port}`, {
+    TESSELLUM_DEV_TOKEN: TOKEN,
+    TESSELLUM_WORKSPACE: dataDir,
+    ...env,
+  });
+}
+
+/** Run `tessellum <args>` and wait until it answers at `url`. */
+export async function startServer(
+  args: string,
+  url: string,
+  env: Record<string, string>,
+): Promise<Server> {
+  const child = spawn(`${tessellum} ${args}`, {
     shell: true,
     detached: process.platform !== 'win32',
-    env: { ...process.env, TESSELLUM_DEV_TOKEN: TOKEN, TESSELLUM_DATA_DIR: dataDir, ...env },
+    env: { ...process.env, ...env },
     stdio: 'ignore',
   });
   const stop = () => {
@@ -33,7 +46,6 @@ export async function serve(
     if (process.platform === 'win32') spawn('taskkill', ['/pid', String(child.pid), '/T', '/F']);
     else process.kill(-child.pid);
   };
-  const url = `http://127.0.0.1:${port}`;
   const deadline = Date.now() + 60_000;
   while (Date.now() < deadline) {
     try {
@@ -44,5 +56,5 @@ export async function serve(
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
   stop();
-  throw new Error(`tessellum did not start on ${dataset}`);
+  throw new Error(`tessellum did not start: ${args}`);
 }

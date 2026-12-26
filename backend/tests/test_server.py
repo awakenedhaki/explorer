@@ -54,9 +54,10 @@ def ds(
     dataset.close()
 
 
-@pytest.fixture(scope="module")
-def client(ds: Dataset) -> TestClient:
-    return TestClient(create_app(ds, TOKEN))
+@pytest.fixture(scope="module", params=["", "/tessellum"], ids=["root", "below"])
+def client(request: pytest.FixtureRequest, ds: Dataset) -> TestClient:
+    app = create_app(ds, TOKEN, base_path=request.param)
+    return TestClient(app, base_url=f"http://testserver{request.param}/")
 
 
 def get_array(client: TestClient, url: str) -> np.ndarray:
@@ -95,6 +96,7 @@ BODIES: dict[str, object] = {
         "name": "X_umap",
         "polygon": [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0]],
     },
+    "/api/datasets/open": {"path": "a.h5ad"},
     "/api/export/cells": {"name": "a", "cells": SOME_CELLS},
     "/api/export/annotations": {"sets": [{"name": "a", "cells": SOME_CELLS}]},
 }
@@ -145,7 +147,7 @@ def _secured_routes() -> list[tuple[str, str]]:
     }
     routes = []
     for path, operations in schema["paths"].items():
-        if path == "/api/health":
+        if path in ("/api/health", "/api/ready"):
             continue
         url = re.sub(r"\{(\w+)\}", lambda m: fill[m.group(1)], path)
         url = url.replace("embeddings/cluster", "embeddings/X_umap")
@@ -168,8 +170,9 @@ def test_every_other_route_needs_the_token(
     body = BODIES.get(url)
     if method == "PUT" and url == "/api/session":
         body = blank_session(client.get("/api/dataset", headers=AUTH).json())
-    # No such job or run; the small fixture has no tissue image.
-    missing = ("/api/jobs/", "/api/images/", "/api/runs/")
+    # No such job or run; the small fixture has no tissue image, and the
+    # server no folder of datasets.
+    missing = ("/api/jobs/", "/api/images/", "/api/runs/", "/api/datasets")
     expected = 404 if url.startswith(missing) else 200
     if (method, url) == ("POST", "/api/runs"):
         body, expected = {"name": "not a name"}, 422
