@@ -183,6 +183,9 @@ export const useWorkflow = create<WorkflowState>((set, get) => {
 
     load: async () => {
       const steps = await fetchSteps();
+      const { server } = useDataset.getState();
+      // In quarters of a GB, rounded down.
+      if (server) set({ memory: Math.floor(server.step_memory_bytes / 2 ** 28) / 4 });
       // Without steps there is no workflow to show, nor runs to list.
       set({ steps, runs: steps.length > 0 ? await fetchRuns() : [] });
     },

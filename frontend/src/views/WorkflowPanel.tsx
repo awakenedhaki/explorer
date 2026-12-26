@@ -206,8 +206,8 @@ export function WorkflowPanel() {
             size="sm"
             label="Memory for each step (GB)"
             helperText="Less is slower. It does not change the results."
-            min={1}
-            max={64}
+            min={0.25}
+            max={1024}
             disabled={busy}
             value={memory}
             onChange={(_, { value }) => useWorkflow.setState({ memory: Number(value) })}

@@ -18,6 +18,13 @@ export function takeTokenFromUrl(location: Location = window.location): string |
   return token;
 }
 
+/** Start again in this tab, keeping the token, which a plain reload would lose. */
+export function restart(): void {
+  const url = new URL('.', document.baseURI);
+  if (token !== null) url.searchParams.set('token', token);
+  window.location.replace(url);
+}
+
 export function getToken(): string | null {
   return token;
 }

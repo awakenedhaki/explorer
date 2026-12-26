@@ -27,4 +27,5 @@ your data is in R, see [From R](from-r.md).
 
 The server listens on `127.0.0.1`, so other machines cannot reach it, and each
 launch creates a new random token that every request must carry. Tessellum sends
-nothing over the network.
+nothing over the network. [On a server](server.md) you can choose to let other computers
+connect.

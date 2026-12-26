@@ -39,6 +39,7 @@ All notable changes to this project are recorded here. The format follows
 
 - `tessellum serve` for a lab server or cluster node: a read-only folder of datasets,
   prepared when first opened, below any URL path, within a container's or job's limits.
+- A page to choose a dataset from that folder, and a guide page on running on a server.
 
 ### Changed
 

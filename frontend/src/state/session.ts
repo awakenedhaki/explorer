@@ -37,6 +37,8 @@ interface SessionState {
   /** Save now, and download the session file. */
   download: () => Promise<void>;
   open: (file: File) => Promise<void>;
+  /** Save changes that are waiting to be saved. */
+  flush: () => Promise<void>;
   exportSet: (set: SelectionSet) => Promise<void>;
   exportSets: () => Promise<void>;
   /** Run an action, showing its error if it fails. */
@@ -140,6 +142,7 @@ export const useSession = create<SessionState>((set, get) => {
 
   async function save(): Promise<Session> {
     window.clearTimeout(timer);
+    timer = undefined;
     const saved = await putSession(await snapshot());
     set({ savedAt: saved.saved_at ?? null, error: null });
     return saved;
@@ -171,6 +174,7 @@ export const useSession = create<SessionState>((set, get) => {
 
   async function restore(session: Session) {
     window.clearTimeout(timer);
+    timer = undefined;
     set({ status: 'restoring', offered: null, savedAt: session.saved_at ?? null });
     try {
       await apply(session);
@@ -225,6 +229,10 @@ export const useSession = create<SessionState>((set, get) => {
         // The backend checks its form and that it belongs to this dataset.
         await restore(await putSession(session));
       }),
+
+    flush: async () => {
+      if (timer !== undefined) await attempt(save);
+    },
 
     exportSet: ({ name, cells }) =>
       attempt(async () => {

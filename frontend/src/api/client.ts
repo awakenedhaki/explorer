@@ -19,10 +19,14 @@ export function baseUrl(base: string = document.baseURI): string {
   return new URL('.', base).href.replace(/\/$/, '');
 }
 
+/** The dataset this tab shows, when it was chosen from the server's folder. */
+let datasetId: string | null = null;
+
 const auth: Middleware = {
   onRequest({ request }) {
     const token = getToken();
     if (token !== null) request.headers.set('Authorization', `Bearer ${token}`);
+    if (datasetId !== null) request.headers.set('X-Tessellum-Dataset', datasetId);
     return request;
   },
 };
@@ -58,6 +62,36 @@ function describe(detail: unknown): string {
 /** The query that adds a run's outputs to a route's columns and embeddings. */
 export function runQuery(run: string | null): { run?: string } {
   return run === null ? {} : { run };
+}
+
+export type ServerInfo = components['schemas']['ServerInfo'];
+export type DatasetEntry = components['schemas']['DatasetEntry'];
+
+/** Whether datasets are chosen from a folder, and the memory for a step. */
+export async function fetchServer(): Promise<ServerInfo> {
+  const { data, error, response } = await api.GET('/api/server');
+  if (data === undefined) fail(response, error);
+  return data;
+}
+
+/** The datasets in the server's folder. */
+export async function fetchDatasets(): Promise<DatasetEntry[]> {
+  const { data, error, response } = await api.GET('/api/datasets');
+  if (data === undefined) fail(response, error);
+  return data;
+}
+
+/**
+ * Open a dataset of the folder; every later request is then about it.
+ * Returns the job that prepares it when that has to be waited for.
+ */
+export async function openDataset(path: string, prepare: boolean): Promise<JobStatus | null> {
+  const { data, error, response } = await api.POST('/api/datasets/open', {
+    body: { path, prepare },
+  });
+  if (data === undefined) fail(response, error);
+  if (data.dataset) datasetId = data.dataset;
+  return data.job ?? null;
 }
 
 /** The dataset, with a run's outputs when one is given. */
