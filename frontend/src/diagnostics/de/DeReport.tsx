@@ -3,11 +3,12 @@ import { memo, useEffect, useState } from 'react';
 
 import { fetchDe, fetchDeCsv, type DeRow } from '../../api/client';
 import { downloadBlob, fileName } from '../../lib/download';
+import { useReport, type ReportData } from '../../report/context';
 import { useOutputLabels } from '../../state/outputLabels';
 import { useView } from '../../state/view';
 import { useWorkflow } from '../../state/workflow';
 import { pValue, type DeData, type DeGroup } from './data';
-import { DeDetails } from './DeDetails';
+import { DeDetails, DePlots } from './DeDetails';
 
 const SHOWN = 20;
 const number = new Intl.NumberFormat();
@@ -20,10 +21,25 @@ const two = new Intl.NumberFormat(undefined, {
 /** The genes that differ between conditions in one group, and what to doubt. */
 export const DeReport = memo(function DeReport({ data }: { data: DeData }) {
   const { facts, groups } = data;
+  const report = useReport();
   const labels = useOutputLabels();
   const [name, setName] = useState((groups.find((g) => g.problem === null) ?? groups[0])?.name);
   const group = groups.find((g) => g.name === name);
   if (group === undefined) return null;
+  const compared = (
+    <p className="summary-hint">
+      {facts.test} against {facts.reference}, design <code>{facts.design}</code>.
+    </p>
+  );
+  if (report)
+    return (
+      <div className="step-report">
+        {compared}
+        {groups.map((each) => (
+          <DeSection key={each.name} data={data} group={each} found={report.de[each.name]} />
+        ))}
+      </div>
+    );
   return (
     <div className="step-report" data-testid="de-report">
       <Dropdown
@@ -36,9 +52,7 @@ export const DeReport = memo(function DeReport({ data }: { data: DeData }) {
         selectedItem={group}
         onChange={({ selectedItem }) => selectedItem && setName(selectedItem.name)}
       />
-      <p className="summary-hint">
-        {facts.test} against {facts.reference}, design <code>{facts.design}</code>.
-      </p>
+      {compared}
       {group.problem === null ? (
         <Tested key={group.name} data={data} group={group} />
       ) : (
@@ -48,8 +62,29 @@ export const DeReport = memo(function DeReport({ data }: { data: DeData }) {
   );
 });
 
-function Tested({ data, group }: { data: DeData; group: DeGroup }) {
-  const { facts, meanings, caveat } = data;
+/** One group in a report, with its samples also when it was not tested. */
+function DeSection({ data, group, found }: GroupProps & { found?: ReportData['de'][string] }) {
+  return (
+    <section>
+      <h4>{group.name}</h4>
+      {group.problem === null ? (
+        <Findings data={data} group={group} />
+      ) : (
+        <p>Not tested: {group.problem}.</p>
+      )}
+      {found && <DeTable rows={found.rows} caption={`The ${found.rows.length} lowest p-values.`} />}
+      <DePlots data={data} group={group} genes={found?.genes ?? null} />
+    </section>
+  );
+}
+
+interface GroupProps {
+  data: DeData;
+  group: DeGroup;
+}
+
+function Tested({ data, group }: GroupProps) {
+  const { facts } = data;
   const run = useWorkflow((s) => s.run?.name);
   const setGene = useView((s) => s.setGene);
   const [rows, setRows] = useState<DeRow[]>([]);
@@ -79,6 +114,30 @@ function Tested({ data, group }: { data: DeData; group: DeGroup }) {
 
   return (
     <>
+      <Findings data={data} group={group} />
+      {error !== null && <p className="selection-error">{error}</p>}
+      <DeTable
+        rows={rows}
+        caption={`The ${rows.length} lowest p-values. Choose a gene to colour the cells.`}
+        onChoose={(gene) => void setGene(gene)}
+      />
+      <div className="report-actions">
+        <Button size="sm" kind="tertiary" onClick={download}>
+          Download CSV
+        </Button>
+        <Button size="sm" kind="tertiary" onClick={() => setOpen(true)}>
+          Show plots
+        </Button>
+      </div>
+      {open && <DeDetails data={data} group={group} onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
+/** What the test found, and what to doubt. */
+function Findings({ data: { facts, meanings, caveat }, group }: GroupProps) {
+  return (
+    <>
       <p className="summary-hint">
         {number.format(group.tested)} genes tested. With an adjusted p-value under {facts.alpha}:{' '}
         {number.format(group.higher)} higher and {number.format(group.lower)} lower in {facts.test}.
@@ -99,42 +158,48 @@ function Tested({ data, group }: { data: DeData; group: DeGroup }) {
           PyDESeq2: {note}
         </p>
       ))}
-      {error !== null && <p className="selection-error">{error}</p>}
-      <table className="chart-table marker-table">
-        <caption>The {rows.length} lowest p-values. Choose a gene to colour the cells.</caption>
-        <thead>
-          <tr>
-            <th scope="col">Gene</th>
-            <th scope="col">log2 FC</th>
-            <th scope="col">P</th>
-            <th scope="col">Adjusted</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <tr key={row.gene}>
-              <th scope="row">
-                <Button kind="ghost" size="sm" onClick={() => void setGene(row.gene)}>
+    </>
+  );
+}
+
+interface TableProps {
+  rows: DeRow[];
+  caption: string;
+  /** Makes each gene a button. */
+  onChoose?: (gene: string) => void;
+}
+
+function DeTable({ rows, caption, onChoose }: TableProps) {
+  return (
+    <table className="chart-table marker-table">
+      <caption>{caption}</caption>
+      <thead>
+        <tr>
+          <th scope="col">Gene</th>
+          <th scope="col">log2 FC</th>
+          <th scope="col">P</th>
+          <th scope="col">Adjusted</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row) => (
+          <tr key={row.gene}>
+            <th scope="row">
+              {onChoose ? (
+                <Button kind="ghost" size="sm" onClick={() => onChoose(row.gene)}>
                   {row.gene}
                 </Button>
-              </th>
-              <td>{row.log2_fold_change === null ? '–' : two.format(row.log2_fold_change)}</td>
-              <td>{pValue(row.p_value)}</td>
-              <td>{pValue(row.p_adjusted)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <div className="report-actions">
-        <Button size="sm" kind="tertiary" onClick={download}>
-          Download CSV
-        </Button>
-        <Button size="sm" kind="tertiary" onClick={() => setOpen(true)}>
-          Show plots
-        </Button>
-      </div>
-      {open && <DeDetails data={data} group={group} onClose={() => setOpen(false)} />}
-    </>
+              ) : (
+                row.gene
+              )}
+            </th>
+            <td>{row.log2_fold_change === null ? '–' : two.format(row.log2_fold_change)}</td>
+            <td>{pValue(row.p_value)}</td>
+            <td>{pValue(row.p_adjusted)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 

@@ -407,9 +407,22 @@ condition, or one that lies far from the rest.
 If the groups are clusters, remember that a condition can also change which cells
 fall in a cluster.
 
+## Read and share a run
+
+Each result has a note, **How to read this**, that says what it shows, what to look
+for and what it cannot tell.
+
+**Export run**, below the name of the run, has two choices:
+
+- **HTML report**: one file with every result, its notes and warnings, and every
+  parameter and seed. It opens in any browser, without the app or a network, and
+  can be printed. Results that are out of date are marked. It holds the names
+  of your samples and genes and their results, so share it with care.
+- **Python script**: see below.
+
 ## Repeat a run
 
-The script of a run holds every step that is up to date, with every parameter and
+The script of a run, from **Export run**, holds every step that is up to date, with every parameter and
 seed. It makes a new run, so the first one stays as it is.
 
 ```bash

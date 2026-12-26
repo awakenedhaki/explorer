@@ -3,6 +3,7 @@ import { memo } from 'react';
 
 import { Swatch } from '../../components/Legend';
 import { categoryColour } from '../../lib/palettes';
+import { useReport } from '../../report/context';
 import { useDataset } from '../../state/dataset';
 import { useRegions } from '../../state/regions';
 import { useView } from '../../state/view';
@@ -23,6 +24,7 @@ const number = new Intl.NumberFormat();
 /** Cells per region, and those in none or in several. */
 export const RegionsReport = memo(function RegionsReport({ data }: { data: RegionsData }) {
   const { regions, samples, overlaps, overlap_count: overlapping, joins } = data;
+  const report = useReport();
   const dark = useView((s) => s.dark);
   const setColourBy = useView((s) => s.setColourBy);
   const showOutlines = useRegions((s) => s.showOutlines);
@@ -60,25 +62,27 @@ export const RegionsReport = memo(function RegionsReport({ data }: { data: Regio
           {number.format(join.cells)} regions.
         </p>
       ))}
-      <div className="report-actions">
-        <Button
-          size="sm"
-          kind="tertiary"
-          disabled={!column}
-          onClick={() => column && void setColourBy(column)}
-        >
-          Colour cells
-        </Button>
-        <Toggle
-          id="show-regions"
-          size="sm"
-          labelText="Outlines in the spatial view"
-          labelA="Hidden"
-          labelB="Shown"
-          toggled={showOutlines}
-          onToggle={(on) => useRegions.setState({ showOutlines: on })}
-        />
-      </div>
+      {!report && (
+        <div className="report-actions">
+          <Button
+            size="sm"
+            kind="tertiary"
+            disabled={!column}
+            onClick={() => column && void setColourBy(column)}
+          >
+            Colour cells
+          </Button>
+          <Toggle
+            id="show-regions"
+            size="sm"
+            labelText="Outlines in the spatial view"
+            labelA="Hidden"
+            labelB="Shown"
+            toggled={showOutlines}
+            onToggle={(on) => useRegions.setState({ showOutlines: on })}
+          />
+        </div>
+      )}
       {/* Focusable, so the keyboard can scroll it. */}
       <div className="region-list" tabIndex={0} role="region" aria-label="Cells per region">
         <table className="chart-table">

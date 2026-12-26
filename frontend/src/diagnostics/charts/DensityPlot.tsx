@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 
 import { cssGradient, LUTS } from '../../lib/colourmaps';
+import { useReport } from '../../report/context';
+import { BinsSvg } from './BinsSvg';
 import { colourLimit, valueAt, type LogDensity, type LogRange } from './logScale';
 
 const number = new Intl.NumberFormat();
@@ -25,6 +27,7 @@ export function DensityPlot(props: Props) {
   const { bins, x, y, cells } = density;
   const xScale = { range: density.x_range, offset: density.x_offset };
   const yScale = { range: density.y_range, offset: 1 };
+  const report = useReport();
   const canvas = useRef<HTMLCanvasElement>(null);
   const [hovered, setHovered] = useState<number | null>(null);
   const limit = useMemo(() => colourLimit(colours), [colours]);
@@ -67,6 +70,7 @@ export function DensityPlot(props: Props) {
 
   const middle = (bin: number | undefined, scale: LogRange) =>
     short.format(valueAt(((bin ?? 0) + 0.5) / bins, scale));
+  const label = `${title}, coloured by ${colourTitle}`;
   return (
     <figure className="square-plot" data-testid="density-plot">
       <figcaption>
@@ -77,21 +81,25 @@ export function DensityPlot(props: Props) {
         <span>{yTitle} ↑</span>
         <span>{short.format(valueAt(0, yScale))}</span>
       </div>
-      <canvas
-        ref={canvas}
-        width={bins}
-        height={bins}
-        role="img"
-        aria-label={`${title}, coloured by ${colourTitle}`}
-        onPointerMove={find}
-        onPointerLeave={() => setHovered(null)}
-      />
+      {report ? (
+        <BinsSvg bins={bins} x={x} y={y} colours={colours} label={label} />
+      ) : (
+        <canvas
+          ref={canvas}
+          width={bins}
+          height={bins}
+          role="img"
+          aria-label={label}
+          onPointerMove={find}
+          onPointerLeave={() => setHovered(null)}
+        />
+      )}
       <div className="chart-axis">
         <span>{short.format(valueAt(0, xScale))}</span>
         <span>{xTitle} →</span>
         <span>{short.format(valueAt(1, xScale))}</span>
       </div>
-      <p className="chart-readout">
+      <p className="chart-readout" hidden={report !== null}>
         {hovered === null
           ? 'Point at the plot to read it.'
           : `About ${middle(x[hovered], xScale)} ${xTitle}, ${middle(y[hovered], yScale)} ${yTitle}: ` +

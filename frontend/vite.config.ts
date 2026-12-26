@@ -26,7 +26,8 @@ export default defineConfig({
     emptyOutDir: true,
     chunkSizeWarningLimit: 2000,
   },
-  server: { proxy: { '/api': backend } },
+  // The reading notes are in ../docs.
+  server: { proxy: { '/api': backend }, fs: { allow: ['..'] } },
   css: { preprocessorOptions: { scss: { quietDeps: true } } },
   test: { environment: 'jsdom', include: ['src/**/*.test.{ts,tsx}'] },
 });

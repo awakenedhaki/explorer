@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { fetchDeGenes, type DeGenes } from '../../api/client';
 import { Swatch } from '../../components/Legend';
 import { categoryColour } from '../../lib/palettes';
+import { useReport } from '../../report/context';
 import { useView } from '../../state/view';
 import { useWorkflow } from '../../state/workflow';
 import { GeneScatter } from '../charts/GeneScatter';
@@ -47,12 +48,21 @@ export function DeDetails({ data, group, onClose }: Props) {
       data-testid="de-details"
     >
       {error !== null && <p className="selection-error">{error}</p>}
-      <div className="de-plots">
-        <Cells group={group} minCells={facts.min_cells} />
-        {group.pca && <SamplePca group={group} facts={facts} />}
-        {genes && <Plots genes={genes} alpha={facts.alpha} />}
-      </div>
+      <DePlots data={data} group={group} genes={genes} />
     </Modal>
+  );
+}
+
+/** What the window shows, which a report has too. */
+export function DePlots(props: Pick<Props, 'data' | 'group'> & { genes: DeGenes | null }) {
+  const { group, genes } = props;
+  const { facts } = props.data;
+  return (
+    <div className="de-plots">
+      <Cells group={group} minCells={facts.min_cells} />
+      {group.pca && <SamplePca group={group} facts={facts} />}
+      {genes && <Plots genes={genes} alpha={facts.alpha} />}
+    </div>
   );
 }
 
@@ -138,6 +148,7 @@ const SIDE = 260;
 const EDGE = 24;
 
 function SamplePca({ group, facts }: { group: DeGroup; facts: DeData['facts'] }) {
+  const report = useReport();
   const dark = useView((s) => s.dark);
   const [by, setBy] = useState<'condition' | 'covariate'>('condition');
   const { coordinates, explained } = group.pca ?? { coordinates: [], explained: [0, 0] };
@@ -159,7 +170,7 @@ function SamplePca({ group, facts }: { group: DeGroup; facts: DeData['facts'] })
         Principal components of the samples, from the 500 genes that vary most. Look for a sample
         far from the others of its condition, and for groups that the design does not name.
       </p>
-      {facts.covariate_column && (
+      {facts.covariate_column && !report && (
         <Dropdown
           id="de-pca-colour"
           size="sm"

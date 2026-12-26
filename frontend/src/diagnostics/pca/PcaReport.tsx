@@ -2,6 +2,7 @@ import { Dropdown } from '@carbon/react';
 import { memo, useState } from 'react';
 
 import { shade } from '../../lib/diverging';
+import { useReport } from '../../report/context';
 
 interface Genes {
   gene: string[];
@@ -90,14 +91,18 @@ function Bars({ title, values }: { title: string; values: number[] }) {
 function Loadings({ loadings }: { loadings: PcaData['loadings'] }) {
   const names = loadings.map((_, i) => `Component ${i + 1}`);
   const [chosen, setChosen] = useState(0);
-  const { positive, negative } = loadings[chosen] as PcaData['loadings'][number];
-  const rows = Math.max(positive.gene.length, negative.gene.length);
-  const cells = ({ gene, loading }: Genes, i: number) => (
-    <>
-      <td className="gene">{gene[i]}</td>
-      <td>{loading[i] !== undefined && two(loading[i])}</td>
-    </>
-  );
+  const report = useReport();
+  if (report)
+    return (
+      <div className="small-multiples">
+        {loadings.map((genes, i) => (
+          <section key={i}>
+            <h5>{names[i]}</h5>
+            <Loading {...genes} />
+          </section>
+        ))}
+      </div>
+    );
   return (
     <>
       <Dropdown
@@ -109,27 +114,40 @@ function Loadings({ loadings }: { loadings: PcaData['loadings'] }) {
         selectedItem={names[chosen] ?? null}
         onChange={({ selectedItem }) => selectedItem && setChosen(names.indexOf(selectedItem))}
       />
-      <table className="chart-table loadings">
-        <thead>
-          <tr>
-            <th scope="col" colSpan={2}>
-              Positive
-            </th>
-            <th scope="col" colSpan={2}>
-              Negative
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {Array.from({ length: rows }, (_, i) => (
-            <tr key={i}>
-              {cells(positive, i)}
-              {cells(negative, i)}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <Loading {...(loadings[chosen] as PcaData['loadings'][number])} />
     </>
+  );
+}
+
+function Loading({ positive, negative }: PcaData['loadings'][number]) {
+  const rows = Math.max(positive.gene.length, negative.gene.length);
+  const cells = ({ gene, loading }: Genes, i: number) => (
+    <>
+      <td className="gene">{gene[i]}</td>
+      <td>{loading[i] !== undefined && two(loading[i])}</td>
+    </>
+  );
+  return (
+    <table className="chart-table loadings">
+      <thead>
+        <tr>
+          <th scope="col" colSpan={2}>
+            Positive
+          </th>
+          <th scope="col" colSpan={2}>
+            Negative
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {Array.from({ length: rows }, (_, i) => (
+          <tr key={i}>
+            {cells(positive, i)}
+            {cells(negative, i)}
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 

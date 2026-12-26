@@ -10,6 +10,7 @@ import {
 } from '../../api/client';
 import { DotPlot } from '../../components/charts/DotPlot';
 import { downloadBlob, fileName } from '../../lib/download';
+import { useReport } from '../../report/context';
 import { useOutputLabels } from '../../state/outputLabels';
 import { useView } from '../../state/view';
 import { useWorkflow } from '../../state/workflow';
@@ -49,6 +50,74 @@ const keys = <K extends string>(names: Record<K, string>) => Object.keys(names) 
 
 /** The genes that best mark each group, by a chosen effect size. */
 export const MarkersReport = memo(function MarkersReport({ data }: { data: MarkersData }) {
+  const report = useReport();
+  return report ? (
+    <div className="step-report">
+      <MarkerPlots data={data} />
+      <h4>Genes with the highest mean AUC</h4>
+      <div className="small-multiples">
+        {data.facts.groups.map((group) => (
+          <section key={group}>
+            <h5>{group}</h5>
+            <MarkerTable rows={report.markers[group] ?? []} effect="auc" heading={HEADINGS.auc} />
+          </section>
+        ))}
+      </div>
+      <p className="summary-hint">{EXPLAINED}</p>
+    </div>
+  ) : (
+    <MarkerPicker data={data} />
+  );
+});
+
+const EXPLAINED =
+  'In group and Others: cells with the gene detected. These are effect sizes, not tests: ' +
+  'clusters are found from the same data, so p-values between them would mislead.';
+
+interface TableProps {
+  rows: MarkerRow[];
+  effect: MarkerEffect;
+  heading: string;
+  caption?: string;
+  /** Makes each gene a button. */
+  onChoose?: (gene: string) => void;
+}
+
+function MarkerTable({ rows, effect, heading, caption, onChoose }: TableProps) {
+  return (
+    <table className="chart-table marker-table">
+      {caption && <caption>{caption}</caption>}
+      <thead>
+        <tr>
+          <th scope="col">Gene</th>
+          <th scope="col">{heading}</th>
+          <th scope="col">In group</th>
+          <th scope="col">Others</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row) => (
+          <tr key={row.gene}>
+            <th scope="row">
+              {onChoose ? (
+                <Button kind="ghost" size="sm" onClick={() => onChoose(row.gene)}>
+                  {row.gene}
+                </Button>
+              ) : (
+                row.gene
+              )}
+            </th>
+            <td>{row[effect] === null ? '–' : score.format(row[effect])}</td>
+            <td>{percent.format(row.fraction_self)}</td>
+            <td>{percent.format(row.fraction_other)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+function MarkerPicker({ data }: { data: MarkersData }) {
   const { groups, cells, column } = data.facts;
   const run = useWorkflow((s) => s.run?.name);
   const setGene = useView((s) => s.setGene);
@@ -121,35 +190,14 @@ export const MarkersReport = memo(function MarkersReport({ data }: { data: Marke
         onChange={({ selectedItem }) => selectedItem && setSummary(selectedItem)}
       />
       {error !== null && <p className="selection-error">{error}</p>}
-      <table className="chart-table marker-table">
-        <caption>Top {rows.length} genes. Choose one to colour the cells.</caption>
-        <thead>
-          <tr>
-            <th scope="col">Gene</th>
-            <th scope="col">{summary === 'rank' ? 'Rank' : HEADINGS[effect]}</th>
-            <th scope="col">In group</th>
-            <th scope="col">Others</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <tr key={row.gene}>
-              <th scope="row">
-                <Button kind="ghost" size="sm" onClick={() => void setGene(row.gene)}>
-                  {row.gene}
-                </Button>
-              </th>
-              <td>{row[effect] === null ? '–' : score.format(row[effect])}</td>
-              <td>{percent.format(row.fraction_self)}</td>
-              <td>{percent.format(row.fraction_other)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <p className="summary-hint">
-        In group and Others: cells with the gene detected. These are effect sizes, not tests:
-        clusters are found from the same data, so p-values between them would mislead.
-      </p>
+      <MarkerTable
+        rows={rows}
+        effect={effect}
+        heading={summary === 'rank' ? 'Rank' : HEADINGS[effect]}
+        caption={`Top ${rows.length} genes. Choose one to colour the cells.`}
+        onChoose={(gene) => void setGene(gene)}
+      />
+      <p className="summary-hint">{EXPLAINED}</p>
       <div className="report-actions">
         <Button size="sm" kind="tertiary" onClick={download}>
           Download CSV
@@ -161,23 +209,31 @@ export const MarkersReport = memo(function MarkersReport({ data }: { data: Marke
       {open && <AllGroups data={data} onClose={() => setOpen(false)} />}
     </div>
   );
-});
+}
 
 /** The top genes of every group, as a dot plot and a heatmap. */
 function AllGroups({ data, onClose }: { data: MarkersData; onClose: () => void }) {
-  const { groups, cells, column } = data.facts;
   const labels = useOutputLabels();
-  const shown = { ...data.top, groups, n_cells: cells };
   return (
     <Modal
       open
       passiveModal
       size="lg"
-      modalHeading={`Markers of ${labels.column(column)}`}
+      modalHeading={`Markers of ${labels.column(data.facts.column)}`}
       onRequestClose={onClose}
       className="cluster-details"
       data-testid="markers-details"
     >
+      <MarkerPlots data={data} />
+    </Modal>
+  );
+}
+
+function MarkerPlots({ data }: { data: MarkersData }) {
+  const { groups, cells } = data.facts;
+  const shown = { ...data.top, groups, n_cells: cells };
+  return (
+    <>
       <p className="summary-hint">
         The 5 genes with the highest mean AUC in each group, in order of the groups. A gene that
         marks several is shown once.
@@ -186,6 +242,6 @@ function AllGroups({ data, onClose }: { data: MarkersData; onClose: () => void }
       <DotPlot data={shown} source="log-normalised counts" scroll />
       <h4>Mean expression</h4>
       <DotPlot data={shown} source="log-normalised counts" scroll heatmap />
-    </Modal>
+    </>
   );
 }

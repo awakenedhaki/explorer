@@ -24,18 +24,27 @@ interface Props {
 
 /** How the clusters of one resolution are linked, mixed and made up. */
 export function ClusterDetails({ clustering, facts, onClose }: Props) {
-  const { name, sizes, ratio, purity, samples } = clustering;
-  const sampled = facts.purity_cells < facts.cells;
   return (
     <Modal
       open
       passiveModal
       size="lg"
-      modalHeading={`Clusters of ${name}`}
+      modalHeading={`Clusters of ${clustering.name}`}
       onRequestClose={onClose}
       className="cluster-details"
       data-testid="cluster-details"
     >
+      <ClusterPlots clustering={clustering} facts={facts} />
+    </Modal>
+  );
+}
+
+/** What the window shows, which a report has too. */
+export function ClusterPlots({ clustering, facts }: Omit<Props, 'onClose'>) {
+  const { sizes, ratio, purity, samples } = clustering;
+  const sampled = facts.purity_cells < facts.cells;
+  return (
+    <>
       <h4>Links between clusters</h4>
       {ratio === null ? (
         <p className="summary-hint">Not shown for {number.format(sizes.length)} clusters.</p>
@@ -63,7 +72,7 @@ export function ClusterDetails({ clustering, facts, onClose }: Props) {
           <Samples counts={samples} names={facts.samples} />
         </>
       )}
-    </Modal>
+    </>
   );
 }
 

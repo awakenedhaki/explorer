@@ -587,6 +587,10 @@ Branch `p1b/14-script-report`. Depends on P1B-11 and P1B-13. Covers WF-F26 to WF
 - The script reads tables and region files from the original run's folder, so it needs that folder. Transforms are written out in full; images are not needed.
 - Steps that are out of date are left out, and named at the top of the script.
 - The scanpy comments are run by the tests, up to the principal components, and give the same selected genes and explained variance.
+- The report is drawn by the same components as the panel. In a report they show every choice at once (each sample, component, group and resolution) and draw canvas plots as SVG. The file has no script, and a policy in it stops it from loading anything.
+- The report also has a density plot of each UMAP, because the comparison window needs WebGL. Tables of markers and differential expression hold the first 20 genes of each group.
+- Steps that are out of date are in the report, and marked. Both UMAP steps share `umap.md`.
+- The reading notes use only headings, lists and paragraphs, so no Markdown library is needed.
 
 ### P1B-15 Workflow release 0.2.0
 

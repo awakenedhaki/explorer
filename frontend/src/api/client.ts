@@ -200,6 +200,16 @@ export async function fetchRecord(run: string, step: string): Promise<StepRecord
   return data;
 }
 
+/** A Python script that repeats a run as a new one. */
+export async function fetchScript(run: string): Promise<Blob> {
+  const { data, error, response } = await api.GET('/api/runs/{run}/script', {
+    params: { path: { run } },
+    parseAs: 'blob',
+  });
+  if (data === undefined) fail(response, error);
+  return data as Blob;
+}
+
 /** Start a step; its job is then part of the run's state. */
 export async function startStep(
   run: string,

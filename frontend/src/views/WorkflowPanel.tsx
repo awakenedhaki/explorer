@@ -13,6 +13,8 @@ import { useMemo, useState } from 'react';
 import type { StepInfo, StepState } from '../api/client';
 import { JobProgress } from '../components/JobProgress';
 import { ParamForm, type Choices } from '../components/ParamForm';
+import { ReadingNote } from '../components/ReadingNote';
+import { RunExport } from '../components/RunExport';
 import { RunImages } from '../components/RunImages';
 import { StepDiagnostic } from '../diagnostics/StepDiagnostic';
 import { encodeCells } from '../lib/bitmask';
@@ -169,6 +171,7 @@ function StepBody({ info, state, busy }: { info: StepInfo; state: StepState; bus
           subtitle={flag.message}
         />
       ))}
+      {run && finished && <ReadingNote step={info.name} />}
       {run && finished && <StepDiagnostic key={finished} run={run.name} step={info.name} />}
     </div>
   );
@@ -197,6 +200,7 @@ export function WorkflowPanel() {
         </p>
       ) : (
         <>
+          <RunExport run={run} />
           <NumberInput
             id="memory-budget"
             size="sm"

@@ -1,0 +1,147 @@
+// The whole style of a report: it can use nothing outside its own file.
+@use '../charts';
+
+:root {
+  color-scheme: light;
+
+  --cds-background: #fff;
+  --cds-layer-01: #f4f4f4;
+  --cds-layer-02: #fff;
+  --cds-text-primary: #161616;
+  --cds-text-secondary: #525252;
+  --cds-border-subtle-01: #c6c6c6;
+  --cds-border-strong-01: #8d8d8d;
+  --cds-interactive: #0f62fe;
+  --cds-link-primary: #0f62fe;
+  --cds-icon-secondary: #525252;
+  --cds-support-warning: #f1c21b;
+  --cds-support-info: #0043ce;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: 2rem 1rem 4rem;
+  color: var(--cds-text-primary);
+  font:
+    0.875rem/1.5 'IBM Plex Sans',
+    system-ui,
+    sans-serif;
+}
+
+.report-step {
+  margin-top: 3rem;
+  padding-top: 1rem;
+  border-top: 2px solid var(--cds-text-primary);
+}
+
+h3 {
+  font-size: 1.25rem;
+}
+
+.report-facts th,
+.report-facts td {
+  padding: 0.125rem 1rem 0.125rem 0;
+  font-weight: 400;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.report-facts th {
+  color: var(--cds-text-secondary);
+}
+
+.report-flag {
+  margin: 0.5rem 0;
+  padding: 0.5rem 0.75rem;
+  border-left: 3px solid var(--cds-support-info);
+  background: var(--cds-layer-01);
+
+  &.warning {
+    border-color: var(--cds-support-warning);
+  }
+}
+
+summary {
+  color: var(--cds-link-primary);
+  cursor: pointer;
+}
+
+.small-multiples {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  gap: 0 1.5rem;
+}
+
+.step-report h5 {
+  margin: 1rem 0 0;
+  font-size: 0.8125rem;
+}
+
+.plot {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--cds-border-subtle-01);
+  shape-rendering: crispEdges;
+
+  line {
+    stroke: var(--cds-text-primary);
+    stroke-dasharray: 8 4;
+    stroke-width: 2;
+  }
+
+  text {
+    fill: var(--cds-text-primary);
+    stroke: var(--cds-layer-02);
+    stroke-width: 5;
+    font-size: 22px;
+    dominant-baseline: central;
+    paint-order: stroke;
+  }
+}
+
+.step-report .log-histogram,
+.gene-scatter,
+.square-plot {
+  max-width: 26rem;
+}
+
+// As the canvas on screen: the scale is beside the plot.
+.square-plot > .plot,
+.square-plot > .plot + .chart-axis {
+  grid-column: 2;
+}
+
+.sample-sizes,
+.region-list,
+.qc-removed {
+  max-height: none;
+}
+
+.cds--visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+@media print {
+  .report-step {
+    break-before: page;
+  }
+
+  .chart.scroll svg {
+    max-width: 100%;
+  }
+
+  figure,
+  tr {
+    break-inside: avoid;
+  }
+}
