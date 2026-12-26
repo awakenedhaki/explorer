@@ -1,0 +1,7 @@
+# Only what container/Dockerfile copies.
+*
+!LICENSE
+!pyproject.toml
+!uv.lock
+!backend/pyproject.toml
+!dist/*.whl
