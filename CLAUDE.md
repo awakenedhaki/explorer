@@ -74,6 +74,7 @@ packages and overrides the specs where they disagree.
 - npm --prefix frontend test   unit tests
 - npm --prefix frontend run e2e
 - npm --prefix frontend run build
+- container/smoke.sh <image> [--all-steps]           check a built container image
 - uv run --group docs mkdocs build --strict           user guide, with link check
 
 ## Releasing (the maintainer does this)

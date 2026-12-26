@@ -48,6 +48,9 @@ to the list. To see two datasets, open the printed address in two tabs.
 10x output folders, and SpatialData stores with several tables, need
 [`tessellum prepare`](preparing-data.md) first.
 
+The first time you make a neighbour graph or a UMAP in a new installation, it takes some
+minutes longer, while code is compiled for your processor.
+
 ## Settings
 
 Each setting is an option or an environment variable. The option wins.

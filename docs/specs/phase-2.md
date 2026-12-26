@@ -79,6 +79,15 @@ Branch `p2/02-image`. Depends on P2-01. Covers P2-N1 to P2-N5, P2-N7.
 
 **Done when.** The smoke test passes with a read-only root filesystem, and the size is within limit.
 
+**As built (P2-02).**
+
+- Packages come from `uv.lock`, with their checksums, so the image has the versions that the tests ran with. The wheel is added without its dependencies, and `uv pip check` finds any that is missing.
+- There is no `celltypist` extra yet, so it is not in the image.
+- Numba's compiled code is kept in `/workspace/.cache/numba`, not `/tmp/numba`. Compiling adds about 2 minutes to the first neighbour graph, and `/tmp` is empty at every start.
+- `libgomp1` is added, because numba's fallback breaks when two threads use it at once.
+- `container/smoke.py` holds the checks and needs only an address and a token, so P2-03 can use it for Apptainer. It also checks that the memory limit is noticed. With `--all-steps` it runs nine workflow steps, up to differential expression.
+- In continuous integration, amd64 runs all nine steps. arm64 is emulated and runs `qc` only.
+
 ### P2-03 Apptainer and recipes
 
 Branch `p2/03-apptainer-recipes`. Depends on P2-02. Covers P2-F5 to P2-F8.
