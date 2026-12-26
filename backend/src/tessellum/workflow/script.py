@@ -360,9 +360,10 @@ def _umap(label: str) -> Callable[[AnalysisRun, Any, int], list[str]]:
     return lambda run, params, seed: [
         _code(
             "sc.tl.umap",
+            "init_pos="
+            + ("adata.obsm['X_pca'][:, :2]" if params.start == "pca" else "'spectral'"),
             min_dist=params.min_dist,
             spread=params.spread,
-            init_pos=params.start,
             random_state=seed,
             key_added=f"X_umap_{label}",
         )

@@ -91,7 +91,7 @@ def test_a_start_from_the_components_equals_scanpys(
 ) -> None:
     api.umap(run, api.UmapParams(start="pca"), seed=4)
     ours = run.embedding("umap_a", "X_umap_a")[run.mask("qc", "qc_pass")]
-    sc.tl.umap(theirs, init_pos="pca", random_state=4)
+    sc.tl.umap(theirs, init_pos=theirs.obsm["X_pca"][:, :2], random_state=4)
     np.testing.assert_allclose(ours, theirs.obsm["X_umap"], atol=1e-4)
 
 

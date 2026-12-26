@@ -1,0 +1,4 @@
+# The same bytes on every system. Git on Windows otherwise changes line
+# endings, and the fixtures no longer match their checksums.
+* text=auto eol=lf
+*.h5ad binary

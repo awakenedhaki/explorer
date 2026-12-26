@@ -1,5 +1,6 @@
 """Tests of the clustering step, against scanpy, igraph and bluster."""
 
+import random
 from pathlib import Path
 
 import igraph as ig
@@ -16,7 +17,12 @@ from tessellum.workflow.separation import (
     modularity,
     neighbourhood_purity,
 )
-from tessellum.workflow.steps.clustering import _purity, _separation, sample_flags
+from tessellum.workflow.steps.clustering import (
+    _generator,
+    _purity,
+    _separation,
+    sample_flags,
+)
 from tessellum.workflow.steps.neighbours import graph, with_graph
 
 RESOLUTIONS = (0.25, 1.0, 2.0)
@@ -71,10 +77,13 @@ def test_louvain_labels_equal_igraphs(run: AnalysisRun) -> None:
     assert record.method == "louvain"
     links = sp.triu(graph(run, "connectivities")).tocoo()
     network = ig.Graph(n=links.shape[0], edges=np.column_stack([links.row, links.col]))
-    with sc._utils.random.set_igraph_random_state(3):
+    ig.set_random_number_generator(_generator(3))
+    try:
         theirs = network.community_multilevel(
             weights=links.data.tolist(), resolution=0.5
         )
+    finally:
+        ig.set_random_number_generator(random)
     passes = run.mask("qc", "qc_pass")
     found = codes(run, "louvain_r0.5")[passes]
     np.testing.assert_array_equal(found, theirs.membership)

@@ -78,10 +78,11 @@ def assert_ranks_equal(
     """Compare minimum ranks, whatever order scran gives to tied genes.
 
     Genes that a single cell expresses have the same Cohen's d, but for rounding,
-    and scran ranks them by that. For the AUC, rounding of the exported values
-    can also break or make a tie between two cells.
+    and scran ranks them by that. For the AUC, the logarithm's last digit, which
+    differs between systems, makes or breaks ties between cells: up to 8 pairs were
+    seen to change, of at least 460 x 488.
     """
-    near = 1e-6 if effect == "auc" else 1e-10
+    near = 4e-5 if effect == "auc" else 1e-10
     best = np.full(len(ours), len(ours))
     worst = best.copy()
     for row in found:
