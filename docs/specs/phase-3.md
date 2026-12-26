@@ -51,7 +51,7 @@ Branch `p3/01-runtime-decision`. Can start any time after P1-05; must be merged 
 - Two prototypes in `desktop/prototypes/`:
   - **A.** A relocatable standalone CPython (the python-build-standalone builds that `uv python install` uses), with the package and its locked dependencies installed into it.
   - **B.** A PyInstaller one-folder build of `tessellum serve`.
-- Measure on each operating system: installer size, unpacked size, cold start to ready, warm start, a full workflow run on the small fixture (this exercises numba compilation, igraph and PyDESeq2, and exposes imports PyInstaller misses), and the number of nested binaries macOS signing must cover.
+- Measure on each operating system: installer size, unpacked size, cold start to ready, warm start, a full workflow run on the small fixture (this exercises numba compilation, igraph and PyDESeq2, and exposes imports PyInstaller misses), and whether every nested binary runs with an ad-hoc signature on Apple Silicon.
 - Check Windows path lengths: the deepest installed path must stay under 260 characters, or the installer must handle long paths.
 - `docs/decisions/0001-python-runtime.md`: options, measurements, choice and consequences. Prototype A is expected to win, because scanpy and numba load many modules dynamically, but the measurements decide.
 
@@ -122,7 +122,7 @@ Branch `p3/05-installers`. Depends on P3-04. Covers P3-N1, P3-N6, P3-N8.
 
 **Build.**
 
-- One job per target on a native runner: macOS Apple Silicon, macOS Intel (check the current runner label), Windows x64 and Linux x64.
+- One job per target on a native runner, using only GitHub's standard runners, which are free for public repositories: macOS Apple Silicon, macOS Intel (check the current runner label), Windows x64 and Linux x64.
 - `scripts/build-python.ts`: assemble the runtime chosen in P3-01, install the release wheel from the lock file, remove tests and caches, and compile bytecode at build time so the install folder never needs to be writable. Numba's cache goes to the user cache folder.
 - `electron-builder` targets: a DMG per macOS architecture; an NSIS per-user installer for Windows (no administrator rights needed); AppImage and `.deb` for Linux. The runtime ships through `extraResources`.
 - A `--smoke-test` flag: start the backend, open the demo dataset, run the `qc` step, and exit 0 on success. Continuous integration installs each artefact on a fresh runner and runs it (Linux under `xvfb`).
@@ -130,24 +130,27 @@ Branch `p3/05-installers`. Depends on P3-04. Covers P3-N1, P3-N6, P3-N8.
 
 **Done when.** Unsigned installers pass the smoke test on clean machines for all four targets.
 
-### P3-06 Signing and updates
+### P3-06 Checksums and update notice
 
-Branch `p3/06-signing-updates`. Depends on P3-05. Covers P3-F10, P3-N2, P3-N5. Needs your Apple Developer account and a Windows signing service, stored as repository secrets.
+Branch `p3/06-update-notice`. Depends on P3-05. Covers P3-F10, P3-N2, P3-N5.
 
-**Goal.** Installers that the operating systems trust, and opt-in updates.
+**Goal.** Installers that people can check and open although they are not signed, and a notice of new versions.
+
+The project costs nothing (owner, 2026-12-25), so there is no Apple Developer account and no Windows certificate. macOS and Windows therefore warn at the first start.
 
 **Build.**
 
-- macOS: sign with a Developer ID Application certificate and the hardened runtime. Sign every nested Mach-O binary in the Python runtime (`.so`, `.dylib` and executables) from the inside out; `@electron/osx-sign` handles nested code.
-- macOS entitlements: `com.apple.security.cs.allow-jit` and `com.apple.security.cs.allow-unsigned-executable-memory`, which numba's compiler needs. Add `com.apple.security.cs.disable-library-validation` only if the P3-01 record shows it is required.
-- Notarise with `notarytool` using an App Store Connect API key, then staple the ticket.
-- Windows: Authenticode signing through a cloud signing service, because code-signing keys must now be kept in hardware. Sign the app, the installer, and the Python runtime's `.exe`, `.dll` and `.pyd` files. A new certificate may still trigger a SmartScreen reputation warning for a while; this is documented as a known issue.
-- Linux: publish SHA-256 checksums for each artefact.
-- Updates: `electron-updater` with GitHub Releases. When enabled, the app checks at start, asks before downloading, and installs on quit. A setting turns this off.
+- macOS: an ad-hoc signature (identity `-`) over the app and every nested binary, which is free. Apple Silicon does not run code without one. It names no publisher, so Gatekeeper still warns.
+- Windows and Linux: not signed.
+- Every release has a `SHA256SUMS` file, and a GitHub build attestation for each installer, which is free for public repositories.
+- Update notice: when turned on, the app asks GitHub at start for the latest release. If it is newer, the app says so and offers a button that opens the release page in the browser. It downloads and installs nothing: macOS updates itself only with signed apps, and an unsigned update could not be verified. A setting turns the check off.
+- First-start instructions for each system, with screenshots, tested on a clean machine: **Open Anyway** under **Privacy & Security** in macOS, and **More info > Run anyway** in Windows. They say how to compare the checksum first, and that Smart App Control or a managed computer can block unsigned apps altogether; the Python package is the way out there.
 
-**Tests.** `codesign --verify --deep --strict` and `spctl --assess` on macOS artefacts; `signtool verify /pa` on Windows. An update from a previous test version through a staging release channel. A network check in the end-to-end tests confirms the update URL is the only outbound request.
+**Tests.** `codesign --verify --deep --strict` on the macOS app. The notice against a stand-in for GitHub: newer, same, older, unreachable and turned off. A network check in the end-to-end tests confirms that the update address is the only outbound request, and that there is none when it is off.
 
-**Done when.** Signed installers open without Gatekeeper warnings on macOS, show the publisher on Windows, and an update from the previous version works.
+**Done when.** An installer downloaded with a browser opens on macOS and Windows by following the instructions, its checksum matches, and the notice appears for a newer version.
+
+**Later, if wanted.** SignPath Foundation signs open-source projects for Windows free of charge, on application. For macOS there is no free way.
 
 ### P3-07 Desktop release 1.0.0
 
@@ -157,7 +160,7 @@ Branch `p3/07-desktop-release`. Depends on P3-06 and P2-04.
 
 **Build.**
 
-- An install guide for each operating system, including Gatekeeper and SmartScreen notes.
+- An install guide for each operating system, including the first-start instructions from P3-06.
 - Where data, logs and the workspace live, and how to uninstall cleanly.
 - Troubleshooting, including the slower first start while numba compiles.
 - A privacy statement: no telemetry; the update check is the only network request, and it can be turned off.
