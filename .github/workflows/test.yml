@@ -72,7 +72,12 @@ jobs:
       - name: Type check
         run: uv run mypy backend/src
       - name: Test
-        run: uv run pytest -m "not slow"
+        shell: bash # with pipefail
+        run: uv run pytest -m "not slow" | tee pytest.log
+      - name: Name the failed tests on the run's page
+        if: failure()
+        shell: bash
+        run: grep -aE '^(FAILED|ERROR) ' pytest.log | sed 's/^/::error::/' || true
       # Fails when a timing is over twice this platform's baseline. Without a
       # baseline it prints the entry to add to benchmarks/baselines.json.
       - name: Speed guard
