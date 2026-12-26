@@ -313,14 +313,14 @@ Phase 3 delivers installers for a desktop app that starts the bundled backend it
 | P3-F7 | Run `prepare` from the interface with progress and cancel | Should |
 | P3-F8 | Connect to a remote server from Phase 2 by address and token | Should |
 | P3-F9 | Backend logs are reachable from a menu item for bug reports | Must |
-| P3-F10 | Automatic update check with user consent before download | Should |
+| P3-F10 | A notice of new versions, with a link to the release page; nothing is downloaded or installed by itself | Should |
 
 ### Non-functional requirements
 
 | ID | Requirement |
 | --- | --- |
 | P3-N1 | Installers for macOS (Apple Silicon and Intel), Windows x64 and Linux x64 |
-| P3-N2 | macOS builds are signed and notarised; Windows builds are signed |
+| P3-N2 | Installers are unsigned (macOS: ad-hoc signature only). Each release has checksums, and instructions for the warning at the first start |
 | P3-N3 | Electron security defaults: context isolation on, Node integration off, renderer sandboxed, strict content security policy |
 | P3-N4 | The window loads only the local backend, or a remote server the user entered; no other remote content |
 | P3-N5 | The update check is the only outbound request, and it can be turned off |
@@ -328,13 +328,13 @@ Phase 3 delivers installers for a desktop app that starts the bundled backend it
 | P3-N7 | Each app version pins one package version and uses the same interface build |
 | P3-N8 | Installers are built and smoke-tested in continuous integration on clean machines |
 
-### Dependencies on you
+### Cost
 
-Signing needs a paid Apple developer account and a Windows code-signing certificate. Claude Code can write the workflow, but you must buy these and add them as repository secrets before step P3-06.
+The project costs nothing: no paid accounts, certificates, runners or services. Installers are therefore unsigned, and macOS and Windows warn at the first start.
 
 ### Acceptance for Phase 3
 
-Phase 3 is complete when signed installers for all four targets install on clean machines without security warnings, open the demo dataset, and leave no process running after quit.
+Phase 3 is complete when the installers for all four targets install on clean machines by following the install guide, open the demo dataset, and leave no process running after quit.
 
 ## Working rules for Claude Code
 
@@ -444,7 +444,7 @@ P1B-12 and P1B-13 depend only on P1B-01 and P1-09, so they can run in parallel w
 | P3-03 | `p3/03-backend-lifecycle` (high-risk) | Start, readiness, shutdown, crash handling, logs (P3-F1 to F4, F9) | Tests find no leftover process after quit or forced crash on all three systems |
 | P3-04 | `p3/04-native-integration` | File dialog, drag and drop, recent files, associations, `prepare` from the interface, remote connection (P3-F5 to F8) | End-to-end tests pass |
 | P3-05 | `p3/05-installers` | Installer builds for the four targets in continuous integration (P3-N1, N8) | Unsigned installers pass a smoke test on clean machines |
-| P3-06 | `p3/06-signing-updates` | Signing, notarisation, update check (P3-F10, N2, N5) | Signed installers open without security warnings; an update from the previous version works |
+| P3-06 | `p3/06-update-notice` | Checksums, first-start instructions, update notice (P3-F10, N2, N5) | A downloaded installer opens by following the instructions; the notice appears for a newer version |
 | P3-07 | `p3/07-desktop-release` | Install guide, version 1.0.0 | Phase 3 acceptance is met |
 
 P3-01 can start any time after P1-05, so the bundling decision is known before Phase 3 begins.
@@ -467,4 +467,4 @@ The first four should be settled before step P1-01, because they change the scaf
 - [x] **Differential expression engine.** PyDESeq2, decided 2026-12-25. Is PyDESeq2 acceptable, or do you need results that match edgeR or limma? Needed by P1B-11.
 - [ ] **Source of region files.** Which tool draws your GeoJSON regions, and on which image? This decides how much of the registration work is needed. Needed by P1B-12.
 - [x] **Hosting for images.** GitHub's container registry (owner, 2026-12-25).
-- [ ] **Signing budget.** Will you buy the Apple developer account and the Windows certificate, or ship unsigned builds at first? Needed by P3-06.
+- [x] **Signing budget.** None: the project costs nothing, and installers are unsigned (owner, 2026-12-25).
