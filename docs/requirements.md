@@ -466,5 +466,5 @@ The first four should be settled before step P1-01, because they change the scaf
 - [ ] **Reference-based identification.** Is CellTypist the right method, given its models are mostly human and mouse immune and tissue atlases? Needed by P1B-10.
 - [x] **Differential expression engine.** PyDESeq2, decided 2026-12-25. Is PyDESeq2 acceptable, or do you need results that match edgeR or limma? Needed by P1B-11.
 - [ ] **Source of region files.** Which tool draws your GeoJSON regions, and on which image? This decides how much of the registration work is needed. Needed by P1B-12.
-- [ ] **Hosting for images.** GitHub's container registry, or another registry your cluster can reach? Needed by P2-04.
+- [x] **Hosting for images.** GitHub's container registry (owner, 2026-12-25).
 - [ ] **Signing budget.** Will you buy the Apple developer account and the Windows certificate, or ship unsigned builds at first? Needed by P3-06.

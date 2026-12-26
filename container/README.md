@@ -14,7 +14,7 @@ filesystem.
 docker run --rm --init --read-only --tmpfs /tmp \
   --memory 16g --cpus 4 \
   -v /path/to/datasets:/data:ro -v tessellum:/workspace \
-  -p 127.0.0.1:8080:8080 tessellum:X.Y.Z
+  -p 127.0.0.1:8080:8080 ghcr.io/awakenedhaki/tessellum:X.Y.Z
 ```
 
 It prints an address with a token. Open it with `127.0.0.1` in place of `0.0.0.0`. For a
@@ -25,7 +25,7 @@ folder of your own as the workspace, add `--user "$(id -u):$(id -g)"`.
 - Options of `tessellum serve` go after the image's name. If you change the port, set
   `TESSELLUM_PORT` instead of `--port`, so that the health check finds it.
 - Another command, such as `prepare`:
-  `docker run --rm … --entrypoint tessellum tessellum:X.Y.Z prepare /data/a.h5ad --out /workspace/a.tessellum.zarr`
+  `docker run --rm … --entrypoint tessellum ghcr.io/awakenedhaki/tessellum:X.Y.Z prepare /data/a.h5ad --out /workspace/a.tessellum.zarr`
 - The first neighbour graph and UMAP in a new workspace take some minutes longer, while code
   is compiled for the processor.
 
@@ -45,6 +45,34 @@ container/smoke-apptainer.sh tessellum.sif --all-steps
 ```
 
 The packages have the versions in `uv.lock`, which are those the tests ran with.
+
+## Releases
+
+Pushing a version tag publishes the image, once the GitHub release exists: `publish.sh`,
+called by `.github/workflows/image.yml`, builds it from the released wheel for both
+architectures and pushes it without a tag. A scan with Trivy, which fails on a critical
+vulnerability that has a fix, and the smoke test then check what was pushed. Only after that
+does it get its tags:
+
+| Tag | Moves |
+| --- | --- |
+| `X.Y.Z` | never, unless the release is run again |
+| `X.Y` | to the last `X.Y.Z` published |
+| `latest` | to the highest version |
+
+To be sure of what you run, use `X.Y.Z`, or the digest that the job shows. Each image comes
+with a list of its packages and a record of how it was built:
+
+```sh
+docker buildx imagetools inspect ghcr.io/awakenedhaki/tessellum:X.Y.Z --format '{{ json .SBOM }}'
+docker buildx imagetools inspect ghcr.io/awakenedhaki/tessellum:X.Y.Z --format '{{ json .Provenance }}'
+```
+
+After the first release, the maintainer has to make the package public once: on GitHub, under
+**Packages > tessellum > Package settings > Change visibility**.
+
+If the scan fails, the GitHub release is out but the image is not. Update the package in
+`uv.lock`, or wait for the base image, and release the next patch version.
 
 ## Source and licences
 

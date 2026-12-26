@@ -132,3 +132,11 @@ Branch `p2/04-image-release`. Depends on P2-03. Covers P2-N9.
 - The smoke test against the pushed image.
 
 **Done when.** A tagged release publishes both architectures and passes the scan and smoke test.
+
+**As built (P2-04).**
+
+- `release.yml` calls `image.yml` as its last job. It cannot start by itself: GitHub does not start workflows for a release that a workflow made.
+- `container/publish.sh` does the work, so that it can be run anywhere with a registry. It pushes the image without a tag, scans and tests both architectures, and then adds the tags. An image that fails is never `latest`.
+- `latest` moves only for the highest version, and a pre-release gets only its own tag.
+- Trivy is a pinned release, checked by its checksum. Its GitHub action is not used: it was compromised in March 2026.
+- The maintainer has to make the package public once, after the first release.

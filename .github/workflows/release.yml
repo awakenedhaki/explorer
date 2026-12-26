@@ -39,3 +39,10 @@ jobs:
           python backend/scripts/release_notes.py "$GITHUB_REF_NAME" > notes.md
           gh release create "$GITHUB_REF_NAME" dist/* --verify-tag \
             --title "Tessellum ${GITHUB_REF_NAME#v}" --notes-file notes.md
+
+  image:
+    needs: release
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/image.yml
