@@ -29,6 +29,7 @@ All notable changes to this project are recorded here. The format follows
 - A Python script of a run, which repeats it as a new run with the same results.
 - An HTML report of a run in one file: every diagnostic, note, warning and parameter.
 - A short note with each diagnostic on how to read it and what it cannot tell.
+- A workflow chapter in the user guide, with a page per step and one on its limits.
 - Differential expression between conditions, by sample, with PyDESeq2. It checks
   the samples and the design first, and flags suspect p-value histograms.
 - Regions, such as the cores of a tissue microarray: import GeoJSON outlines or draw
