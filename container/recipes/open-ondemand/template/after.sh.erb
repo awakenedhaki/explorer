@@ -1,0 +1,5 @@
+# Sourced once the server has been started. Reading the image can be slow.
+if ! wait_until_port_used "${host}:${port}" 300; then
+  echo "Tessellum did not start within 5 minutes"
+  clean_up 1
+fi

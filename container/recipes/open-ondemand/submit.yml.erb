@@ -1,0 +1,10 @@
+---
+batch_connect:
+  template: basic
+script:
+  # For Slurm. Other schedulers need their own options here.
+  native:
+    - "--nodes=1"
+    - "--ntasks=1"
+    - "--cpus-per-task=<%= cores.to_i %>"
+    - "--mem=<%= memory.to_i %>G"

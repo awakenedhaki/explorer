@@ -1,0 +1,40 @@
+---
+# The name of a file in /etc/ood/config/clusters.d, without .yml.
+cluster: "my_cluster"
+
+form:
+  - data_dir
+  - workspace
+  - bc_account
+  - bc_queue
+  - bc_num_hours
+  - cores
+  - memory
+  - image
+
+attributes:
+  data_dir:
+    label: Folder of datasets
+    help: Its full path. It is only read.
+    required: true
+  workspace:
+    label: Workspace
+    help: |
+      Folder for prepared copies, runs and sessions, below your home folder unless it
+      starts with a slash.
+    value: "tessellum"
+    required: true
+  cores:
+    widget: number_field
+    label: Processors
+    value: 4
+    min: 1
+    max: 32
+  memory:
+    widget: number_field
+    label: Memory (GB)
+    value: 16
+    min: 4
+    max: 256
+  # Where the site keeps the image; not shown in the form.
+  image: "/opt/images/tessellum.sif"

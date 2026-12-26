@@ -1,0 +1,16 @@
+# Sourced by the job. $host, $port and $password are what the portal reads.
+port=$(find_port)
+password=$(create_passwd 43)
+
+# By environment, since every user of the node can see a command's options.
+export APPTAINERENV_TESSELLUM_TOKEN="$password"
+export APPTAINERENV_TESSELLUM_PORT="$port"
+# The portal's /node/ proxy passes the whole path on.
+export APPTAINERENV_TESSELLUM_BASE_PATH="/node/$host/$port"
+export APPTAINERENV_TESSELLUM_THREADS=<%= context.cores.to_i %>
+export APPTAINERENV_TESSELLUM_MEMORY_LIMIT=<%= context.memory.to_i %>G
+
+# A /tmp of its own: the one that --containall makes holds only 64 MB.
+export scratch=$(mktemp -d "${TMPDIR:-/tmp}/tessellum-XXXXXX")
+# Cancelling a job ends this script at once, without the portal's own clean-up.
+trap 'clean_up 143' TERM

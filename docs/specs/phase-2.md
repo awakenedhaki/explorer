@@ -108,6 +108,15 @@ Branch `p2/03-apptainer-recipes`. Depends on P2-02. Covers P2-F5 to P2-F8.
 
 **Done when.** An unprivileged Apptainer run passes the smoke test, and the recipes are written. Phase 2 acceptance also needs you to follow each recipe once on your own cluster.
 
+**As built (P2-03).**
+
+- `container/smoke-apptainer.sh` starts the image without root rights and runs the same checks as for Docker. All nine steps passed with Apptainer 1.6.1 on arm64.
+- With `--containall`, `/tmp` holds only 64 MB, so every recipe binds a scratch folder there.
+- The Slurm recipe was run on a real one-node Slurm 23.11 with enforced limits, in a virtual machine. The token is passed by environment, so that it is not in the list of processes, and the log is made private to the user.
+- The Open OnDemand app was turned into a job by the portal's own library, `ood_core` 0.31.5, and run through the same Slurm. The form and the **Connect** button have not been tried in a portal. Slurm ends the portal's script at once when a job is cancelled, so the app asks for its clean-up itself.
+- `jupyter-server-proxy` 4.6.1 works without a base path, checked in a browser.
+- The recipes pull `ghcr.io/awakenedhaki/tessellum`, which exists once P2-04 has published it.
+
 ### P2-04 Image release
 
 Branch `p2/04-image-release`. Depends on P2-03. Covers P2-N9.

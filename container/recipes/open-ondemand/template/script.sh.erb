@@ -1,0 +1,15 @@
+#!/bin/bash
+<%- require "shellwords" -%>
+set -euo pipefail
+umask 077
+
+cd "$HOME"  # a workspace without a leading slash is below it
+workspace=<%= context.workspace.shellescape %>
+mkdir -p "$workspace"
+workspace=$(realpath "$workspace")
+
+# The address that it prints has the token, and is not the portal's.
+apptainer run --containall \
+    --bind <%= context.data_dir.shellescape %>:/data:ro \
+    --bind "$workspace:/workspace" --bind "$scratch:/tmp" \
+    <%= context.image.shellescape %> 2>&1 | grep --line-buffered -v '^Open: '
