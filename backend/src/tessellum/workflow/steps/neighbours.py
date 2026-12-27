@@ -37,6 +37,27 @@ class NeighboursParams(StepParams, frozen=True):
         description="Size of each cell's neighbourhood, itself included. Fewer show "
         "finer detail; more show broader structure.",
     )
+    metric: Literal["euclidean", "cosine", "correlation", "manhattan"] = Field(
+        default="euclidean",
+        title="Distance",
+        description="How the difference between two cells is measured, for UMAP and "
+        "clustering alike. euclidean: straight-line distance. cosine: the angle "
+        "between them, whatever their size. correlation: as cosine, after taking away "
+        "each cell's own mean. manhattan: the sum of the differences, which a single "
+        "component sways less.",
+    )
+
+
+def metric_of(run: AnalysisRun) -> str:
+    """Return the distance the ``neighbours`` step compared cells by.
+
+    Args:
+        run: A run whose ``neighbours`` step is done.
+
+    Returns:
+        The metric; runs made before there was a choice used ``euclidean``.
+    """
+    return str(run.record(NAME).parameters.get("metric", "euclidean"))
 
 
 def graph(run: AnalysisRun, name: GraphName) -> sp.csr_matrix:
@@ -81,7 +102,7 @@ def with_graph(run: AnalysisRun) -> Any:
         "params": {
             **params,
             "method": "umap",
-            "metric": "euclidean",
+            "metric": metric_of(run),
             "use_rep": "X_pca",
         },
     }
@@ -129,7 +150,7 @@ def _run(context: StepContext, params: NeighboursParams) -> None:
             n_neighbors=params.n_neighbors,
             n_pcs=params.n_pcs,
             use_rep="X_pca",
-            metric="euclidean",
+            metric=params.metric,
             random_state=context.seed,
         )
     context.progress(0.9, "Saving the graph")
@@ -144,6 +165,7 @@ def _run(context: StepContext, params: NeighboursParams) -> None:
         "facts",
         {
             "cells": len(scores),
+            "metric": params.metric,
             "links": int(weights.nnz // 2),
             "pieces": int(pieces),
             "largest_piece": int(np.bincount(np.asarray(piece_of)).max()),

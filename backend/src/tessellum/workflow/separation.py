@@ -82,6 +82,7 @@ def neighbourhood_purity(
     labellings: Sequence[np.ndarray],
     k: int,
     *,
+    metric: str = "euclidean",
     seed: int = 0,
     progress: Callable[[float], None] = lambda done: None,
 ) -> tuple[np.ndarray, list[np.ndarray]]:
@@ -90,12 +91,13 @@ def neighbourhood_purity(
     A cell's neighbourhood is every cell, itself included, within the median
     distance to the ``k``th neighbour. Purity is the share of it in the cell's
     own cluster, when every cluster has the same total weight. Neighbours are
-    exact.
+    exact. ``bluster`` has the Euclidean distance only.
 
     Args:
         points: Coordinates, a row per cell.
         labellings: For each clustering, the cluster of each cell, from 0.
         k: Neighbours that set the distance.
+        metric: ``euclidean``, ``cosine``, ``correlation`` or ``manhattan``.
         seed: Seed of the sample taken when there are over ``EXACT_CELLS``.
         progress: Told the fraction done.
 
@@ -110,7 +112,10 @@ def neighbourhood_purity(
         chosen = np.random.default_rng(seed).choice(n, SAMPLED_CELLS, replace=False)
         cells = np.sort(chosen)
     points = points.astype(np.float64)
-    search = NearestNeighbors(algorithm="brute").fit(points)
+    if metric in ("cosine", "correlation"):
+        points = _directions(points, centred=metric == "correlation")
+        metric = "euclidean"
+    search = NearestNeighbors(algorithm="brute", metric=metric).fit(points)
     groups = [cells[at : at + QUERIES] for at in range(0, len(cells), QUERIES)]
     furthest = []
     for i, group in enumerate(groups):
@@ -132,3 +137,17 @@ def neighbourhood_purity(
             inside = np.bincount(row, weight[other] * own, len(group))
             purity.append(inside / np.bincount(row, weight[other], len(group)))
     return cells, [np.concatenate(purity) for purity in found]
+
+
+def _directions(points: np.ndarray, *, centred: bool) -> np.ndarray:
+    """Return points at distance 1 from the origin.
+
+    The straight-line distance between them puts cells in the same order as the
+    cosine distance or, when centred, the correlation distance.
+    """
+    if centred:
+        points = points - points.mean(axis=1, keepdims=True)
+    lengths = np.linalg.norm(points, axis=1, keepdims=True)
+    # A cell at the origin has no direction, and stays there.
+    scaled: np.ndarray = points / np.where(lengths > 0, lengths, 1)
+    return scaled

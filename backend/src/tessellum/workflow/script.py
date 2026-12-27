@@ -352,6 +352,7 @@ def _neighbours(run: AnalysisRun, params: api.NeighboursParams, seed: int) -> li
             n_neighbors=params.n_neighbors,
             n_pcs=params.n_pcs,
             use_rep="X_pca",
+            metric=params.metric,
             random_state=seed,
         ),
     ]

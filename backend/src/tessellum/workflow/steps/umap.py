@@ -10,7 +10,7 @@ from pydantic import Field
 
 from tessellum.workflow.run import AnalysisRun
 from tessellum.workflow.step import DiagnosticSet, Flag, Step, StepContext, StepParams
-from tessellum.workflow.steps.neighbours import with_graph
+from tessellum.workflow.steps.neighbours import metric_of, with_graph
 
 LABELS = ("a", "b")
 """Each is a step of its own, so that two settings can be compared."""
@@ -75,7 +75,12 @@ def _run(context: StepContext, params: UmapParams, *, label: str) -> None:
     placed = np.full((context.dataset.n_obs, 2), np.nan, np.float32)
     placed[passes] = data.obsm["X_umap"]
     context.out.obsm(f"X_umap_{label}", placed)
-    context.out.data("facts", {"cells": data.n_obs, "embedding": f"X_umap_{label}"})
+    facts = {
+        "cells": data.n_obs,
+        "embedding": f"X_umap_{label}",
+        "metric": metric_of(context.run),
+    }
+    context.out.data("facts", facts)
 
 
 def _check_memory(n_cells: int, budget: int) -> None:
