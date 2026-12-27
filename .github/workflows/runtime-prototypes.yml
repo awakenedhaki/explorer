@@ -1,0 +1,80 @@
+name: runtime prototypes
+
+# Measures the two ways to ship Python in the desktop app (P3-01). It runs when
+# they change, or by hand; no release depends on it.
+on:
+  push:
+    branches: ["p3/01-**"]
+    paths: [desktop/prototypes/**, .github/workflows/runtime-prototypes.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  IBM_TELEMETRY_DISABLED: "true"
+
+jobs:
+  wheel:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: astral-sh/setup-uv@v6
+      - run: npm --prefix frontend ci
+      - run: npm --prefix frontend run build
+      - run: uv build --package tessellum --wheel -o dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prototype-wheel
+          path: dist/tessellum-*
+          if-no-files-found: error
+
+  measure:
+    name: ${{ matrix.kind }} on ${{ matrix.os }}
+    needs: wheel
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        kind: [standalone, frozen]
+    defaults:
+      run:
+        shell: bash
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: prototype-wheel
+          path: dist
+      - uses: astral-sh/setup-uv@v6
+      - name: Build
+        run: python desktop/prototypes/prototype.py build ${{ matrix.kind }} build/python
+      - name: Measure
+        run: python desktop/prototypes/prototype.py measure ${{ matrix.kind }} build/python --json result.json
+      # Notices can be read on the run's page without downloading anything.
+      - name: Show the measurements
+        if: always()
+        run: |
+          python - <<'EOF'
+          import json, pathlib
+          path = pathlib.Path("result.json")
+          if path.exists():
+              text = json.dumps(json.loads(path.read_text(encoding="utf-8")))
+              print("::notice title=measurements::" + text[:3500].replace("%", "%25"))
+          EOF
