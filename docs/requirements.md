@@ -155,7 +155,7 @@ Phase 1A delivers a Python package, installable from its GitHub release, whose `
 | P1-N2 | Per-cell data travels as binary typed arrays; JSON is used only for metadata |
 | P1-N3 | The server binds to `127.0.0.1` only and requires a random per-launch token |
 | P1-N4 | The package makes no outbound network requests at run time unless the user starts a download |
-| P1-N5 | Supported on Windows, macOS (Intel and Apple Silicon) and Linux, Python 3.12 and later |
+| P1-N5 | Supported on Windows, macOS (Apple Silicon only) and Linux, Python 3.12 and later |
 | P1-N6 | Default install excludes deep-learning libraries; vendor readers are optional extras |
 | P1-N7 | The built interface ships inside the wheel; users need no Node.js |
 | P1-N8 | The server's interface is described by a committed OpenAPI schema, and the front-end client is generated from it |
