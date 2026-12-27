@@ -27,7 +27,12 @@ test.beforeAll(async () => {
 
   profile = mkdtempSync(path.join(os.tmpdir(), 'tessellum-desktop-'));
   app = await _electron.launch({
-    args: [path.join(__dirname, '..'), `--user-data-dir=${profile}`],
+    args: [
+      path.join(__dirname, '..'),
+      `--user-data-dir=${profile}`,
+      // Without a camera, asking for one fails before the app can refuse it.
+      '--use-fake-device-for-media-stream',
+    ],
     env: { ...process.env, TESSELLUM_BACKEND_URL: BACKEND, TESSELLUM_TOKEN: TOKEN } as Record<
       string,
       string
