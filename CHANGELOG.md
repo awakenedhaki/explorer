@@ -6,6 +6,12 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-27
+
+A guided analysis workflow, from quality control to differential expression, and a
+server mode with a container image. This is the first version published as a GitHub
+release: 0.1.0 was tagged, but never published.
+
 ### Added
 
 - A Workflow tab for analysis: runs kept apart from the data, steps that can be
@@ -36,7 +42,6 @@ All notable changes to this project are recorded here. The format follows
   them in the spatial view, assign cells to them, and join a table that describes them.
 - Other images of a sample, such as an H&E slide: add a TIFF, place it with landmarks
   or a matrix such as Xenium Explorer's, and use regions drawn on it.
-
 - `tessellum serve` for a lab server or cluster node: a read-only folder of datasets,
   prepared when first opened, below any URL path, within a container's or job's limits.
 - A page to choose a dataset from that folder, and a guide page on running on a server.
@@ -50,6 +55,10 @@ All notable changes to this project are recorded here. The format follows
 
 - The environment variable for the folder of sessions, `TESSELLUM_DATA_DIR`, is now
   `TESSELLUM_WORKSPACE`. The old name is the folder of datasets for `tessellum serve`.
+
+### Removed
+
+- Support for Intel Macs, which numba no longer has packages for.
 
 ### Fixed
 
