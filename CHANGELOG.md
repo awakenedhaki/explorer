@@ -6,6 +6,11 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Security
+
+- The interface is served with a strict content security policy: the browser loads
+  nothing but Tessellum's own files.
+
 ## [0.2.0] - 2026-12-27
 
 A guided analysis workflow, from quality control to differential expression, and a

@@ -1,0 +1,5 @@
+# Installers are built from P3-05 on; until then this names the app.
+appId: dev.awakenedhaki.tessellum
+productName: Tessellum
+files:
+  - dist/**

@@ -42,6 +42,19 @@ from tessellum.workflow.step import MEMORY_BUDGET
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 """The built front end; ``npm --prefix frontend run build`` writes it here."""
 
+POLICY = "; ".join(
+    [
+        "default-src 'self'",
+        "img-src 'self' blob: data:",
+        "worker-src 'self' blob:",
+        "object-src 'none'",
+        "base-uri 'none'",
+        "form-action 'none'",
+        "frame-ancestors 'self'",
+    ]
+)
+"""What the interface may load: its own files, and what it makes itself."""
+
 
 def create_app(
     dataset: Dataset | None,
@@ -155,11 +168,12 @@ def _static_file(static_dir: Path, path: str) -> Response:
             },
             status_code=404,
         )
+    headers = {"Content-Security-Policy": POLICY}
     root = static_dir.resolve()
     target = (root / path).resolve()
     if path and target.is_file() and root in target.parents:
-        return FileResponse(target)
-    return FileResponse(index, headers={"Cache-Control": "no-cache"})
+        return FileResponse(target, headers=headers)
+    return FileResponse(index, headers={**headers, "Cache-Control": "no-cache"})
 
 
 def openapi_schema() -> dict[str, Any]:

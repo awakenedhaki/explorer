@@ -5,9 +5,10 @@ import path from 'node:path';
 
 import AxeBuilder from '@axe-core/playwright';
 // Not from './test', which hides sessions.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 import { TOKEN } from '../playwright.config';
+import { test } from './policy';
 import { serve, type Server } from './serve';
 
 // The tests share a server that offers the test step, and run in order.

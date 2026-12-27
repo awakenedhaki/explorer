@@ -471,6 +471,16 @@ def test_interface_is_served_with_index_fallback(ds: Dataset, static_dir: Path) 
     assert "secret" not in client.get("/assets/%2e%2e/%2e%2e/secret.txt").text
 
 
+def test_the_interface_may_load_only_its_own_files(
+    ds: Dataset, static_dir: Path
+) -> None:
+    client = TestClient(create_app(ds, TOKEN, static_dir))
+    for path in ("/", "/some/route", "/index.html"):
+        policy = client.get(path).headers["Content-Security-Policy"].split("; ")
+        assert "default-src 'self'" in policy
+        assert not any("unsafe" in rule or "http" in rule for rule in policy)
+
+
 def test_unknown_api_paths_are_json_404s(ds: Dataset, static_dir: Path) -> None:
     client = TestClient(create_app(ds, TOKEN, static_dir))
     response = client.get("/api/nope", headers=AUTH)
