@@ -3,6 +3,9 @@
 Tessellum needs Python 3.12 or later on Windows, macOS or Linux, and a browser
 with WebGL 2, which current versions of Chrome, Edge, Firefox and Safari have.
 
+On a Mac it needs Apple Silicon (M1 or later). Intel Macs are not supported,
+because numba, which the analysis steps use, no longer has packages for them.
+
 ## From a release
 
 Tessellum is not on PyPI, so `pip install tessellum` does not install it.

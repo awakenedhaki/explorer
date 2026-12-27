@@ -84,7 +84,7 @@ Branch `p3/03-backend-lifecycle`. Depends on P3-02. Covers P3-F1 to P3-F4, P3-F9
 **Build.**
 
 - `backend.ts`: spawn the bundled runtime with the launch contract. On macOS and Linux, spawn it as its own process group so the group can be killed; on Windows, kill the tree with `taskkill /T /F`.
-- Wait up to 60 s for the ready line, with a splash window. The first start can be slow while numba compiles; the splash says so.
+- Wait up to 60 s for the ready line, or 3 minutes at the first start after an install or update, with a splash window. The first start after an install or update can take about 45 s on macOS (see `docs/decisions/0001-python-runtime.md`); the splash says so.
 - Logs: backend output to rotating files in the app's log folder (5 files of 5 MB).
 - Quit: `POST /api/shutdown` with the token, wait up to 5 s, then kill the process group or tree. Hooked to `before-quit`, to closing the last window on Windows and Linux, and to process exit.
 - Backend side: `--parent-pid` watchdog, so the backend exits within 3 s if Electron dies; `/api/shutdown` stops workflow worker processes first.
@@ -118,17 +118,17 @@ Branch `p3/04-native-integration`. Depends on P3-03. Covers P3-F5 to P3-F8.
 
 Branch `p3/05-installers`. Depends on P3-04. Covers P3-N1, P3-N6, P3-N8.
 
-**Goal.** Unsigned installers for four targets, built and smoke-tested in continuous integration.
+**Goal.** Unsigned installers for three targets, built and smoke-tested in continuous integration.
 
 **Build.**
 
-- One job per target on a native runner, using only GitHub's standard runners, which are free for public repositories: macOS Apple Silicon, macOS Intel (check the current runner label), Windows x64 and Linux x64.
+- One job per target on a native runner, using only GitHub's standard runners, which are free for public repositories: macOS Apple Silicon, Windows x64 and Linux x64. There is none for Intel Macs (owner, 2026-12-27): numba, which the analysis needs, has had no packages for them since version 0.62.1.
 - `scripts/build-python.ts`: assemble the runtime chosen in P3-01, install the release wheel from the lock file, remove tests and caches, and compile bytecode at build time so the install folder never needs to be writable. Numba's cache goes to the user cache folder.
-- `electron-builder` targets: a DMG per macOS architecture; an NSIS per-user installer for Windows (no administrator rights needed); AppImage and `.deb` for Linux. The runtime ships through `extraResources`.
+- `electron-builder` targets: a DMG for macOS on Apple Silicon; an NSIS per-user installer for Windows (no administrator rights needed); AppImage and `.deb` for Linux. The runtime ships through `extraResources`.
 - A `--smoke-test` flag: start the backend, open the demo dataset, run the `qc` step, and exit 0 on success. Continuous integration installs each artefact on a fresh runner and runs it (Linux under `xvfb`).
-- Measure cold start against P3-N6 (8 s) on the reference laptop.
+- Measure cold start against P3-N6 (8 s, except the first start after an install or update) on the reference laptop.
 
-**Done when.** Unsigned installers pass the smoke test on clean machines for all four targets.
+**Done when.** Unsigned installers pass the smoke test on clean machines for all three targets.
 
 ### P3-06 Checksums and update notice
 

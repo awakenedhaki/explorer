@@ -51,6 +51,10 @@ All notable changes to this project are recorded here. The format follows
 - The environment variable for the folder of sessions, `TESSELLUM_DATA_DIR`, is now
   `TESSELLUM_WORKSPACE`. The old name is the folder of datasets for `tessellum serve`.
 
+### Removed
+
+- Support for Intel Macs, which numba no longer has packages for.
+
 ### Fixed
 
 - The neighbour graph is the same with every version of scanpy, and is found on
