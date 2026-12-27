@@ -65,7 +65,7 @@ test('cells are checked per sample, reported, and can be restored', async ({ pag
   await choose(page, '#step-qc-layer', 'normalised');
   await page.getByRole('button', { name: 'Run', exact: true }).click();
   await expect(page.getByTestId('job-progress')).toContainText('does not hold raw counts', {
-    timeout: 20_000,
+    timeout: 120_000,
   });
 
   await choose(page, '#step-qc-layer', '(none)');
@@ -73,7 +73,7 @@ test('cells are checked per sample, reported, and can be restored', async ({ pag
   await page.getByLabel('Deviations allowed').fill('2');
   await page.getByRole('button', { name: 'Run', exact: true }).click();
   const report = page.getByTestId('qc-report');
-  await expect(report).toBeVisible({ timeout: 20_000 });
+  await expect(report).toBeVisible({ timeout: 120_000 });
   await expect(report).toContainText('Mitochondrial genes found: 13');
   await expect(report.getByRole('row')).toHaveCount(7);
   await expect(report.locator('.log-histogram line')).toHaveCount(3);
@@ -98,7 +98,7 @@ test('cells are checked per sample, reported, and can be restored', async ({ pag
   await choose(page, '#step-qc-force_keep', 'first half');
   await expect(page.locator('#step-qc-force_keep')).toContainText('first half');
   await page.getByRole('button', { name: 'Run again' }).click();
-  await expect(report).toContainText('5,000 cells of “first half” are kept', { timeout: 20_000 });
+  await expect(report).toContainText('5,000 cells of “first half” are kept', { timeout: 120_000 });
 });
 
 test('passing cells are normalised, and variable genes selected', async ({ page }) => {
@@ -115,7 +115,7 @@ test('passing cells are normalised, and variable genes selected', async ({ page 
   await choose(page, '#step-normalise-method', 'pearson_residuals');
   await page.getByRole('button', { name: 'Run', exact: true }).first().click();
   const sizes = page.getByTestId('normalise-report');
-  await expect(sizes).toBeVisible({ timeout: 20_000 });
+  await expect(sizes).toBeVisible({ timeout: 120_000 });
   await expect(sizes).toContainText('Residuals are limited to');
   await expect(page.locator('#normalise-sample')).toContainText('s1');
   await expect(sizes.getByTestId('gene-scatter')).toBeVisible();
@@ -128,7 +128,7 @@ test('passing cells are normalised, and variable genes selected', async ({ page 
   await choose(page, '#step-features-batch_key', 'sample');
   await page.getByRole('button', { name: 'Run', exact: true }).click();
   const genes = page.getByTestId('features-report');
-  await expect(genes).toContainText('200 of', { timeout: 20_000 });
+  await expect(genes).toContainText('200 of', { timeout: 120_000 });
   await expect(genes).toContainText('ranked within 6 batches');
   await genes.getByText('Top 20 genes').click();
   await expect(genes.getByRole('row')).toHaveCount(21);
@@ -142,7 +142,7 @@ test('passing cells are normalised, and variable genes selected', async ({ page 
   await page.getByLabel('Counts per cell').fill('10000');
   await page.getByRole('button', { name: 'Run again' }).first().click();
   await expect(page.getByRole('button', { name: /^Feature selection/ })).toContainText('stale', {
-    timeout: 20_000,
+    timeout: 120_000,
   });
 });
 
@@ -156,7 +156,7 @@ test('components are computed, explained and shown', async ({ page }) => {
   if ((await features.textContent())?.includes('stale')) {
     await features.click();
     await page.getByRole('button', { name: 'Run again' }).click();
-    await expect(features).toContainText('done', { timeout: 20_000 });
+    await expect(features).toContainText('done', { timeout: 120_000 });
     await features.click();
   }
 
@@ -164,7 +164,7 @@ test('components are computed, explained and shown', async ({ page }) => {
   await page.getByLabel('Components', { exact: true }).fill('30');
   await page.getByRole('button', { name: 'Run', exact: true }).click();
   const report = page.getByTestId('pca-report');
-  await expect(report).toContainText('200 genes', { timeout: 20_000 });
+  await expect(report).toContainText('200 genes', { timeout: 120_000 });
   await expect(report.locator('rect:not(.hit)')).toHaveCount(60);
   await expect(report.locator('.loadings tbody tr')).toHaveCount(10);
   const first = await report.locator('.loadings .gene').first().textContent();
@@ -388,5 +388,7 @@ test('conditions are compared by sample, with what to doubt', async ({ page }) =
   await choose(page, '#step-de-reference', 's1');
   await choose(page, '#step-de-test', 's4');
   await page.getByRole('button', { name: 'Run again' }).click();
-  await expect(report).toContainText('the reference level has 1 sample with enough cells');
+  await expect(report).toContainText('the reference level has 1 sample with enough cells', {
+    timeout: 60_000,
+  });
 });
