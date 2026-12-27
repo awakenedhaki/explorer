@@ -79,7 +79,8 @@ For P3-03:
   memory it still took 42 s, then 3 s; after new signatures, 37 s, then 3 s. So the
   cause is not the disk but, most likely, macOS checking binaries it has not seen.
   It affects both options and will return after each update. The splash window has
-  to say so.
+  to say so, and the app waits up to 3 minutes for that start instead of 60 s
+  (owner, 2026-12-27).
 - **The first neighbour graph takes 2 to 4 minutes**, nearly all of it numba
   compiling: 96 s with nothing compiled, and 4 s afterwards. The compiled code cannot
   be shipped, because numba ties it to the install folder and the processor. Compiling

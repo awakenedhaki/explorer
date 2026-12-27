@@ -84,7 +84,7 @@ Branch `p3/03-backend-lifecycle`. Depends on P3-02. Covers P3-F1 to P3-F4, P3-F9
 **Build.**
 
 - `backend.ts`: spawn the bundled runtime with the launch contract. On macOS and Linux, spawn it as its own process group so the group can be killed; on Windows, kill the tree with `taskkill /T /F`.
-- Wait up to 60 s for the ready line, with a splash window. The first start after an install or update can take about 45 s on macOS (see `docs/decisions/0001-python-runtime.md`); the splash says so.
+- Wait up to 60 s for the ready line, or 3 minutes at the first start after an install or update, with a splash window. The first start after an install or update can take about 45 s on macOS (see `docs/decisions/0001-python-runtime.md`); the splash says so.
 - Logs: backend output to rotating files in the app's log folder (5 files of 5 MB).
 - Quit: `POST /api/shutdown` with the token, wait up to 5 s, then kill the process group or tree. Hooked to `before-quit`, to closing the last window on Windows and Linux, and to process exit.
 - Backend side: `--parent-pid` watchdog, so the backend exits within 3 s if Electron dies; `/api/shutdown` stops workflow worker processes first.
