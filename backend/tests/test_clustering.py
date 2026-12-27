@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 import scanpy as sc
 import scipy.sparse as sp
+from scipy.spatial.distance import cdist
 
 from backend.tests import reference as ref
 from tessellum.workflow import api, separation
@@ -134,6 +135,22 @@ def test_purity_equals_bluster() -> None:
     cells, [purity] = neighbourhood_purity(ref.pca(), [labels], 50)
     np.testing.assert_array_equal(cells, np.arange(len(labels)))
     ref.assert_effects_close(purity, ref.purity()["purity"])
+
+
+@pytest.mark.parametrize("metric", ["cosine", "correlation", "manhattan"])
+def test_purity_follows_the_distance(metric: str) -> None:
+    points = np.random.default_rng(0).normal(size=(301, 8))
+    points[:, 0] += 2 * (np.arange(301) % 2)
+    labels = np.arange(301) % 2
+    _, [purity] = neighbourhood_purity(points, [labels], 20, metric=metric)
+    apart = cdist(points, points, "cityblock" if metric == "manhattan" else metric)
+    np.fill_diagonal(apart, 0)
+    near = apart <= np.median(np.sort(apart, axis=1)[:, 20]) * (1 + 1e-9)
+    weight = 1 / np.bincount(labels)[labels]
+    own = labels == labels[:, None]
+    np.testing.assert_allclose(
+        purity, (near * own * weight).sum(axis=1) / (near * weight).sum(axis=1)
+    )
 
 
 def test_purity_of_many_cells_is_sampled(monkeypatch: pytest.MonkeyPatch) -> None:

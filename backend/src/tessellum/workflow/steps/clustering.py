@@ -18,7 +18,7 @@ from tessellum.workflow.separation import (
     neighbourhood_purity,
 )
 from tessellum.workflow.step import DiagnosticSet, Flag, Step, StepContext, StepParams
-from tessellum.workflow.steps.neighbours import graph
+from tessellum.workflow.steps.neighbours import graph, metric_of
 from tessellum.workflow.steps.sample_metadata import CELL_COLUMN, cell_groups
 
 NAME = "clustering"
@@ -102,6 +102,7 @@ def _run(context: StepContext, params: ClusteringParams) -> None:
         run.embedding("pca", "X_pca")[passes][:, :n_pcs],
         labellings,
         params.purity_neighbors,
+        metric=metric_of(run),
         seed=context.seed,
         progress=lambda done: context.progress(0.5 + 0.45 * done, "Checking purity"),
     )

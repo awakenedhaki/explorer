@@ -197,7 +197,7 @@ Phase 1B adds a guided workflow to the same package, from cell-level quality con
 | WF-F2 | Normalisation | Library-size factors with log transform, or analytic Pearson residuals | Size-factor distribution per sample; residual variance against mean expression | Must |
 | WF-F3 | Feature selection | Highly variable genes, or genes ranked by residual variance | Selected genes marked on the mean-variance plot; number selected | Must |
 | WF-F4 | PCA | Principal components on the selected genes | Scree plot; top gene loadings; correlation of components with quality metrics | Must |
-| WF-F5 | UMAP | Neighbour graph, then UMAP, with a recorded seed | Side-by-side comparison of two parameter sets | Must |
+| WF-F5 | UMAP | Neighbour graph by a distance the user chooses, then UMAP, with a recorded seed | Side-by-side comparison of two parameter sets | Must |
 | WF-F6 | Clustering | Leiden or Louvain at one or several resolutions | Modularity per resolution; pairwise modularity between clusters; neighbourhood purity per cluster; cluster sizes; composition by sample | Must |
 | WF-F7 | Cluster markers | Pairwise effect sizes summarised per cluster, modelled on `scran::scoreMarkers` | Effect-size summaries per gene (mean, median, minimum, rank); dot plot of top markers; no p-values | Must |
 | WF-F8 | Cell identification, manual | Labels assigned to clusters by the user | Marker dot plot beside the labels; record of each label change | Must |

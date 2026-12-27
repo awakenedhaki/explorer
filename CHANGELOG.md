@@ -6,6 +6,11 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- A choice of distance for the neighbour graph, and so for UMAP and clustering:
+  Euclidean, cosine, correlation or Manhattan. Purity is measured by the same one.
+
 ## [0.2.0] - 2026-12-27
 
 A guided analysis workflow, from quality control to differential expression, and a
