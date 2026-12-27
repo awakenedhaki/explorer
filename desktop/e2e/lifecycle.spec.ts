@@ -35,6 +35,7 @@ test.afterEach(async () => {
 async function launch(env: Record<string, string> = {}): Promise<void> {
   app = await _electron.launch({
     args: [ROOT, `--user-data-dir=${profile}`],
+    chromiumSandbox: true, // or Playwright turns it off on Linux
     env: {
       ...(process.env as Record<string, string>),
       TESSELLUM_DATA_DIR: path.join(ROOT, '..', 'benchmarks', 'fixtures'),
@@ -42,7 +43,8 @@ async function launch(env: Record<string, string> = {}): Promise<void> {
       ...env,
     },
   });
-  appPid = app.process().pid;
+  // Asked of the app itself: on Windows, Playwright's process is a shell around it.
+  appPid = await app.evaluate(() => process.pid);
 }
 
 const log = () => {
@@ -167,7 +169,7 @@ test('nothing is left when the app is killed', async () => {
   const page = await interfaceWindow();
   await runStep(page);
   const [started, url] = [pids(), page.url()];
-  app.process().kill('SIGKILL');
+  process.kill(appPid as number, 'SIGKILL');
   await nothingIsLeft(started, url, 5000);
 });
 
