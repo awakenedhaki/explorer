@@ -8,6 +8,10 @@ import { TOKEN } from '../playwright.config';
 import { serve, type Server } from './serve';
 import { expect, test, type Page } from './test';
 
+// Each test continues the run of those before it, so a retry repeats them all.
+// The limits are long because numba compiles at the first use of a step.
+test.describe.configure({ mode: 'serial' });
+
 let folder: string;
 let server: Server;
 
@@ -176,7 +180,7 @@ test('components are computed, explained and shown', async ({ page }) => {
 });
 
 test('neighbours are linked, and two UMAPs compared', async ({ page }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(400_000);
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto(`${server.url}/?token=${TOKEN}`);
   await page.getByRole('tab', { name: 'Workflow' }).click();
@@ -187,21 +191,21 @@ test('neighbours are linked, and two UMAPs compared', async ({ page }) => {
   await page.getByLabel('Components to use').fill('10');
   await page.getByRole('button', { name: 'Run', exact: true }).click();
   await expect(page.getByTestId('neighbours-report')).toContainText('links between', {
-    timeout: 60_000,
+    timeout: 180_000,
   });
   await graph.click();
 
   const first = page.getByRole('button', { name: /^UMAP A/ });
   await first.click();
   await page.getByRole('button', { name: 'Run', exact: true }).click();
-  await expect(page.getByTestId('umap-report')).toContainText('Run both', { timeout: 60_000 });
+  await expect(page.getByTestId('umap-report')).toContainText('Run both', { timeout: 180_000 });
   await expect(page.locator('.workflow-step:visible')).toContainText('are not meaningful');
   await first.click();
 
   await page.getByRole('button', { name: /^UMAP B/ }).click();
   await page.locator('#step-umap_b-min_dist').fill('0.1');
   await page.getByRole('button', { name: 'Run', exact: true }).click();
-  await page.getByRole('button', { name: 'Compare A and B' }).click({ timeout: 60_000 });
+  await page.getByRole('button', { name: 'Compare A and B' }).click({ timeout: 180_000 });
   const window = page.getByTestId('compare-umaps');
   await expect(window.getByTestId('compare-umap_a')).toContainText('minimum distance 0.5');
   await expect(window.getByTestId('compare-umap_b')).toContainText('minimum distance 0.1');
@@ -217,7 +221,7 @@ test('neighbours are linked, and two UMAPs compared', async ({ page }) => {
 });
 
 test('cells are clustered, and the clusters examined', async ({ page }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(400_000);
   await page.setViewportSize({ width: 1440, height: 1600 });
   await page.goto(`${server.url}/?token=${TOKEN}`);
   await page.getByRole('tab', { name: 'Workflow' }).click();
@@ -226,7 +230,7 @@ test('cells are clustered, and the clusters examined', async ({ page }) => {
   await choose(page, '#step-clustering-sample_column', 'sample');
   await page.getByRole('button', { name: 'Run', exact: true }).click();
   const report = page.getByTestId('clustering-report');
-  await expect(report).toContainText('Least separated clusters', { timeout: 60_000 });
+  await expect(report).toContainText('Least separated clusters', { timeout: 180_000 });
   await expect(report.getByRole('table').first().getByRole('row')).toHaveCount(6);
   await expect(page.locator('#clustering-chosen')).toContainText('leiden_r1');
   await report.getByRole('button', { name: 'Colour cells' }).click();
@@ -248,7 +252,7 @@ test('cells are clustered, and the clusters examined', async ({ page }) => {
 });
 
 test('markers rank the genes of each cluster by effect size', async ({ page }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(400_000);
   await page.setViewportSize({ width: 1440, height: 1600 });
   await page.goto(`${server.url}/?token=${TOKEN}`);
   await page.getByRole('tab', { name: 'Workflow' }).click();
@@ -257,7 +261,7 @@ test('markers rank the genes of each cluster by effect size', async ({ page }) =
   await choose(page, '#step-markers-group_column', 'leiden_r0.5');
   await page.getByRole('button', { name: 'Run', exact: true }).click();
   const report = page.getByTestId('markers-report');
-  await expect(report.getByRole('row')).toHaveCount(21, { timeout: 60_000 });
+  await expect(report.getByRole('row')).toHaveCount(21, { timeout: 180_000 });
   await choose(page, '#markers-effect', 'Cohen’s d');
   await choose(page, '#markers-summary', 'Smallest: against the closest group');
   await expect(report.getByRole('columnheader', { name: 'd', exact: true })).toBeVisible();
@@ -289,7 +293,7 @@ test('markers rank the genes of each cluster by effect size', async ({ page }) =
 });
 
 test('clusters are given labels, and each change is kept', async ({ page }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(400_000);
   await page.setViewportSize({ width: 1440, height: 1600 });
   await page.goto(`${server.url}/?token=${TOKEN}`);
   await page.getByRole('tab', { name: 'Workflow' }).click();
@@ -335,7 +339,7 @@ test('clusters are given labels, and each change is kept', async ({ page }) => {
 });
 
 test('conditions are compared by sample, with what to doubt', async ({ page }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(400_000);
   await page.setViewportSize({ width: 1440, height: 1600 });
   await page.goto(`${server.url}/?token=${TOKEN}`);
   await page.getByRole('tab', { name: 'Workflow' }).click();
@@ -353,7 +357,7 @@ test('conditions are compared by sample, with what to doubt', async ({ page }) =
   }
   await page.getByRole('button', { name: 'Run', exact: true }).click();
   const report = page.getByTestId('de-report');
-  await expect(report).toContainText('treated against control', { timeout: 60_000 });
+  await expect(report).toContainText('treated against control', { timeout: 180_000 });
   await expect(report).toContainText('does not prove the design is valid');
   await expect(report.getByTestId('p-values')).toBeVisible();
   await expect(report.getByRole('row')).toHaveCount(21);

@@ -12,7 +12,7 @@ from tessellum.data.dataset import open_dataset
 from tessellum.workflow import api
 from tessellum.workflow.overlay import OverlayDataset
 from tessellum.workflow.run import AnalysisRun
-from tessellum.workflow.steps.neighbours import graph
+from tessellum.workflow.steps.neighbours import _one_thread, graph
 from tessellum.workflow.steps.umap import _check_memory
 
 
@@ -36,7 +36,8 @@ def theirs(run: AnalysisRun) -> ad.AnnData:
     scores = run.embedding("pca", "X_pca")[run.mask("qc", "qc_pass")]
     assert 8_192 < len(scores) < run.info.n_obs
     data = ad.AnnData(np.zeros((len(scores), 1), np.float32), obsm={"X_pca": scores})
-    sc.pp.neighbors(data, n_neighbors=15, n_pcs=10, use_rep="X_pca", random_state=4)
+    with _one_thread():
+        sc.pp.neighbors(data, n_neighbors=15, n_pcs=10, use_rep="X_pca", random_state=4)
     return data
 
 
@@ -49,6 +50,20 @@ def test_the_graph_equals_scanpys(
     assert ours.shape == expected.shape
     assert abs(ours - expected).max() < 1e-6
     assert ours.nnz == expected.nnz
+
+
+def test_the_graph_does_not_depend_on_scanpys_threads(
+    run: AnalysisRun, theirs: ad.AnnData
+) -> None:
+    before = sc.settings.n_jobs
+    sc.settings.n_jobs = 2
+    try:
+        api.neighbours(run, api.NeighboursParams(n_pcs=10), seed=4)
+        assert sc.settings.n_jobs == 2
+    finally:
+        sc.settings.n_jobs = before
+    expected = sp.csr_matrix(theirs.obsp["distances"])
+    assert abs(graph(run, "distances") - expected).max() < 1e-6
 
 
 def test_the_embedding_equals_scanpys_and_repeats(

@@ -13,6 +13,7 @@ import logging
 import multiprocessing as mp
 import os
 import signal
+import sys
 import threading
 import uuid
 from collections import deque
@@ -300,7 +301,7 @@ def _end_group(pid: int | None) -> None:
     Windows has no such groups; there, helper processes end when they have
     waited some minutes for work.
     """
-    if pid is None or not hasattr(os, "killpg"):
+    if sys.platform == "win32" or pid is None:
         return
     # There is no group if the worker ended before it could make one.
     with contextlib.suppress(ProcessLookupError, PermissionError):

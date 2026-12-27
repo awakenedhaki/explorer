@@ -53,6 +53,8 @@ All notable changes to this project are recorded here. The format follows
 
 ### Fixed
 
+- The neighbour graph is the same with every version of scanpy, and is found on
+  computers with fewer than four processors.
 - Processes that a library starts for a step end when the step is cancelled.
 - `tessellum launch --workspace` chooses the folder analysis runs are kept in.
 
