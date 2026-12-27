@@ -92,13 +92,9 @@ A. On GitHub's machines B was not consistently faster: 180 s against 234 s on Wi
 but 175 s against 128 s on Linux. Not saving compiled code is not the reason: A
 took 90 s without it. This does not change the decision.
 
-## Open questions for the owner
-
-- **P3-N6** asks for a usable window within 8 s of a cold start on the reference
-  laptop. No option can meet that at the very first start. Proposal: apply it to every
-  later start, and require a message at the first.
-
 ## Settled on the way
 
 - No installer for Intel Macs (owner, 2026-12-27): numba has had no packages for
   them since version 0.62.1.
+- P3-N6, the 8 s start, does not cover the first start after an install or update,
+  which shows a message explaining the wait (owner, 2026-12-27).

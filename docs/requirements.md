@@ -324,7 +324,7 @@ Phase 3 delivers installers for a desktop app that starts the bundled backend it
 | P3-N3 | Electron security defaults: context isolation on, Node integration off, renderer sandboxed, strict content security policy |
 | P3-N4 | The window loads only the local backend, or a remote server the user entered; no other remote content |
 | P3-N5 | The update check is the only outbound request, and it can be turned off |
-| P3-N6 | Cold start to a usable window within 8 s on the reference laptop |
+| P3-N6 | Cold start to a usable window within 8 s on the reference laptop, except the first start after an install or update, which shows a message explaining the wait |
 | P3-N7 | Each app version pins one package version and uses the same interface build |
 | P3-N8 | Installers are built and smoke-tested in continuous integration on clean machines |
 
