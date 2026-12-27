@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Any, Literal
 
 import numpy as np
@@ -86,6 +88,23 @@ def with_graph(run: AnalysisRun) -> Any:
     return data
 
 
+@contextmanager
+def _one_thread() -> Iterator[None]:
+    """Make scanpy search for neighbours with one thread.
+
+    The graph depends on the number of threads, so it must not follow scanpy's
+    default, which is 1 up to version 1.12 and 4 after it.
+    """
+    import scanpy as sc
+
+    before = sc.settings.n_jobs
+    sc.settings.n_jobs = 1
+    try:
+        yield
+    finally:
+        sc.settings.n_jobs = before
+
+
 def _run(context: StepContext, params: NeighboursParams) -> None:
     import anndata as ad
     import scanpy as sc
@@ -104,14 +123,15 @@ def _run(context: StepContext, params: NeighboursParams) -> None:
         )
     context.progress(0.05, "Finding neighbours")
     data = ad.AnnData(shape=(len(scores), 0), obsm={"X_pca": scores})
-    sc.pp.neighbors(
-        data,
-        n_neighbors=params.n_neighbors,
-        n_pcs=params.n_pcs,
-        use_rep="X_pca",
-        metric="euclidean",
-        random_state=context.seed,
-    )
+    with _one_thread():
+        sc.pp.neighbors(
+            data,
+            n_neighbors=params.n_neighbors,
+            n_pcs=params.n_pcs,
+            use_rep="X_pca",
+            metric="euclidean",
+            random_state=context.seed,
+        )
     context.progress(0.9, "Saving the graph")
     for name in GRAPHS:
         matrix = sp.csr_matrix(data.obsp[name])
