@@ -8,8 +8,8 @@ The name is provisional. The package is not published on PyPI.
 
 ![The interface: an embedding beside the tissue positions of the same cells](docs/guide/images/interface.png)
 
-**Status:** version 0.1.0 is the explorer. Version 0.2.0 will add the analysis
-workflow.
+**Status:** version 0.2.0 has the explorer, the analysis workflow and a server mode.
+A desktop app is planned.
 
 ## Quick start
 
@@ -17,7 +17,7 @@ With [uv](https://docs.astral.sh/uv/), from the
 [GitHub release](https://github.com/awakenedhaki/explorer/releases):
 
 ```sh
-uv tool install https://github.com/awakenedhaki/explorer/releases/download/v0.1.0/tessellum-0.1.0-py3-none-any.whl
+uv tool install https://github.com/awakenedhaki/explorer/releases/download/v0.2.0/tessellum-0.2.0-py3-none-any.whl
 tessellum prepare my_data.h5ad             # writes my_data.tessellum.zarr
 tessellum launch my_data.tessellum.zarr    # opens your browser
 ```
