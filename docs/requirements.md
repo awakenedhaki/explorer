@@ -319,7 +319,7 @@ Phase 3 delivers installers for a desktop app that starts the bundled backend it
 
 | ID | Requirement |
 | --- | --- |
-| P3-N1 | Installers for macOS (Apple Silicon and Intel), Windows x64 and Linux x64 |
+| P3-N1 | Installers for macOS (Apple Silicon only), Windows x64 and Linux x64 |
 | P3-N2 | Installers are unsigned (macOS: ad-hoc signature only). Each release has checksums, and instructions for the warning at the first start |
 | P3-N3 | Electron security defaults: context isolation on, Node integration off, renderer sandboxed, strict content security policy |
 | P3-N4 | The window loads only the local backend, or a remote server the user entered; no other remote content |
@@ -334,7 +334,7 @@ The project costs nothing: no paid accounts, certificates, runners or services. 
 
 ### Acceptance for Phase 3
 
-Phase 3 is complete when the installers for all four targets install on clean machines by following the install guide, open the demo dataset, and leave no process running after quit.
+Phase 3 is complete when the installers for all three targets install on clean machines by following the install guide, open the demo dataset, and leave no process running after quit.
 
 ## Working rules for Claude Code
 
@@ -443,7 +443,7 @@ P1B-12 and P1B-13 depend only on P1B-01 and P1-09, so they can run in parallel w
 | P3-02 | `p3/02-electron-shell` | Main process, window, security settings (P3-N3, N4) | The app shows the interface against a separately started backend |
 | P3-03 | `p3/03-backend-lifecycle` (high-risk) | Start, readiness, shutdown, crash handling, logs (P3-F1 to F4, F9) | Tests find no leftover process after quit or forced crash on all three systems |
 | P3-04 | `p3/04-native-integration` | File dialog, drag and drop, recent files, associations, `prepare` from the interface, remote connection (P3-F5 to F8) | End-to-end tests pass |
-| P3-05 | `p3/05-installers` | Installer builds for the four targets in continuous integration (P3-N1, N8) | Unsigned installers pass a smoke test on clean machines |
+| P3-05 | `p3/05-installers` | Installer builds for the three targets in continuous integration (P3-N1, N8) | Unsigned installers pass a smoke test on clean machines |
 | P3-06 | `p3/06-update-notice` | Checksums, first-start instructions, update notice (P3-F10, N2, N5) | A downloaded installer opens by following the instructions; the notice appears for a newer version |
 | P3-07 | `p3/07-desktop-release` | Install guide, version 1.0.0 | Phase 3 acceptance is met |
 

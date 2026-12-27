@@ -118,17 +118,17 @@ Branch `p3/04-native-integration`. Depends on P3-03. Covers P3-F5 to P3-F8.
 
 Branch `p3/05-installers`. Depends on P3-04. Covers P3-N1, P3-N6, P3-N8.
 
-**Goal.** Unsigned installers for four targets, built and smoke-tested in continuous integration.
+**Goal.** Unsigned installers for three targets, built and smoke-tested in continuous integration.
 
 **Build.**
 
-- One job per target on a native runner, using only GitHub's standard runners, which are free for public repositories: macOS Apple Silicon, macOS Intel (check the current runner label), Windows x64 and Linux x64.
+- One job per target on a native runner, using only GitHub's standard runners, which are free for public repositories: macOS Apple Silicon, Windows x64 and Linux x64. There is none for Intel Macs (owner, 2026-12-27): numba, which the analysis needs, has had no packages for them since version 0.62.1.
 - `scripts/build-python.ts`: assemble the runtime chosen in P3-01, install the release wheel from the lock file, remove tests and caches, and compile bytecode at build time so the install folder never needs to be writable. Numba's cache goes to the user cache folder.
-- `electron-builder` targets: a DMG per macOS architecture; an NSIS per-user installer for Windows (no administrator rights needed); AppImage and `.deb` for Linux. The runtime ships through `extraResources`.
+- `electron-builder` targets: a DMG for macOS on Apple Silicon; an NSIS per-user installer for Windows (no administrator rights needed); AppImage and `.deb` for Linux. The runtime ships through `extraResources`.
 - A `--smoke-test` flag: start the backend, open the demo dataset, run the `qc` step, and exit 0 on success. Continuous integration installs each artefact on a fresh runner and runs it (Linux under `xvfb`).
 - Measure cold start against P3-N6 (8 s) on the reference laptop.
 
-**Done when.** Unsigned installers pass the smoke test on clean machines for all four targets.
+**Done when.** Unsigned installers pass the smoke test on clean machines for all three targets.
 
 ### P3-06 Checksums and update notice
 
