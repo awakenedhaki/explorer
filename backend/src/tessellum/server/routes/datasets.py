@@ -79,13 +79,16 @@ async def server_info(request: Request) -> ServerInfo:
     """What this server offers."""
     state = request.app.state
     return ServerInfo(
-        choose=state.data_dir is not None, step_memory_bytes=state.step_memory
+        choose=state.desktop or state.data_dir is not None,
+        step_memory_bytes=state.step_memory,
     )
 
 
 @router.get("/datasets")
 async def datasets(request: Request) -> list[DatasetEntry]:
     """The datasets in the data folder, to a depth of 3."""
+    if request.app.state.desktop and request.app.state.data_dir is None:
+        return []
     return await read(request, find_datasets, _folder(request), data_dir())
 
 

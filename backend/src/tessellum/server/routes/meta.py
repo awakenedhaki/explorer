@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, BackgroundTasks, Request
 from pydantic import BaseModel
 
 from tessellum import __version__
@@ -14,6 +14,8 @@ from tessellum.workflow.overlay import OverlayDataset
 
 public = APIRouter()
 router = APIRouter()
+desktop = APIRouter(include_in_schema=False)
+"""For the desktop app itself, not for the interface."""
 
 
 class Health(BaseModel):
@@ -56,6 +58,12 @@ class DatasetInfo(BaseModel):
 def health() -> Health:
     """Report that the server is up. Needs no token."""
     return Health(status="ok", version=__version__)
+
+
+@desktop.post("/shutdown", status_code=202)
+def shutdown(request: Request, tasks: BackgroundTasks) -> None:
+    """Stop the workflow steps, then the server."""
+    tasks.add_task(request.app.state.stop)  # once this is answered
 
 
 def _describe(ds: Dataset, source: Dataset) -> DatasetInfo:
