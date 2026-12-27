@@ -15,6 +15,7 @@ import os
 import signal
 import sys
 import threading
+import time
 import uuid
 from collections import deque
 from collections.abc import Callable
@@ -186,14 +187,18 @@ class StepRunner:
         return job
 
     def shutdown(self) -> None:
-        """Stop every process and wait for them."""
+        """Stop every process, by force if it does not react, and wait for them."""
         atexit.unregister(self.shutdown)
         with self._lock:
             active = [job for job in self._jobs.values() if job.state in ACTIVE]
         for job in active:
             self.cancel(job.id)
+        deadline = time.monotonic() + TERMINATE_SECONDS
         for job in active:
-            job.finished.wait(2 * TERMINATE_SECONDS)
+            if not job.finished.wait(max(0.0, deadline - time.monotonic())):
+                job.process.kill()
+        for job in active:
+            job.finished.wait(TERMINATE_SECONDS)
 
     def _follow(self, job: StepJob, receiver: Connection) -> None:
         outcome: JobState | None = None

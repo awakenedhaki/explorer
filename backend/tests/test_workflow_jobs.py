@@ -13,6 +13,7 @@ from typing import Any
 import psutil
 import pytest
 
+from tessellum.server.parent import LEAVE_SECONDS
 from tessellum.workflow import api
 from tessellum.workflow.jobs import StepJob, StepRequest, StepRunner
 from tessellum.workflow.run import AnalysisRun, RunBusyError
@@ -145,6 +146,23 @@ def test_shutdown_stops_the_workers(run: AnalysisRun) -> None:
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="happens there by itself")
+@pytest.mark.skipif(os.name == "nt", reason="signals")
+def test_shutdown_ends_a_worker_that_does_not_react(run: AnalysisRun) -> None:
+    runner = StepRunner()
+    job = runner.submit(noop(run, seconds=300))
+    wait_for(lambda: writing(job, run))
+    os.kill(job.process.pid, signal.SIGSTOP)
+    try:
+        began = time.monotonic()
+        runner.shutdown()
+        # Before the server that a closed desktop app has left ends itself.
+        assert time.monotonic() - began < LEAVE_SECONDS
+        assert not psutil.pid_exists(job.process.pid)
+        assert job.state == "cancelled" and folders(run) == []
+    finally:
+        job.process.kill()
+
+
 def test_a_worker_is_followed_by_more_than_its_pipe(
     run: AnalysisRun, monkeypatch: pytest.MonkeyPatch
 ) -> None:
