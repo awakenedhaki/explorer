@@ -92,7 +92,7 @@ def whole(
     api.normalise(run)
     api.features(run, api.FeaturesParams(n_top_genes=500))
     api.run_step(run, "pca", {"n_comps": 20}, memory_budget_bytes=1 << 30)
-    api.neighbours(run, api.NeighboursParams(n_pcs=15), seed=5)
+    api.neighbours(run, api.NeighboursParams(n_pcs=15, metric="cosine"), seed=5)
     api.umap(run, seed=6)
     api.umap(run, api.UmapParams(min_dist=0.1, start="pca"), label="b", seed=7)
     api.clustering(run, api.ClusteringParams(resolutions=(0.5,)), seed=8)

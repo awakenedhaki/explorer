@@ -52,6 +52,27 @@ def test_the_graph_equals_scanpys(
     assert ours.nnz == expected.nnz
 
 
+@pytest.mark.parametrize("metric", ["cosine", "correlation", "manhattan"])
+def test_every_distance_equals_scanpys(metric: str, run: AnalysisRun) -> None:
+    scores = run.embedding("pca", "X_pca")[run.mask("qc", "qc_pass")]
+    data = ad.AnnData(np.zeros((len(scores), 1), np.float32), obsm={"X_pca": scores})
+    with _one_thread():
+        sc.pp.neighbors(data, n_pcs=10, use_rep="X_pca", metric=metric, random_state=4)
+    sc.tl.umap(data, random_state=4)
+    params = {"n_pcs": 10, "metric": metric}
+    try:
+        api.run_step(run, "neighbours", params, seed=4)
+        api.umap(run, seed=4)
+        expected = sp.csr_matrix(data.obsp["connectivities"])
+        assert abs(graph(run, "connectivities") - expected).max() < 1e-6
+        ours = run.embedding("umap_a", "X_umap_a")[run.mask("qc", "qc_pass")]
+        np.testing.assert_allclose(ours, data.obsm["X_umap"], atol=1e-4)
+        assert run.record("neighbours").parameters["metric"] == metric
+        assert run.data("umap_a", "facts")["metric"] == metric
+    finally:
+        api.neighbours(run, api.NeighboursParams(n_pcs=10), seed=4)
+
+
 def test_the_graph_does_not_depend_on_scanpys_threads(
     run: AnalysisRun, theirs: ad.AnnData
 ) -> None:

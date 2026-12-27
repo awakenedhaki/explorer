@@ -353,6 +353,7 @@ Branch `p1b/07-umap`. Depends on P1B-06. Covers WF-F5.
 - Graph and embedding equal direct scanpy calls, and the same seed gives identical positions on one machine, so no tolerance is needed. scanpy searches neighbours approximately above 8,192 cells.
 - The comparison is a window opened from either UMAP's report. It draws every cell, whatever the limit on points in the main views.
 - Records also list the versions of `numba`, `pynndescent` and `umap-learn`.
+- `metric` is added to `neighbours` (owner, 2026-12-27): `euclidean` (default), `cosine`, `correlation` or `manhattan`. It is there and not in the UMAP steps because UMAP only draws the graph, and clustering uses the same one. Neighbourhood purity measures by the same distance.
 
 ### P1B-08 Clustering (high-risk)
 

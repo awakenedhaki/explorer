@@ -9,7 +9,7 @@ import { CompareUmaps } from './CompareUmaps';
 
 /** What `workflow/steps/umap.py` reports. */
 export interface UmapData {
-  facts: { cells: number; embedding: string };
+  facts: { cells: number; embedding: string; metric?: string };
 }
 
 const number = new Intl.NumberFormat();
@@ -20,6 +20,7 @@ export function UmapReport({ data: { facts } }: { data: UmapData }) {
   const run = useWorkflow((s) => s.run);
   const report = useReport();
   const [open, setOpen] = useState(false);
+  const compared = `Cells were compared by ${facts.metric ?? 'euclidean'} distance, which is set under Neighbour graph.`;
   const both = ['umap_a', 'umap_b'].every(
     (name) => run?.steps.find((s) => s.name === name)?.outputs != null,
   );
@@ -29,7 +30,9 @@ export function UmapReport({ data: { facts } }: { data: UmapData }) {
     const { x, y, cells } = binPositions(coords, BINS);
     return (
       <div className="step-report">
-        <p>{number.format(facts.cells)} cells placed.</p>
+        <p>
+          {number.format(facts.cells)} cells placed. {compared}
+        </p>
         <figure className="gene-scatter">
           <figcaption>
             <strong>Cells by position</strong> Lighter where there are more cells, on a log scale
@@ -49,7 +52,7 @@ export function UmapReport({ data: { facts } }: { data: UmapData }) {
     <div className="step-report" data-testid="umap-report">
       <p className="summary-hint">
         {number.format(facts.cells)} cells placed. Choose {facts.embedding} in the embedding view to
-        see them.
+        see them. {compared}
       </p>
       {both ? (
         <Button size="sm" kind="tertiary" onClick={() => setOpen(true)}>

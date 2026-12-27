@@ -189,10 +189,13 @@ test('neighbours are linked, and two UMAPs compared', async ({ page }) => {
   const graph = page.getByRole('button', { name: /^Neighbour graph/ });
   await graph.click();
   await page.getByLabel('Components to use').fill('10');
+  await choose(page, '#step-neighbours-metric', 'cosine');
   await page.getByRole('button', { name: 'Run', exact: true }).click();
   await expect(page.getByTestId('neighbours-report')).toContainText('links between', {
     timeout: 400_000,
   });
+  await expect(page.getByTestId('neighbours-report')).toContainText('compared by cosine distance');
+  await page.screenshot({ path: 'test-results/neighbours.png' });
   await graph.click();
 
   const first = page.getByRole('button', { name: /^UMAP A/ });
@@ -200,6 +203,7 @@ test('neighbours are linked, and two UMAPs compared', async ({ page }) => {
   await page.getByRole('button', { name: 'Run', exact: true }).click();
   await expect(page.getByTestId('umap-report')).toContainText('Run both', { timeout: 400_000 });
   await expect(page.locator('.workflow-step:visible')).toContainText('are not meaningful');
+  await expect(page.getByTestId('umap-report')).toContainText('compared by cosine distance');
   await first.click();
 
   await page.getByRole('button', { name: /^UMAP B/ }).click();
