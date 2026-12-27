@@ -90,7 +90,8 @@ def resolve_inside(folder: Path, relative: str) -> Path:
         FileNotFoundError: If there is nothing there.
     """
     parts = PurePosixPath(relative.replace("\\", "/"))
-    if parts.is_absolute() or ".." in parts.parts or not parts.parts:
+    absolute = parts.is_absolute() or Path(relative).drive  # a drive, on Windows
+    if absolute or ".." in parts.parts or not parts.parts:
         raise ValueError(f"{relative!r}: give a path inside the data folder")
     root = folder.resolve()
     path = root.joinpath(*parts.parts)

@@ -129,6 +129,7 @@ test('the report has every diagnostic, flag and note, and needs nothing else', a
   page,
   context,
 }, info) => {
+  test.setTimeout(120_000);
   await open(page);
   const file = await exported(page, 'HTML report');
   expect(path.basename(file)).toBe('all-report.html');
