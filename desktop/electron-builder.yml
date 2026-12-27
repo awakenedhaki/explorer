@@ -3,3 +3,4 @@ appId: dev.awakenedhaki.tessellum
 productName: Tessellum
 files:
   - dist/**
+  - resources/splash.html

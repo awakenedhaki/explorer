@@ -4,8 +4,11 @@ import { BrowserWindow, shell, type Session } from 'electron';
 
 import { interfaceUrl, type Backend } from './backend';
 
+/** The backend to show now; a restart gives another. */
+export type Current = () => Backend | null;
+
 /** Open a window on the interface, which can show nothing but the backend. */
-export function openWindow(backend: Backend): BrowserWindow {
+export function openWindow(current: Current): BrowserWindow {
   const window = new BrowserWindow({
     width: 1440,
     height: 900,
@@ -22,24 +25,46 @@ export function openWindow(backend: Backend): BrowserWindow {
     },
   });
   window.once('ready-to-show', () => window.show());
-  stayWith(backend, window);
+  stayWith(() => current()?.url.origin, window);
   refusePermissions(window.webContents.session);
   // The spelling checker would download its dictionaries.
   window.webContents.session.setSpellCheckerEnabled(false);
-  showInterface(window, backend);
+  showInterface(window, current);
   return window;
 }
 
+/** Open a small window that says the app is starting, and why it may take long. */
+export function openSplash(first: boolean): BrowserWindow {
+  const splash = new BrowserWindow({
+    width: 440,
+    height: 160,
+    useContentSize: true, // without the title bar
+    title: 'Tessellum',
+    closable: false,
+    resizable: false,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    autoHideMenuBar: true,
+    webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false },
+  });
+  const page = path.join(__dirname, '../../resources/splash.html');
+  splash.loadFile(page, { hash: first ? 'first' : '' }).catch(() => undefined); // closed already
+  return splash;
+}
+
 /** Load the interface from the start. A plain reload would lose the token. */
-export function showInterface(window: BrowserWindow, backend: Backend): void {
+export function showInterface(window: BrowserWindow, current: Current): void {
+  const backend = current();
+  if (!backend) return;
   // It fails when the backend is gone, or when another load takes over.
   window.loadURL(interfaceUrl(backend)).catch((error: unknown) => console.error(error));
 }
 
 /** Block every other origin, and give web links to the user's browser. */
-function stayWith({ url }: Backend, { webContents }: BrowserWindow): void {
+function stayWith(origin: () => string | undefined, { webContents }: BrowserWindow): void {
   const guard = (event: Electron.Event<{ url: string }>) => {
-    if (!URL.canParse(event.url) || new URL(event.url).origin !== url.origin) {
+    if (!URL.canParse(event.url) || new URL(event.url).origin !== origin()) {
       event.preventDefault();
     }
   };
