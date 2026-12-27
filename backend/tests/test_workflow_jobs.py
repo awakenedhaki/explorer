@@ -144,6 +144,29 @@ def test_shutdown_stops_the_workers(run: AnalysisRun) -> None:
     assert not job.process.is_alive()
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="happens there by itself")
+def test_a_worker_is_followed_by_more_than_its_pipe(
+    run: AnalysisRun, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # As on Windows, when a worker is stopped before it has taken its end.
+    runner = StepRunner()
+    pipe, left_open = runner._spawn.Pipe, []
+
+    def leaking(duplex: bool) -> tuple[Any, Any]:
+        receiver, sender = pipe(duplex=duplex)
+        left_open.append(os.dup(sender.fileno()))
+        return receiver, sender
+
+    monkeypatch.setattr(runner._spawn, "Pipe", leaking)
+    job = runner.submit(noop(run, seconds=20))
+    runner.cancel(job.id)
+    try:
+        assert job.finished.wait(10)
+        assert job.state == "cancelled"
+    finally:
+        os.close(left_open[0])
+
+
 @pytest.mark.skipif(sys.platform == "win32", reason="uses SIGKILL")
 def test_workers_leave_when_the_server_dies(run: AnalysisRun, tmp_path: Path) -> None:
     script = tmp_path / "server.py"

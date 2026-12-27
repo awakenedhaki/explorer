@@ -67,7 +67,7 @@ async function call<T>(url: string, data?: unknown): Promise<T> {
 }
 
 test.beforeAll(async () => {
-  test.setTimeout(400_000);
+  test.setTimeout(900_000);
   folder = mkdtempSync(path.join(os.tmpdir(), 'tessellum-report-'));
   server = await serve('../benchmarks/fixtures/small.h5ad', 8818, folder);
   await call('/runs', { name: 'all' });
@@ -83,7 +83,7 @@ test.beforeAll(async () => {
           if (state?.status === 'failed') throw new Error(JSON.stringify(state.job));
           return state?.status;
         },
-        { timeout: 120_000 },
+        { timeout: 240_000 },
       )
       .toBe('done');
   }
@@ -129,6 +129,7 @@ test('the report has every diagnostic, flag and note, and needs nothing else', a
   page,
   context,
 }, info) => {
+  test.setTimeout(120_000);
   await open(page);
   const file = await exported(page, 'HTML report');
   expect(path.basename(file)).toBe('all-report.html');

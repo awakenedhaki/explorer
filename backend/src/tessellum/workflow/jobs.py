@@ -13,6 +13,7 @@ import logging
 import multiprocessing as mp
 import os
 import signal
+import sys
 import threading
 import uuid
 from collections import deque
@@ -33,6 +34,7 @@ logger = logging.getLogger(__name__)
 LOG_LINES = 50
 KEEP_FINISHED = 50
 PARENT_CHECK_SECONDS = 2.0
+WORKER_CHECK_SECONDS = 0.5
 TERMINATE_SECONDS = 1.0
 ACTIVE: tuple[JobState, ...] = ("queued", "running")
 
@@ -188,7 +190,7 @@ class StepRunner:
     def _follow(self, job: StepJob, receiver: Connection) -> None:
         outcome: JobState | None = None
         try:
-            while True:
+            while _has_news(job.process, receiver):
                 kind, value = receiver.recv()
                 if kind == "progress":
                     job.state = "running"
@@ -231,6 +233,18 @@ class StepRunner:
         finished = [job for job in self._jobs.values() if job.state not in ACTIVE]
         for job in finished[: max(0, len(finished) - KEEP_FINISHED)]:
             del self._jobs[job.id]
+
+
+def _has_news(process: Any, receiver: Connection) -> bool:
+    """Wait until a worker has sent something; false once it has ended.
+
+    The end of the pipe is not enough: Windows leaves the pipe open if the
+    worker is stopped before it has taken its end.
+    """
+    while not receiver.poll(WORKER_CHECK_SECONDS):
+        if not process.is_alive():
+            return receiver.poll()  # what it sent just before it ended
+    return True
 
 
 class _Reporter(logging.Handler):
@@ -300,7 +314,7 @@ def _end_group(pid: int | None) -> None:
     Windows has no such groups; there, helper processes end when they have
     waited some minutes for work.
     """
-    if pid is None or not hasattr(os, "killpg"):
+    if sys.platform == "win32" or pid is None:
         return
     # There is no group if the worker ended before it could make one.
     with contextlib.suppress(ProcessLookupError, PermissionError):

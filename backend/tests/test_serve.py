@@ -432,7 +432,9 @@ def test_refused_settings(
     def refused(*options: str) -> str:
         result = CliRunner().invoke(cli, ["serve", *options])
         assert result.exit_code != 0
-        return re.sub(r"\s+", " ", result.output)
+        # GitHub Actions turns colours on, which split the options' names.
+        plain = re.sub(r"\x1b\[[\d;]*m", "", result.output)
+        return re.sub(r"\s+", " ", plain)
 
     assert "--data-dir" in refused()
     assert "no such folder" in refused("--data-dir", str(tmp_path / "none"))

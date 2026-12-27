@@ -346,13 +346,14 @@ def _pca(run: AnalysisRun, params: api.PcaParams, seed: int) -> list[str]:
 
 def _neighbours(run: AnalysisRun, params: api.NeighboursParams, seed: int) -> list[str]:
     return [
+        ">>> sc.settings.n_jobs = 1  # the graph depends on the number of threads",
         _code(
             "sc.pp.neighbors",
             n_neighbors=params.n_neighbors,
             n_pcs=params.n_pcs,
             use_rep="X_pca",
             random_state=seed,
-        )
+        ),
     ]
 
 

@@ -8,6 +8,10 @@ import { TOKEN } from '../playwright.config';
 import { serve, type Server } from './serve';
 import { expect, test, type Page } from './test';
 
+// Each test continues the run of those before it, so a retry repeats them all.
+// The limits are long because numba compiles at the first use of a step.
+test.describe.configure({ mode: 'serial' });
+
 let folder: string;
 let server: Server;
 
@@ -61,7 +65,7 @@ test('cells are checked per sample, reported, and can be restored', async ({ pag
   await choose(page, '#step-qc-layer', 'normalised');
   await page.getByRole('button', { name: 'Run', exact: true }).click();
   await expect(page.getByTestId('job-progress')).toContainText('does not hold raw counts', {
-    timeout: 20_000,
+    timeout: 120_000,
   });
 
   await choose(page, '#step-qc-layer', '(none)');
@@ -69,7 +73,7 @@ test('cells are checked per sample, reported, and can be restored', async ({ pag
   await page.getByLabel('Deviations allowed').fill('2');
   await page.getByRole('button', { name: 'Run', exact: true }).click();
   const report = page.getByTestId('qc-report');
-  await expect(report).toBeVisible({ timeout: 20_000 });
+  await expect(report).toBeVisible({ timeout: 120_000 });
   await expect(report).toContainText('Mitochondrial genes found: 13');
   await expect(report.getByRole('row')).toHaveCount(7);
   await expect(report.locator('.log-histogram line')).toHaveCount(3);
@@ -94,7 +98,7 @@ test('cells are checked per sample, reported, and can be restored', async ({ pag
   await choose(page, '#step-qc-force_keep', 'first half');
   await expect(page.locator('#step-qc-force_keep')).toContainText('first half');
   await page.getByRole('button', { name: 'Run again' }).click();
-  await expect(report).toContainText('5,000 cells of “first half” are kept', { timeout: 20_000 });
+  await expect(report).toContainText('5,000 cells of “first half” are kept', { timeout: 120_000 });
 });
 
 test('passing cells are normalised, and variable genes selected', async ({ page }) => {
@@ -111,7 +115,7 @@ test('passing cells are normalised, and variable genes selected', async ({ page 
   await choose(page, '#step-normalise-method', 'pearson_residuals');
   await page.getByRole('button', { name: 'Run', exact: true }).first().click();
   const sizes = page.getByTestId('normalise-report');
-  await expect(sizes).toBeVisible({ timeout: 20_000 });
+  await expect(sizes).toBeVisible({ timeout: 120_000 });
   await expect(sizes).toContainText('Residuals are limited to');
   await expect(page.locator('#normalise-sample')).toContainText('s1');
   await expect(sizes.getByTestId('gene-scatter')).toBeVisible();
@@ -124,7 +128,7 @@ test('passing cells are normalised, and variable genes selected', async ({ page 
   await choose(page, '#step-features-batch_key', 'sample');
   await page.getByRole('button', { name: 'Run', exact: true }).click();
   const genes = page.getByTestId('features-report');
-  await expect(genes).toContainText('200 of', { timeout: 20_000 });
+  await expect(genes).toContainText('200 of', { timeout: 120_000 });
   await expect(genes).toContainText('ranked within 6 batches');
   await genes.getByText('Top 20 genes').click();
   await expect(genes.getByRole('row')).toHaveCount(21);
@@ -138,7 +142,7 @@ test('passing cells are normalised, and variable genes selected', async ({ page 
   await page.getByLabel('Counts per cell').fill('10000');
   await page.getByRole('button', { name: 'Run again' }).first().click();
   await expect(page.getByRole('button', { name: /^Feature selection/ })).toContainText('stale', {
-    timeout: 20_000,
+    timeout: 120_000,
   });
 });
 
@@ -152,7 +156,7 @@ test('components are computed, explained and shown', async ({ page }) => {
   if ((await features.textContent())?.includes('stale')) {
     await features.click();
     await page.getByRole('button', { name: 'Run again' }).click();
-    await expect(features).toContainText('done', { timeout: 20_000 });
+    await expect(features).toContainText('done', { timeout: 120_000 });
     await features.click();
   }
 
@@ -160,7 +164,7 @@ test('components are computed, explained and shown', async ({ page }) => {
   await page.getByLabel('Components', { exact: true }).fill('30');
   await page.getByRole('button', { name: 'Run', exact: true }).click();
   const report = page.getByTestId('pca-report');
-  await expect(report).toContainText('200 genes', { timeout: 20_000 });
+  await expect(report).toContainText('200 genes', { timeout: 120_000 });
   await expect(report.locator('rect:not(.hit)')).toHaveCount(60);
   await expect(report.locator('.loadings tbody tr')).toHaveCount(10);
   const first = await report.locator('.loadings .gene').first().textContent();
@@ -176,7 +180,7 @@ test('components are computed, explained and shown', async ({ page }) => {
 });
 
 test('neighbours are linked, and two UMAPs compared', async ({ page }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(600_000);
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto(`${server.url}/?token=${TOKEN}`);
   await page.getByRole('tab', { name: 'Workflow' }).click();
@@ -187,21 +191,21 @@ test('neighbours are linked, and two UMAPs compared', async ({ page }) => {
   await page.getByLabel('Components to use').fill('10');
   await page.getByRole('button', { name: 'Run', exact: true }).click();
   await expect(page.getByTestId('neighbours-report')).toContainText('links between', {
-    timeout: 60_000,
+    timeout: 400_000,
   });
   await graph.click();
 
   const first = page.getByRole('button', { name: /^UMAP A/ });
   await first.click();
   await page.getByRole('button', { name: 'Run', exact: true }).click();
-  await expect(page.getByTestId('umap-report')).toContainText('Run both', { timeout: 60_000 });
+  await expect(page.getByTestId('umap-report')).toContainText('Run both', { timeout: 400_000 });
   await expect(page.locator('.workflow-step:visible')).toContainText('are not meaningful');
   await first.click();
 
   await page.getByRole('button', { name: /^UMAP B/ }).click();
   await page.locator('#step-umap_b-min_dist').fill('0.1');
   await page.getByRole('button', { name: 'Run', exact: true }).click();
-  await page.getByRole('button', { name: 'Compare A and B' }).click({ timeout: 60_000 });
+  await page.getByRole('button', { name: 'Compare A and B' }).click({ timeout: 400_000 });
   const window = page.getByTestId('compare-umaps');
   await expect(window.getByTestId('compare-umap_a')).toContainText('minimum distance 0.5');
   await expect(window.getByTestId('compare-umap_b')).toContainText('minimum distance 0.1');
@@ -217,7 +221,7 @@ test('neighbours are linked, and two UMAPs compared', async ({ page }) => {
 });
 
 test('cells are clustered, and the clusters examined', async ({ page }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(600_000);
   await page.setViewportSize({ width: 1440, height: 1600 });
   await page.goto(`${server.url}/?token=${TOKEN}`);
   await page.getByRole('tab', { name: 'Workflow' }).click();
@@ -226,7 +230,7 @@ test('cells are clustered, and the clusters examined', async ({ page }) => {
   await choose(page, '#step-clustering-sample_column', 'sample');
   await page.getByRole('button', { name: 'Run', exact: true }).click();
   const report = page.getByTestId('clustering-report');
-  await expect(report).toContainText('Least separated clusters', { timeout: 60_000 });
+  await expect(report).toContainText('Least separated clusters', { timeout: 400_000 });
   await expect(report.getByRole('table').first().getByRole('row')).toHaveCount(6);
   await expect(page.locator('#clustering-chosen')).toContainText('leiden_r1');
   await report.getByRole('button', { name: 'Colour cells' }).click();
@@ -248,7 +252,7 @@ test('cells are clustered, and the clusters examined', async ({ page }) => {
 });
 
 test('markers rank the genes of each cluster by effect size', async ({ page }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(600_000);
   await page.setViewportSize({ width: 1440, height: 1600 });
   await page.goto(`${server.url}/?token=${TOKEN}`);
   await page.getByRole('tab', { name: 'Workflow' }).click();
@@ -257,7 +261,7 @@ test('markers rank the genes of each cluster by effect size', async ({ page }) =
   await choose(page, '#step-markers-group_column', 'leiden_r0.5');
   await page.getByRole('button', { name: 'Run', exact: true }).click();
   const report = page.getByTestId('markers-report');
-  await expect(report.getByRole('row')).toHaveCount(21, { timeout: 60_000 });
+  await expect(report.getByRole('row')).toHaveCount(21, { timeout: 400_000 });
   await choose(page, '#markers-effect', 'Cohen’s d');
   await choose(page, '#markers-summary', 'Smallest: against the closest group');
   await expect(report.getByRole('columnheader', { name: 'd', exact: true })).toBeVisible();
@@ -289,7 +293,7 @@ test('markers rank the genes of each cluster by effect size', async ({ page }) =
 });
 
 test('clusters are given labels, and each change is kept', async ({ page }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(600_000);
   await page.setViewportSize({ width: 1440, height: 1600 });
   await page.goto(`${server.url}/?token=${TOKEN}`);
   await page.getByRole('tab', { name: 'Workflow' }).click();
@@ -335,7 +339,7 @@ test('clusters are given labels, and each change is kept', async ({ page }) => {
 });
 
 test('conditions are compared by sample, with what to doubt', async ({ page }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(600_000);
   await page.setViewportSize({ width: 1440, height: 1600 });
   await page.goto(`${server.url}/?token=${TOKEN}`);
   await page.getByRole('tab', { name: 'Workflow' }).click();
@@ -353,7 +357,7 @@ test('conditions are compared by sample, with what to doubt', async ({ page }) =
   }
   await page.getByRole('button', { name: 'Run', exact: true }).click();
   const report = page.getByTestId('de-report');
-  await expect(report).toContainText('treated against control', { timeout: 60_000 });
+  await expect(report).toContainText('treated against control', { timeout: 400_000 });
   await expect(report).toContainText('does not prove the design is valid');
   await expect(report.getByTestId('p-values')).toBeVisible();
   await expect(report.getByRole('row')).toHaveCount(21);
@@ -384,5 +388,7 @@ test('conditions are compared by sample, with what to doubt', async ({ page }) =
   await choose(page, '#step-de-reference', 's1');
   await choose(page, '#step-de-test', 's4');
   await page.getByRole('button', { name: 'Run again' }).click();
-  await expect(report).toContainText('the reference level has 1 sample with enough cells');
+  await expect(report).toContainText('the reference level has 1 sample with enough cells', {
+    timeout: 60_000,
+  });
 });

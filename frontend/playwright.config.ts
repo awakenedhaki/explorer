@@ -21,7 +21,12 @@ export default defineConfig({
   updateSnapshots: 'missing',
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
-  reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
+  // GitHub's machines, the Macs above all, can be many times slower than a laptop.
+  timeout: process.env.CI ? 180_000 : 30_000,
+  expect: { timeout: process.env.CI ? 30_000 : 5_000 },
+  reporter: process.env.CI
+    ? [['list'], ['github'], ['html', { open: 'never' }]] // github: names failures on the run's page
+    : 'list',
   use: { baseURL: `http://127.0.0.1:${PORT}`, trace: 'retain-on-failure' },
   projects: [
     {

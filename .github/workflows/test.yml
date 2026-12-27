@@ -147,9 +147,10 @@ jobs:
         if: matrix.arch == 'amd64'
         env:
           VERSION: 1.6.1
-          SHA256: e1354c1906e464874c569f1403d9cca52d9e829abd10238344910a4b493e3586
+          SHA256: d860e47bad0fc271415d68fe8529ad9ab47cb01dc2c23c204aa646174f4a69de
         run: |
-          file=apptainer_${VERSION}_amd64.deb
+          # The "trixie+" package is the one for Ubuntu 26.04's libraries.
+          file=apptainer_$VERSION-trixie+_amd64.deb
           curl -fsSLO "https://github.com/apptainer/apptainer/releases/download/v$VERSION/$file"
           echo "$SHA256  $file" | sha256sum --check
           sudo apt-get update -qq
