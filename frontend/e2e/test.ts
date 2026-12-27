@@ -3,7 +3,7 @@
  * test's session must not be offered to the next. `session.spec.ts` tests
  * sessions, on its own server.
  */
-import { test as base } from '@playwright/test';
+import { test as base } from './policy';
 
 export { expect, type Page } from '@playwright/test';
 

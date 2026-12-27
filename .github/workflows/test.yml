@@ -244,3 +244,50 @@ jobs:
         with:
           name: playwright-report-${{ matrix.os }}
           path: frontend/playwright-report
+
+  desktop:
+    name: desktop app on ${{ matrix.os }}
+    needs: frontend
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: interface
+          path: backend/src/tessellum/server/static
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+        working-directory: .
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - run: npm ci
+      - run: npx install-electron
+      - run: npm run lint
+        if: runner.os == 'Linux'
+      - run: npm run typecheck
+      - name: Let Electron's sandbox work
+        if: runner.os == 'Linux'
+        run: |
+          sudo chown root node_modules/electron/dist/chrome-sandbox
+          sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
+      - name: Test the app
+        run: |
+          if [ "$RUNNER_OS" = "Linux" ]; then xvfb-run --auto-servernum npm run e2e; else npm run e2e; fi
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: desktop-test-results-${{ matrix.os }}
+          path: desktop/test-results

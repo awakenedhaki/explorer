@@ -5,10 +5,11 @@ import path from 'node:path';
 
 import AxeBuilder from '@axe-core/playwright';
 // Not from './test', which hides sessions.
-import { expect, test, type Download, type Page } from '@playwright/test';
+import { expect, type Download, type Page } from '@playwright/test';
 
 import { MARGIN, TITLE_HEIGHT } from '../src/lib/figure';
 import { TOKEN } from '../playwright.config';
+import { test } from './policy';
 import { serve, type Server } from './serve';
 
 // The spots fixture has a tissue image; the tests share a server, in order.
@@ -99,7 +100,7 @@ async function exportFigure(page: Page, view: string, format: string) {
 const pixels = (page: Page, png: Buffer, points: [number, number][]) =>
   page.evaluate(
     async ({ base64, points }) => {
-      const blob = await (await fetch(`data:image/png;base64,${base64}`)).blob();
+      const blob = new Blob([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))]);
       const bitmap = await createImageBitmap(blob);
       const { width, height } = bitmap;
       const ctx = new OffscreenCanvas(width, height).getContext('2d')!;

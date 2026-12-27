@@ -48,7 +48,7 @@ async function alignment(page: Page, sample: string) {
   return page.evaluate(
     async ({ png, centre, zoom, width, height }) => {
       const bitmap = await createImageBitmap(
-        await (await fetch(`data:image/png;base64,${png}`)).blob(),
+        new Blob([Uint8Array.from(atob(png), (c) => c.charCodeAt(0))]),
       );
       const ctx = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d')!;
       ctx.drawImage(bitmap, 0, 0);
@@ -118,7 +118,7 @@ test.describe('tissue image', () => {
     const png = (await page.getByTestId('spatial-canvas').screenshot()).toString('base64');
     const share = await page.evaluate(async (data) => {
       const bitmap = await createImageBitmap(
-        await (await fetch(`data:image/png;base64,${data}`)).blob(),
+        new Blob([Uint8Array.from(atob(data), (c) => c.charCodeAt(0))]),
       );
       const ctx = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d')!;
       ctx.drawImage(bitmap, 0, 0);
