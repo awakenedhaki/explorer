@@ -144,6 +144,7 @@ Branch `p1c/02-channel-store`. Depends on P1C-01. Covers IM-F2, IM-F3, IM-N1, IM
 - Whole numbers that span no more than 16 bits are stored exactly. Other values are within half a step of their channel's scaling, so one extreme pixel still costs the rest of its channel detail. Missing values become the lowest.
 - **Prepare again** in the list of datasets replaces the copy in the workspace. The dataset then has a new id, so that the browser does not show tiles it kept.
 - An image that lacks some of its files is refused. `tifffile` fills them with zeros and only logs it.
+- A file is refused, with what to do, when channels would be lost: pages that are not labelled as channels, depths or times; several channels that are each a colour image; one file of a set that another file describes (`BinaryOnly`). Of depths and times the first is taken.
 - `info` has no new field for the name: `source` is the name.
 - Peak memory while adding a four-channel, 16-bit image of 20,000 by 16,000 pixels (2.4 GiB): 0.40 GiB, of which 0.20 GiB before it started.
 - Checked on the Xenium example output of 10x Genomics (`Xenium_Prime_MultiCellSeg_Mouse_Ileum_tiny`, 11.9 MB, SHA-256 in `benchmarks/public_images.json`): all four channels equal the source.
