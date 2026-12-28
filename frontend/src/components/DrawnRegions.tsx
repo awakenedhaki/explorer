@@ -5,7 +5,7 @@ import { useEffect } from 'react';
 import { downloadBlob, fileName } from '../lib/download';
 import { toCollection, type DrawnRegion } from '../lib/regions';
 import { useDataset } from '../state/dataset';
-import { useRegions, type RegionTool } from '../state/regions';
+import { loadDrawing, useRegions, type RegionTool } from '../state/regions';
 import { useSpatial } from '../state/spatial';
 
 interface Props {
@@ -40,8 +40,9 @@ export function DrawnRegions({ id, value, disabled, onChange }: Props) {
   const sample = useSpatial((s) => s.sample);
   const samples = useDataset((s) => s.info?.samples.length ?? 0);
   useEffect(() => {
-    if (disabled) setTool(null);
-    return () => setTool(null);
+    if (disabled) void setTool(null);
+    else void loadDrawing().catch(() => undefined); // choosing a tool tries again
+    return () => void setTool(null);
   }, [disabled, setTool]);
   if (sample === null) {
     return <p className="summary-hint">This dataset has no spatial coordinates.</p>;
@@ -67,7 +68,7 @@ export function DrawnRegions({ id, value, disabled, onChange }: Props) {
         items={TOOLS}
         itemToString={(option) => option?.label ?? ''}
         selectedItem={chosen ?? null}
-        onChange={({ selectedItem }) => selectedItem && setTool(selectedItem.tool)}
+        onChange={({ selectedItem }) => selectedItem && void setTool(selectedItem.tool)}
       />
       {value.map((region, i) => (
         // The regions have no identity but their place: an ID can be edited.

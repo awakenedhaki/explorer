@@ -1,5 +1,5 @@
 import { PolygonLayer } from '@deck.gl/layers';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo } from 'react';
 
 import { toCollection, withEdits, type DrawnRegion } from '../lib/regions';
 import { shownOutlines, useRegions } from '../state/regions';
@@ -26,18 +26,13 @@ export function useRegionLayers(sample: string | null) {
     s.run === null ? NONE : ((s.forms.regions?.params.drawn as DrawnRegion[] | undefined) ?? NONE),
   );
   const dark = useView((s) => s.dark);
-  const { tool, outlines, showOutlines, load } = useRegions();
-  const [drawing, setDrawing] = useState<typeof import('./drawing') | null>(null);
+  const { tool, drawing, outlines, showOutlines, load } = useRegions();
 
   useEffect(() => {
     load(finished === null ? null : run, sample).catch((problem: unknown) =>
       useWorkflow.setState({ error: problem instanceof Error ? problem.message : String(problem) }),
     );
   }, [run, finished, sample, load]);
-
-  useEffect(() => {
-    if (tool !== null && drawing === null) void import('./drawing').then(setDrawing);
-  }, [tool, drawing]);
 
   const used = useMemo(
     () => regionLayers(shownOutlines(sample), dark),

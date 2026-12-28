@@ -11,6 +11,11 @@ All notable changes to this project are recorded here. The format follows
 - A choice of distance for the neighbour graph, and so for UMAP and clustering:
   Euclidean, cosine, correlation or Manhattan. Purity is measured by the same one.
 
+### Fixed
+
+- Drawing regions: on a slow computer, corners clicked just after choosing a tool
+  were lost. A tool is now chosen only once it works.
+
 ### Security
 
 - The interface is served with a strict content security policy: the browser loads

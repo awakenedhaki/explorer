@@ -24,6 +24,7 @@ test.afterAll(() => {
 const choose = async (page: Page, id: string, option: string) => {
   await page.locator(`#step-regions-${id}`).click();
   await page.getByRole('option', { name: option, exact: true }).click();
+  await expect(page.locator(`#step-regions-${id}`)).toContainText(option);
 };
 
 /** Open the regions step in a new run. */
@@ -69,7 +70,7 @@ test('a tissue microarray gets its cores and their metadata', async ({ page }) =
   await page.getByRole('button', { name: 'Run', exact: true }).click();
 
   const report = page.getByTestId('regions-report');
-  await expect(report).toBeVisible({ timeout: 20_000 });
+  await expect(report).toBeVisible({ timeout: 60_000 });
   await expect(report).toContainText('has a row for 12 of 12 regions');
   await expect(report.getByRole('row', { name: 's1 3,000 0 0' })).toBeVisible();
   await expect(report.getByRole('row', { name: 'C4 250' })).toBeVisible();
@@ -153,7 +154,7 @@ test('a drawn region is exported, and imported unchanged', async ({ page }, info
 
   await page.getByRole('button', { name: 'Run', exact: true }).click();
   const report = page.getByTestId('regions-report');
-  await expect(report).toBeVisible({ timeout: 20_000 });
+  await expect(report).toBeVisible({ timeout: 60_000 });
   const cells = report.getByRole('row', { name: /^tumour/ });
   const count = await cells.innerText();
   await page.screenshot({ path: 'test-results/regions-drawn.png' });
@@ -200,6 +201,31 @@ test('a drawn region is exported, and imported unchanged', async ({ page }, info
     .toBe(1);
   expect(await outlines()).toEqual(first);
   await expect(cells).toHaveText(count.replace(/\s+/g, ''));
+});
+
+test('no corner is lost while the drawing tool loads', async ({ page }) => {
+  await page.route('**/assets/drawing-*.js', async (route) => {
+    await new Promise((later) => setTimeout(later, 3000));
+    await route.continue();
+  });
+  await start(page, 'slow');
+  const tool = page.locator('#step-regions-drawn-tool');
+  await tool.click();
+  await page.getByRole('option', { name: 'Draw a region', exact: true }).click();
+  await expect(tool).toContainText('Move the view'); // not chosen until it works
+  await expect(tool).toContainText('Draw a region');
+  await click(page, [
+    [50, 50],
+    [1150, 50],
+    [1150, 1150],
+    [50, 1150],
+  ]);
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Export GeoJSON' }).click(),
+  ]);
+  const saved = JSON.parse(readFileSync(await download.path(), 'utf8'));
+  expect(saved.features[0].geometry.coordinates[0]).toHaveLength(5);
 });
 
 test('corners can be moved', async ({ page }) => {

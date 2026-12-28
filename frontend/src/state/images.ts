@@ -182,7 +182,7 @@ export const useImages = create<ImagesState>((set, get) => {
       if (image === undefined) return;
       // The clicks are for landmarks now.
       useSelection.getState().setTool('pan');
-      useRegions.getState().setTool(null);
+      void useRegions.getState().setTool(null);
       const origin = get().transforms.find((t) => t.name === name && t.sample === sample)?.origin;
       const from = origin?.kind === 'landmarks' ? origin : null;
       set({
