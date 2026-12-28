@@ -33,6 +33,7 @@ test.beforeAll(async () => {
       // Without a camera, asking for one fails before the app can refuse it.
       '--use-fake-device-for-media-stream',
     ],
+    chromiumSandbox: true, // or Playwright turns it off on Linux
     env: { ...process.env, TESSELLUM_BACKEND_URL: BACKEND, TESSELLUM_TOKEN: TOKEN } as Record<
       string,
       string

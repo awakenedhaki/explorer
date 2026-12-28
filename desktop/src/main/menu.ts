@@ -1,12 +1,11 @@
 import { app, BrowserWindow, Menu, shell, type MenuItemConstructorOptions } from 'electron';
 
-import type { Backend } from './backend';
-import { showInterface } from './window';
+import { showInterface, type Current } from './window';
 
 const GUIDE = 'https://explorer.awakenedhaki.dev/';
 
 /** Set the application menu. */
-export function buildMenu(backend: Backend): void {
+export function buildMenu(current: Current, logs: string): void {
   const mac = process.platform === 'darwin';
   const view: MenuItemConstructorOptions[] = [
     {
@@ -15,7 +14,7 @@ export function buildMenu(backend: Backend): void {
       accelerator: 'CmdOrCtrl+R',
       click: () => {
         const window = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0];
-        if (window) showInterface(window, backend);
+        if (window) showInterface(window, current);
       },
     },
     { role: 'toggleDevTools' },
@@ -28,8 +27,7 @@ export function buildMenu(backend: Backend): void {
   ];
   const help: MenuItemConstructorOptions[] = [
     { id: 'guide', label: 'User Guide', click: () => void shell.openExternal(GUIDE) },
-    // There are logs once the app runs its own backend (P3-03).
-    { id: 'logs', label: 'Show Logs', enabled: false },
+    { id: 'logs', label: 'Show Logs', click: () => void shell.openPath(logs) },
   ];
   if (!mac) help.push({ type: 'separator' }, { role: 'about', label: `About ${app.name}` });
   Menu.setApplicationMenu(
