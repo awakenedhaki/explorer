@@ -27,6 +27,8 @@ All notable changes to this project are recorded here. The format follows
 
 - Prepared stores have a new format, version 3, which 0.2.0 cannot open. Stores from
   0.2.0 still open; prepare the dataset again to keep all channels of its images.
+- A grey image of decimals from 0 to 1 is drawn over its automatic range, like other
+  images of more than 8 bits, so it may show more contrast than in 0.2.0.
 
 ### Fixed
 
@@ -35,6 +37,9 @@ All notable changes to this project are recorded here. The format follows
   fourth was dropped. The first is now shown in grey. An image that was prepared
   or added earlier keeps its colours: prepare the dataset again, or add the image
   again under another name.
+- An image with signal in very few pixels is drawn from its lowest to its highest value.
+  All its signal was white before, because its automatic range was empty.
+- Images whose values are almost all equal can be prepared and added.
 - Drawing regions: on a slow computer, corners clicked just after choosing a tool
   were lost. A tool is now chosen only once it works.
 

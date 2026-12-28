@@ -2745,7 +2745,7 @@
           "histogram"
         ],
         "title": "Channel",
-        "description": "One channel, described from the coarsest level, in the source's values.\n\nAttributes:\n    name: Its name in the source, or ``Channel 1`` and so on.\n    limits: Lowest and highest value.\n    auto: The range to show it at first: the 0.5th and 99.5th percentiles.\n    histogram: Pixels in each of 256 equal bins between the limits."
+        "description": "One channel, described from the coarsest level, in the source's values.\n\nAttributes:\n    name: Its name in the source, or ``Channel 1`` and so on.\n    limits: Lowest and highest value.\n    auto: The range to show it at first: the 0.5th and 99.5th percentiles,\n        or the limits when those are equal, as in a nearly empty image.\n    histogram: Pixels in each of 256 equal bins between the limits."
       },
       "ColouringState": {
         "properties": {

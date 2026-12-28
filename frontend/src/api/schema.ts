@@ -1049,7 +1049,8 @@ export interface components {
          *     Attributes:
          *         name: Its name in the source, or ``Channel 1`` and so on.
          *         limits: Lowest and highest value.
-         *         auto: The range to show it at first: the 0.5th and 99.5th percentiles.
+         *         auto: The range to show it at first: the 0.5th and 99.5th percentiles,
+         *             or the limits when those are equal, as in a nearly empty image.
          *         histogram: Pixels in each of 256 equal bins between the limits.
          */
         Channel: {
