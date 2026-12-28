@@ -51,7 +51,8 @@ export const useRegions = create<RegionsState>((set, get) => {
         const drawing = await loadDrawing();
         if (seq === toolSeq) set({ tool, drawing, problem: null });
       } catch {
-        if (seq === toolSeq) set({ problem: 'The drawing tool could not be loaded. Reload the page.' });
+        if (seq === toolSeq)
+          set({ problem: 'The drawing tool could not be loaded. Reload the page.' });
       }
     },
     load: async (run, sample) => {
