@@ -413,6 +413,56 @@ def test_an_image_in_one_file_per_channel(run: AnalysisRun, tmp_path: Path) -> N
         add_image(run, tmp_path / files[2], "partial")
 
 
+def test_images_that_would_lose_channels_are_refused(
+    run: AnalysisRun, tmp_path: Path
+) -> None:
+    grey = np.zeros((4, 60, 50), np.uint16)
+    colour = np.zeros((2, 60, 50, 3), np.uint8)
+    file = tmp_path / "a.tif"
+
+    def refused(message: str) -> None:
+        with pytest.raises(ValueError, match=message):
+            add_image(run, file, "a")
+        assert run_images(run) == []
+
+    tifffile.imwrite(file, grey, photometric="minisblack")
+    refused("has 4 pages, and does not say")
+    for pages, photometric in ((grey, "minisblack"), (colour, "rgb")):
+        with tifffile.TiffWriter(file) as tiff:  # as other programs write pages
+            for page in pages:
+                tiff.write(
+                    page, photometric=photometric, metadata=None, contiguous=False
+                )
+        refused(f"has {len(pages)} pages, and does not say")
+    axes = {"axes": "CYXS"}
+    tifffile.imwrite(file, colour, photometric="rgb", metadata=axes, ome=True)
+    refused("has 2 channels that are colour images")
+    text = (
+        '<OME xmlns="http://www.openmicroscopy.org/Schemas/OME/2016-06">'
+        '<BinaryOnly MetadataFile="set.companion.ome" UUID="urn:uuid:1"/></OME>'
+    )
+    tifffile.imwrite(file, grey[0], description=text, metadata=None)
+    refused("described in set.companion.ome")
+
+
+@pytest.mark.parametrize("axes", ["ZYX", "TYX", "ZCYX"])
+@pytest.mark.parametrize("ome", [True, False])
+def test_the_first_depth_or_time_is_taken(
+    run: AnalysisRun, tmp_path: Path, axes: str, ome: bool
+) -> None:
+    planes = np.arange(3 * 2 * 60 * 50).reshape(3, 2, 60, 50).astype(np.uint16)
+    planes = planes if "C" in axes else planes[:, 0]
+    file = tmp_path / "a.tif"
+    options: dict[str, Any] = {"ome": True} if ome else {"imagej": True}
+    tifffile.imwrite(
+        file, planes, photometric="minisblack", metadata={"axes": axes}, **options
+    )
+    add_image(run, file, "a")
+    kept = open_image(run, "a").levels[0].read(slice(None), slice(None))
+    first = planes[0] if "C" in axes else planes[:1]
+    assert (kept == first.transpose(1, 2, 0)).all()
+
+
 def test_an_image_added_by_version_020_still_opens(
     run: AnalysisRun, tmp_path: Path
 ) -> None:

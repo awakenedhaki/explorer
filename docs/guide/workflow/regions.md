@@ -25,6 +25,10 @@ choose **Add**. A copy is kept with the run, with every channel at its original 
 If the image is in several files, one per stain, as Xenium writes them, keep the files in
 one folder and give the path of any of them. Then say where it lies, in one of two ways.
 
+Of an image with several depths or times, the first is kept. A TIFF with several pages of
+one size is refused when it does not say what they are, because they may be stains: save
+it as an OME-TIFF, or save the page you need as a file of its own.
+
 **Place by landmarks.** The image opens beside the spatial view.
 
 1. Click a place you recognise in one view, then the same place in the other. Two pairs
