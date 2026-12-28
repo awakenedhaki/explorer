@@ -14,6 +14,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from tessellum.data.dataset import open_dataset
+from tessellum.data.images import to_rgb8
 from tessellum.server.app import create_app
 from tessellum.workflow import api
 from tessellum.workflow import transforms as tf
@@ -311,6 +312,43 @@ def test_planes_first_ome_and_more_bits(run: AnalysisRun, tmp_path: Path) -> Non
     low, high = info.cutoffs
     expected = np.clip((deep - low) / (high - low) * 255, 0, 255)
     assert np.abs(grey[..., 0] - expected).max() <= 0.51
+
+
+@pytest.mark.parametrize(
+    ("names", "n", "dtype", "colour"),
+    [
+        (["DAPI", "Boundary", "RNA", "Protein"], 4, np.uint16, False),
+        (["DAPI", "Boundary", "RNA"], 3, np.uint8, False),
+        (None, 4, np.uint16, False),
+        (None, 4, np.uint8, False),
+        (None, 3, np.uint16, False),
+        (["Channel 0", "Channel 1", "Channel 2"], 3, np.uint8, True),
+        (["Red", "Green", "Blue"], 3, np.uint8, True),
+    ],
+)
+def test_channels_are_not_drawn_as_colours(
+    run: AnalysisRun,
+    tmp_path: Path,
+    names: list[str] | None,
+    n: int,
+    dtype: Any,
+    colour: bool,
+) -> None:
+    ramp = np.arange(300 * 200).reshape(300, 200) % 200
+    planes = np.stack([ramp[:: (-1) ** k] + 10 * k for k in range(n)]).astype(dtype)
+    about: dict[str, Any] = {"axes": "CYX"}
+    if names is not None:
+        about["Channel"] = {"Name": names}
+    file = tmp_path / "c.ome.tif"
+    tifffile.imwrite(file, planes, photometric="minisblack", metadata=about)
+    add_image(run, file, "c")
+    drawn = open_image(run, "c").levels[0].read(slice(None), slice(None))
+    if colour:
+        assert (drawn == planes.transpose(1, 2, 0)).all()
+    else:
+        [info] = run_images(run)
+        assert (drawn == to_rgb8(planes[0], info.cutoffs)).all()
+        assert (drawn[..., 0] == drawn[..., 2]).all()
 
 
 def test_a_jpeg_slide_keeps_its_colours_and_loses_its_transparency(

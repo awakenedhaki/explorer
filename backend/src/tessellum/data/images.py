@@ -13,7 +13,8 @@ convention, and ``scanpy_affine`` accounts for it.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+import re
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -23,6 +24,10 @@ TILE = 256
 COARSEST = 512
 """Levels halve until the longest side is at most this many pixels."""
 CUTOFF_PERCENTILES = (0.5, 99.5)
+
+COLOURS = [["r", "g", "b"], ["red", "green", "blue"]]
+UNNAMED = re.compile(r"(channel)?[\s:_-]*[\d:]*")
+"""Names that say nothing, such as ``0`` or ``Channel 1``, in lower case."""
 
 
 @dataclass(frozen=True)
@@ -66,12 +71,31 @@ def scanpy_affine(index_affine: np.ndarray) -> np.ndarray:
     return np.linalg.inv(centre @ forward)
 
 
+def is_colour(names: Sequence[str], dtype: np.dtype) -> bool:
+    """Tell a colour image from one whose planes are channels, such as stains.
+
+    Args:
+        names: The name of each plane; empty for one without a name.
+        dtype: The type of the pixels.
+
+    Returns:
+        True if the planes are named red, green and blue, with or without
+        transparency, or if they are three 8-bit planes without names.
+    """
+    plain = [name.strip().lower() for name in names]
+    if plain[:3] in COLOURS and plain[3:] in ([], ["a"], ["alpha"]):
+        return True
+    unnamed = all(UNNAMED.fullmatch(name) for name in plain)
+    return len(plain) == 3 and dtype == np.uint8 and unnamed
+
+
 def to_rgb8(pixels: np.ndarray, cutoffs: list[float] | None) -> np.ndarray:
     """Convert an image region to 8-bit RGB.
 
-    Grey images become three equal channels; images with more than three
-    channels keep the first, as grey. Floats in [0, 1] scale by 255; other
-    types map ``cutoffs`` to 0 and 255.
+    Grey images become three equal channels. Of four channels the last is
+    transparency, and is dropped: ``is_colour`` tells whether they are colours.
+    Of any other number the first is kept, as grey. Floats in [0, 1] scale by
+    255; other types map ``cutoffs`` to 0 and 255.
 
     Args:
         pixels: ``(h, w)`` or ``(h, w, c)``.

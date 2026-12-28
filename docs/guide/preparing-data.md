@@ -53,8 +53,10 @@ a sample. Positions are the centres of the shapes, or the points, placed in the
 `--table`, unless one is called `table`.
 
 The tissue image is the one named after the region, such as
-`<region>_hires_image`, or the store's only image. Images with more than three
-channels show the first channel in grey.
+`<region>_hires_image`, or the store's only image. An image is shown
+in colour when its channels are named `r`, `g` and `b`, or when it has three 8-bit
+channels without names. Of any other image, such as one with fluorescent stains,
+the first channel is shown in grey.
 
 ### 10x Visium, Visium HD and Xenium
 

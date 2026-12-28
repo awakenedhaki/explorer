@@ -26,6 +26,7 @@ from tessellum.data.images import (
     SampleImage,
     cutoffs_for,
     in_memory_pyramid,
+    is_colour,
     to_rgb8,
 )
 
@@ -127,7 +128,8 @@ class SpatialDataReader(AnnDataReader):
         the store's only image. It is placed by its transformation to the
         global coordinate system, the system cell positions are in.
         Intrinsic image coordinates are taken as pixel edges: pixel ``i``
-        spans ``[i, i + 1)``.
+        spans ``[i, i + 1)``. Of an image whose channels are not colours, the
+        first is shown in grey.
 
         Args:
             sample: A region name from ``samples``.
@@ -157,6 +159,9 @@ class SpatialDataReader(AnnDataReader):
         else:
             arrays = [element]
         arrays.sort(key=lambda a: -int(a.sizes["x"]))
+        names = [str(c) for c in arrays[0].coords["c"].values]
+        shown = slice(3) if is_colour(names, arrays[0].dtype) else slice(1)
+        arrays = [a.isel(c=shown) for a in arrays]
         base = arrays[0]
         coarse = np.asarray(arrays[-1].transpose("y", "x", "c").values)
         cutoffs = cutoffs_for(coarse)
