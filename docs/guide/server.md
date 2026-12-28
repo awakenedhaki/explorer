@@ -42,6 +42,8 @@ folders below it. Links that lead out of the folder are left out.
 
 - **Prepare and open** makes a copy that is faster to read, in the workspace, and opens it.
   Next time it opens at once. If the file changes, it is prepared again.
+- **Prepare again** replaces that copy, for example after an update of Tessellum. Your runs
+  are kept. Anyone who has the dataset open in another tab has to choose it again.
 - **Open as it is** skips this. It is slower to colour by genes, but has every layer. A
   prepared copy holds the main matrix only, so choose this if your raw counts are in a
   layer.

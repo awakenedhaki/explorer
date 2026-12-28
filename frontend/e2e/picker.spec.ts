@@ -1,4 +1,4 @@
-import { cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, globSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -64,6 +64,13 @@ test('a dataset is chosen, prepared and opened below a path', async ({ page }) =
   await expect(
     page.getByRole('button', { name: 'Open: study/small.h5ad', exact: true }),
   ).toBeVisible();
+
+  const [manifest] = globSync(path.join(work, 'workspace', 'prepared', '**', 'manifest.json'));
+  const old = readFileSync(manifest, 'utf-8');
+  writeFileSync(manifest, old.replace(/"created": "\d+/, '"created": "2000'));
+  await page.getByRole('button', { name: 'Prepare again: study/small.h5ad' }).press('Enter');
+  await expect(page.getByTestId('cell-count')).toHaveText('10,000', { timeout: 30_000 });
+  expect(readFileSync(manifest, 'utf-8')).not.toContain('"created": "2000');
 });
 
 test('a file opens as it is, with its layers', async ({ page }) => {

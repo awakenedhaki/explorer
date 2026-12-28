@@ -170,9 +170,10 @@ class SpatialDataReader(AnnDataReader):
         if kind == "colour":
             arrays = [a.isel(c=slice(3)) for a in arrays]  # no transparency
         source = _xarray_reader(arrays[0], None)
-        parts = bands(int(base.sizes["y"]), int(arrays[0].sizes["c"]), kind)
+        n = int(arrays[0].sizes["c"])
+        parts = bands(int(base.sizes["y"]), n, kind)
         scaling = scaling_for(
-            base.dtype, (source(rows, ALL, c) for rows, c in parts), kind
+            base.dtype, ((c, source(rows, ALL, c)) for rows, c in parts), n, kind
         )
         levels = [
             ImageLevel(
@@ -257,12 +258,12 @@ def _element_xy(element: Any) -> Any:
     return element[["x", "y"]].compute()
 
 
-def _xarray_reader(array: Any, scaling: Scaling | None) -> Read:
+def _xarray_reader(array: Any, scaling: list[Scaling] | None) -> Read:
     """Read a region of a ``(c, y, x)`` image, as it is stored."""
 
     def read(rows: slice, cols: slice, channels: slice = ALL) -> np.ndarray:
         region = array.isel(y=rows, x=cols, c=channels).transpose("y", "x", "c")
-        return to_stored(np.asarray(region.values), scaling)
+        return to_stored(np.asarray(region.values), scaling and scaling[channels])
 
     return read
 

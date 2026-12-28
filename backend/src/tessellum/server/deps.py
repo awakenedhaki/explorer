@@ -15,6 +15,7 @@ from fastapi import Depends, HTTPException, Query, Request, Response
 from starlette.concurrency import run_in_threadpool
 
 from tessellum.data.dataset import Dataset
+from tessellum.data.store import PreparedStore
 from tessellum.workflow.overlay import overlay
 from tessellum.workflow.run import AnalysisRun, run_path
 
@@ -93,11 +94,18 @@ class OpenDatasets:
             dataset: The dataset.
 
         Returns:
-            Its id: the same for the same contents at the same path.
+            Its id: the same for the same contents at the same path. A store
+            that was prepared again has a new one, so that a browser does not
+            show the tiles it kept of the old one, which is closed.
         """
-        key = hashlib.sha256(f"{path}\0{dataset.checksum()}".encode()).hexdigest()[:16]
+        made = dataset.manifest["created"] if isinstance(dataset, PreparedStore) else ""
+        text = f"{path}\0{dataset.checksum()}\0{made}"
+        key = hashlib.sha256(text.encode()).hexdigest()[:16]
         opened = OpenDataset(dataset)
         with self._lock:
+            for old, item in list(self._items.items()):
+                if old != key and item.dataset.path == dataset.path:
+                    del self._items[old]
             self._items[key] = opened
             self._items.move_to_end(key)
             # Not closed here, since a request may be reading: its file closes

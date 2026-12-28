@@ -53,8 +53,8 @@ class RunImage(BaseModel, frozen=True):
         added: When it was added, UTC.
         kind: Whether its channels are red, green and blue.
         channels: Its channels.
-        scaling: Scale and offset from stored to source values; None when they
-            are equal.
+        scaling: Scale and offset of each channel, from stored to source
+            values; None when they are equal.
         cutoffs: Values that version 0.2.0 mapped to 0 and 255, when the file
             had more bits. None when the values were kept.
     """
@@ -68,7 +68,7 @@ class RunImage(BaseModel, frozen=True):
     # Version 0.2.0 kept images as 8-bit RGB, without these.
     kind: Kind = "colour"
     channels: list[Channel] = []
-    scaling: Scaling | None = None
+    scaling: list[Scaling] | None = None
     cutoffs: list[float] | None = None
 
 
@@ -260,18 +260,18 @@ class _Plane:
 
 def _write(
     folder: Path, pixels: _Plane, progress: Callable[[float, str], None]
-) -> tuple[list[tuple[int, int]], list[Channel], Scaling | None]:
+) -> tuple[list[tuple[int, int]], list[Channel], list[Scaling] | None]:
     n = len(pixels.names)
     sizes = level_sizes(pixels.height, pixels.width)
     total = n * sum(rows * cols for rows, cols in sizes)
     progress(0.0, "Reading the image")
 
-    def parts() -> Iterator[np.ndarray]:
+    def parts() -> Iterator[tuple[slice, np.ndarray]]:
         for rows, channels in bands(pixels.height, n, pixels.kind):
             progress(0.0, "Reading the image")  # may raise, to stop
-            yield pixels.read(rows, ALL, channels)
+            yield channels, pixels.read(rows, ALL, channels)
 
-    scaling = scaling_for(pixels.dtype, parts(), pixels.kind)
+    scaling = scaling_for(pixels.dtype, parts(), n, pixels.kind)
     dtype = np.uint8 if pixels.dtype == np.uint8 else np.uint16
     root: Any = zarr.create_group(folder)
     done = 0
@@ -281,7 +281,7 @@ def _write(
         for rows, channels in bands(height, n, pixels.kind):
             if k == 0:
                 found = pixels.read(rows, ALL, channels)
-                out[rows, :, channels] = to_stored(found, scaling)
+                out[rows, :, channels] = to_stored(found, scaling and scaling[channels])
             else:
                 finer_rows = slice(2 * rows.start, 2 * rows.stop)
                 for left in range(0, width, SHARD):

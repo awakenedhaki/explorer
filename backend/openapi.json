@@ -3749,17 +3749,20 @@
           "scaling": {
             "anyOf": [
               {
-                "prefixItems": [
-                  {
-                    "type": "number"
-                  },
-                  {
-                    "type": "number"
-                  }
-                ],
-                "type": "array",
-                "maxItems": 2,
-                "minItems": 2
+                "items": {
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "type": "array",
+                  "maxItems": 2,
+                  "minItems": 2
+                },
+                "type": "array"
               },
               {
                 "type": "null"
@@ -3795,7 +3798,7 @@
           "cutoffs"
         ],
         "title": "ImageInfo",
-        "description": "A sample's image pyramid, finest level first.\n\n``to_sample`` is the 3 x 3 affine from level-0 pixel edges (pixel\n``(col, row)`` spans ``[col, col + 1) x [row, row + 1)``) to the sample's\ncoordinates. Pixels are kept as in the source, or in 16 bits with\n``scaling``, the scale and offset back to the source's values. ``cutoffs``\nis None, except for an image that version 0.2.0 or earlier reduced to 8\nbits: the values it mapped to 0 and 255."
+        "description": "A sample's image pyramid, finest level first.\n\n``to_sample`` is the 3 x 3 affine from level-0 pixel edges (pixel\n``(col, row)`` spans ``[col, col + 1) x [row, row + 1)``) to the sample's\ncoordinates. Pixels are kept as in the source, or in 16 bits with\n``scaling``, the scale and offset of each channel back to the source's\nvalues. ``cutoffs`` is None, except for an image that version 0.2.0 or\nearlier reduced to 8 bits: the values it mapped to 0 and 255."
       },
       "ImageLevelInfo": {
         "properties": {
@@ -4111,6 +4114,12 @@
             "title": "Prepare",
             "description": "Prepare it first if needed. Without, it opens as it is: slower by gene, but with every layer.",
             "default": true
+          },
+          "again": {
+            "type": "boolean",
+            "title": "Again",
+            "description": "Prepare it even if there is an up-to-date copy, which is replaced. Leave it out when opening the dataset after the job.",
+            "default": false
           }
         },
         "type": "object",
@@ -4466,17 +4475,20 @@
           "scaling": {
             "anyOf": [
               {
-                "prefixItems": [
-                  {
-                    "type": "number"
-                  },
-                  {
-                    "type": "number"
-                  }
-                ],
-                "type": "array",
-                "maxItems": 2,
-                "minItems": 2
+                "items": {
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "type": "array",
+                  "maxItems": 2,
+                  "minItems": 2
+                },
+                "type": "array"
               },
               {
                 "type": "null"

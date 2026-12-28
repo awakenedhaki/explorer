@@ -31,8 +31,8 @@ interface DatasetState {
   load: () => Promise<void>;
   /** List the folder again. */
   list: () => Promise<void>;
-  /** Open a dataset of the folder, preparing it first unless told not to. */
-  open: (path: string, prepare: boolean) => Promise<void>;
+  /** Open a dataset of the folder, preparing it first unless told not to; `again` replaces its copy. */
+  open: (path: string, prepare: boolean, again?: boolean) => Promise<void>;
   /** Stop preparing. */
   cancelOpening: () => Promise<void>;
   /** Describe the dataset again, with a run's outputs; throws if it cannot. */
@@ -78,11 +78,11 @@ export const useDataset = create<DatasetState>((set, get) => ({
       set({ error: message(error) });
     }
   },
-  open: async (path, prepare) => {
+  open: async (path, prepare, again = false) => {
     if (get().opening !== null) return;
     set({ opening: { path, job: null }, error: null });
     try {
-      let job = await openDataset(path, prepare);
+      let job = await openDataset(path, prepare, again);
       while (job !== null) {
         set({ opening: { path, job } });
         if (job.state === 'failed') throw new Error(job.error ?? 'it could not be prepared');

@@ -55,13 +55,16 @@ a sample. Positions are the centres of the shapes, or the points, placed in the
 The tissue image is the one named after the region, such as
 `<region>_hires_image`, or the store's only image. An image is shown
 in colour when its channels are named `r`, `g` and `b`, or when it has three 8-bit
-channels without names. Of any other image, such as one with fluorescent stains,
+channels without names, or numbered from 0 or 1. Of any other image, such as one with fluorescent stains,
 the first channel is shown in grey.
 A prepared store keeps every channel, at its original values. Numbers with decimals
-are kept in 16 bits.
+are kept in 16 bits: 65,536 even steps from the lowest to the highest value of each
+channel. One extremely bright pixel makes these steps coarse for the rest of its
+channel, so remove such pixels before preparing.
 
 Stores prepared by version 0.2.0 still open, but hold images as 8-bit colours. To keep
-all channels, prepare the dataset again.
+all channels, prepare the dataset again: with **Prepare again** in the
+[list of datasets](server.md#choosing-a-dataset), or with `tessellum prepare --force`.
 
 ### 10x Visium, Visium HD and Xenium
 

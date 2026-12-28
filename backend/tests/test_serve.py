@@ -136,6 +136,24 @@ def test_a_dataset_is_prepared_into_the_workspace(
     assert expression(client, choose(client, "one.h5ad")) == [9.0] * 6
 
 
+def test_a_dataset_can_be_prepared_again(client: TestClient, workspace: Path) -> None:
+    old = choose(client, "one.h5ad")
+    [store] = workspace.glob("prepared/one.h5ad/*")
+    manifest = json.loads((store / "manifest.json").read_text())
+    earlier = manifest | {"created": "2026-01-01T00:00:00+00:00"}
+    (store / "manifest.json").write_text(json.dumps(earlier))
+    old = choose(client, "one.h5ad")
+    body = {"path": "one.h5ad", "again": True}
+    job = client.post("/api/datasets/open", json=body).json()["job"]
+    assert finished(client, job)["state"] == "done"
+    made = json.loads((store / "manifest.json").read_text())["created"]
+    assert made != earlier["created"]
+    # A new id, so that no tile kept of the old one is shown.
+    new = choose(client, "one.h5ad")
+    assert new != old and expression(client, new) == [1.0] * 5
+    assert client.get("/api/dataset", headers=old).status_code == 409
+
+
 def test_a_dataset_can_be_opened_as_it_is(client: TestClient, workspace: Path) -> None:
     header = choose(client, "sub/two.zarr", prepare=False)
     assert not client.get("/api/dataset", headers=header).json()["prepared"]

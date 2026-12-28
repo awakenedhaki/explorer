@@ -34,9 +34,9 @@ class ImageInfo(BaseModel):
     ``to_sample`` is the 3 x 3 affine from level-0 pixel edges (pixel
     ``(col, row)`` spans ``[col, col + 1) x [row, row + 1)``) to the sample's
     coordinates. Pixels are kept as in the source, or in 16 bits with
-    ``scaling``, the scale and offset back to the source's values. ``cutoffs``
-    is None, except for an image that version 0.2.0 or earlier reduced to 8
-    bits: the values it mapped to 0 and 255.
+    ``scaling``, the scale and offset of each channel back to the source's
+    values. ``cutoffs`` is None, except for an image that version 0.2.0 or
+    earlier reduced to 8 bits: the values it mapped to 0 and 255.
     """
 
     sample: str
@@ -46,7 +46,7 @@ class ImageInfo(BaseModel):
     to_sample: list[list[float]]
     kind: Kind
     channels: list[Channel]
-    scaling: Scaling | None
+    scaling: list[Scaling] | None
     cutoffs: list[float] | None
 
 

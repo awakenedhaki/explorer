@@ -59,10 +59,10 @@ class SampleImage:                  # changes to the existing class
     name: str
     channels: list[Channel]
     kind: Literal["colour", "channels"]
-    scaling: tuple[float, float] | None   # value = stored * scale + offset
+    scaling: list[tuple[float, float]] | None   # per channel: value = stored * scale + offset
 ```
 
-- `uint8` and `uint16` are stored unchanged. Any other type is stored as `uint16`, with the linear scaling recorded, so that the interface can show the source's values.
+- `uint8` and `uint16` are stored unchanged. Any other type is stored as `uint16`, with a linear scaling recorded for each channel, so that the interface can show the source's values and a bright channel takes no detail from a faint one. The colours of a colour image share one scaling.
 - The percentiles and the histogram come from the coarsest level.
 
 ### Colour image or channels
@@ -73,7 +73,7 @@ class SampleImage:                  # changes to the existing class
 | SpatialData | Channels are named `r`, `g`, `b` (and `a`), or there are three unnamed `uint8` channels | Every channel is a channel |
 | AnnData `uns["spatial"]` | There are 3 or 4 channels, as scanpy writes them | One grey channel |
 
-Names such as `0` or `Channel 1` count as unnamed. Three stains in 8 bits without names are therefore still taken for a colour image. Transparency is dropped only from a colour image. Names come from the OME metadata or the SpatialData channel coordinate.
+Names that only count the planes from 0 or 1, such as `0`, `1`, `2` or `Channel 1` to `Channel 3`, count as unnamed here. Other numbers, such as the wavelengths `488`, `561` and `640`, are names. Every name in the source is kept, and only an empty one becomes `Channel 1` and so on. Three stains in 8 bits without names are therefore still taken for a colour image. Transparency is dropped only from a colour image. Names come from the OME metadata or the SpatialData channel coordinate.
 
 ### Display settings
 
@@ -139,7 +139,8 @@ Branch `p1c/02-channel-store`. Depends on P1C-01. Covers IM-F2, IM-F3, IM-N1, IM
 - Split in two, because it passed 600 lines. This branch keeps the channels. `p1c/02b-image-choice` adds `Dataset.images(sample)` and the list of images (IM-F3). The manifest already holds a list of images per sample, so that the store's version does not change again.
 - The red, green and blue of a colour image share a chunk, because they are always read together.
 - `limits` is of the coarsest level, like the percentiles and the histogram. Averaging lowers the brightest pixels, so the finest level can hold higher values. On the Xenium example, 11,070 in the source is 9,589 there.
-- Whole numbers that span no more than 16 bits are stored exactly. Other values are within half a step of the scaling. Missing values become the lowest.
+- Whole numbers that span no more than 16 bits are stored exactly. Other values are within half a step of their channel's scaling, so one extreme pixel still costs the rest of its channel detail. Missing values become the lowest.
+- **Prepare again** in the list of datasets replaces the copy in the workspace. The dataset then has a new id, so that the browser does not show tiles it kept.
 - An image that lacks some of its files is refused. `tifffile` fills them with zeros and only logs it.
 - `info` has no new field for the name: `source` is the name.
 - Peak memory while adding a four-channel, 16-bit image of 20,000 by 16,000 pixels (2.4 GiB): 0.40 GiB, of which 0.20 GiB before it started.

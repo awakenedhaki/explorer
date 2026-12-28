@@ -53,7 +53,10 @@ export function ImageControls({ id }: { id: string }) {
       {old && (
         <p className="summary-hint">
           An earlier version of Tessellum reduced this image to 8 bits. To keep all its channels and
-          values, {current === shown ? 'add the image' : 'prepare the dataset'} again.
+          values,{' '}
+          {current === shown
+            ? 'add the image again under another name.'
+            : 'choose Prepare again in the list of datasets, or run tessellum prepare with --force.'}
         </p>
       )}
     </fieldset>
