@@ -163,7 +163,7 @@ The project costs nothing (owner, 2026-12-25), so there is no Apple Developer ac
 
 ### P3-07 Desktop release 1.0.0
 
-Branch `p3/07-desktop-release`. Depends on P3-06 and P2-04.
+Branch `p3/07-desktop-release`. Depends on P3-06, P2-04, P1C-07 and P1C-08: image channels, stains and landmark files are part of 1.0.0 (owner, 2026-12-27).
 
 **Goal.** Version 1.0.0 of the package, image and app, released together.
 
