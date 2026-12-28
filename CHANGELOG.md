@@ -16,6 +16,9 @@ All notable changes to this project are recorded here. The format follows
   from any of its files, and refused when some are missing. So is a TIFF that does not
   say what its pages are, or whose channels are colour images themselves: until now
   only the first was kept, without a message.
+- An added image is read from the file you name when a set of files holds an image each,
+  and a TIFF that is cut short or lacks a channel is refused. Before, either could give
+  wrong pixels without a message.
 - Every tissue image of a sample can be chosen, where only one was read before. Prepare a
   dataset again to have them all in its prepared store.
 - **Prepare again** in the list of datasets, which replaces the copy in the workspace.
