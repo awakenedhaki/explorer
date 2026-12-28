@@ -10,6 +10,7 @@ permissions:
   contents: read
 
 concurrency:
+  # stop-closed.yml uses the name this gives a pull request's run.
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
@@ -52,6 +53,9 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
         python: ["3.12", "3.13"]
+        # GitHub often has no Mac free, and then cancels the job. Pull requests
+        # ask for one fewer; main and releases test both versions.
+        exclude: ${{ fromJSON(github.event_name == 'pull_request' && '[{"os":"macos-latest","python":"3.13"}]' || '[]') }}
     env:
       UV_PYTHON: ${{ matrix.python }}
     steps:

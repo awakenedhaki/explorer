@@ -124,7 +124,7 @@ Branch `p1/01-repo-scaffold`. Depends on nothing.
 - `backend/pyproject.toml`: `hatchling`, src layout, console script `tessellum = tessellum.cli:app`, dependency groups `dev` and extras `readers`.
 - `ruff` configured for PEP 8, import sorting and the Google docstring convention; `mypy` in strict mode for `backend/src`.
 - `tessellum/__init__.py` with `__version__`, and `cli.py` with a Typer app whose only command is `--version`.
-- `.github/workflows/test.yml`: matrix of three operating systems and Python 3.12 and 3.13; runs lint, type check and `pytest`.
+- `.github/workflows/test.yml`: matrix of three operating systems and Python 3.12 and 3.13 (pull requests leave out macOS with 3.13, because GitHub has few Macs; `main` and releases test it); runs lint, type check and `pytest`.
 - `.pre-commit-config.yaml` running `ruff`.
 - `docs/specs/` holding the exported spec tabs, and `docs/requirements.md`.
 
