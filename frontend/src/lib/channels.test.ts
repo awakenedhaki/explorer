@@ -1,0 +1,60 @@
+import { describe, expect, it } from 'vitest';
+
+import { channelStyles, MAX_CHANNELS } from './channels';
+import type { ImageInfo } from './imageTiles';
+
+const channel = (name: string, auto: [number, number]) => ({
+  name,
+  auto,
+  limits: [0, 4000] as [number, number],
+  histogram: [],
+});
+
+const image: ImageInfo = {
+  sample: 's1',
+  source: 'stains',
+  tile_size: 256,
+  levels: [],
+  to_sample: [],
+  kind: 'channels',
+  channels: [channel('DAPI', [10, 900]), channel('18S', [0, 0]), channel('SMA', [5, 50])],
+  scaling: null,
+  cutoffs: null,
+};
+
+describe('channelStyles', () => {
+  it('shows the first channel in grey, over its automatic range', () => {
+    expect(channelStyles(image)).toEqual([
+      { channel: 0, colour: [1, 1, 1], range: [10, 900], gamma: 1 },
+    ]);
+  });
+
+  it('takes the settings of each channel, and keeps the order of the image', () => {
+    const display = {
+      SMA: { visible: true, colour: '#0080FF', gamma: 0.5 },
+      DAPI: { range: [100, 200] as const },
+    };
+    expect(channelStyles(image, display)).toEqual([
+      { channel: 0, colour: [1, 1, 1], range: [100, 200], gamma: 1 },
+      { channel: 2, colour: [0, 128 / 255, 1], range: [5, 50], gamma: 0.5 },
+    ]);
+    expect(channelStyles(image, { DAPI: { visible: false } })).toEqual([]);
+  });
+
+  it('uses the limits when the automatic range has no width', () => {
+    const shown = channelStyles(image, { DAPI: { visible: false }, '18S': { visible: true } });
+    expect(shown[0]?.range).toEqual([0, 4000]);
+  });
+
+  it('converts ranges to stored values', () => {
+    const scaled: ImageInfo = { ...image, scaling: [[0.5, 10], [1, 0], [1, 0]] }; // prettier-ignore
+    expect(channelStyles(scaled)[0]?.range).toEqual([0, 1780]);
+  });
+
+  it('draws at most eight channels', () => {
+    const names = Array.from({ length: 12 }, (_, k) => `c${k}`);
+    const many = { ...image, channels: names.map((name) => channel(name, [0, 1])) };
+    const display = Object.fromEntries(names.map((name) => [name, { visible: true }]));
+    expect(channelStyles(many, display)).toHaveLength(MAX_CHANNELS);
+  });
+});

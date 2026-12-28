@@ -12,6 +12,7 @@ import { SelectionOverlay } from '../components/SelectionOverlay';
 import { Tooltip } from '../components/Tooltip';
 import type { Point } from '../lib/imageTiles';
 import { scaleBar } from '../lib/scalebar';
+import { useChannels } from '../state/channels';
 import { useDataset } from '../state/dataset';
 import { shownImage, useImages } from '../state/images';
 import { useSpatial } from '../state/spatial';
@@ -44,8 +45,10 @@ export function SpatialView(maximising: Maximising) {
     size,
   );
   const regions = useRegionLayers(sample);
+  const displays = useChannels((s) => s.images);
+  const image = showImage ? shownImage(added, sample, own) : null;
   const layers = [
-    ...spatialLayers(data, info, showImage ? shownImage(added, sample, own) : null, imageOpacity),
+    ...spatialLayers(data, info, image, imageOpacity, image ? displays[image.source] : undefined),
     ...regions.layers,
   ];
 

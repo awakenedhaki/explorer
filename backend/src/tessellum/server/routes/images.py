@@ -1,4 +1,4 @@
-"""Tissue images: pyramid description and JPEG tiles."""
+"""Tissue images: pyramid description, JPEG tiles and tiles of one channel."""
 
 from __future__ import annotations
 
@@ -11,7 +11,16 @@ from PIL import Image
 from pydantic import BaseModel
 
 from tessellum.data.dataset import Dataset
-from tessellum.data.images import TILE, Channel, Kind, SampleImage, Scaling, rgb8_tile
+from tessellum.data.images import (
+    TILE,
+    Channel,
+    Kind,
+    SampleImage,
+    Scaling,
+    channel_tile,
+    rgb8_tile,
+)
+from tessellum.server.binary import BINARY_RESPONSE, array_response
 from tessellum.server.deps import DATASET_HEADER, DatasetDep, read
 
 router = APIRouter()
@@ -115,6 +124,34 @@ def jpeg_tile(
     return encode_jpeg(rgb8_tile(_image(ds, sample, name), level, col, row))
 
 
+def raw_tile(
+    request: Request, image: SampleImage, level: int, col: int, row: int, channel: int
+) -> Response:
+    """Encode one channel of a tile, without loss.
+
+    Args:
+        request: The request, to see whether the client accepts gzip.
+        image: The image.
+        level: Level, 0 the finest.
+        col: Tile column.
+        row: Tile row.
+        channel: Channel index.
+
+    Returns:
+        The response, which the browser may keep.
+    """
+    pixels = channel_tile(image, level, col, row, channel)
+    response = array_response(pixels, request, gzip_min_bytes=0)
+    response.headers.update(CACHE | {"Vary": f"{DATASET_HEADER}, Accept-Encoding"})
+    return response
+
+
+def _raw(
+    request: Request, ds: Dataset, sample: str, name: str | None, *at: int
+) -> Response:
+    return raw_tile(request, _image(ds, sample, name), *at)
+
+
 def encode_jpeg(pixels: np.ndarray) -> bytes:
     """Encode 8-bit RGB pixels as JPEG.
 
@@ -157,3 +194,23 @@ async def image_tile(
     """
     body = await read(request, jpeg_tile, ds, sample, name, level, col, row)
     return Response(body, media_type="image/jpeg", headers=CACHE)
+
+
+@router.get(
+    "/images/{sample}/raw/{level}/{col}/{row}",
+    response_class=Response,
+    responses=BINARY_RESPONSE,
+)
+async def image_raw_tile(
+    sample: str,
+    level: int,
+    col: int,
+    row: int,
+    channel: int,
+    request: Request,
+    ds: DatasetDep,
+    name: ImageName = None,
+) -> Response:
+    """One channel of a tile, as stored: rows by columns."""
+    at = (level, col, row, channel)
+    return await read(request, _raw, request, ds, sample, name, *at)

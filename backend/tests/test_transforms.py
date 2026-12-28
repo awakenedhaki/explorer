@@ -710,6 +710,10 @@ def test_images_and_transforms_over_the_api(fixture_dir: Path, tmp_path: Path) -
         tile = client.get(f"{url}/images/he/tiles/0/2/2")
         assert tile.headers["content-type"] == "image/jpeg"
         assert client.get(f"{url}/images/he/tiles/0/9/9").status_code == 404
+        green = client.get(f"{url}/images/he/raw/0/2/2", params={"channel": 1})
+        assert green.headers["x-dtype"] == "uint8"
+        assert green.headers["x-shape"] == "88,188"
+        assert green.content == picture(600, 700)[512:, 512:, 1].tobytes()
         assert client.get(f"{url}/images/none/tiles/0/0/0").status_code == 404
 
         body = {"name": "he.csv", "text": XENIUM}

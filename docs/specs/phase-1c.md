@@ -180,6 +180,23 @@ Branch `p1c/03-channel-layer`. Depends on P1C-02. Covers IM-F4, IM-N3, IM-N4.
 
 **Done when.** The pixel test passes, and changing a range on four full-screen channels keeps the 30 frames per second of S2 on the reference laptop.
 
+**As built.**
+
+- The prototype worked, so `viv` was not needed. `views/channelTile.ts` is a `BitmapLayer` with its own shader, and one integer texture per channel.
+- Drawn pixels are within 0.5 of 255 of the formula in Python, for a rotated image of four channels, at 16 bits and with a scaling. Pixels on the edge of a tile are left out, because the layer smooths them.
+- Four channels with their ranges changed every frame, under 1 million cells, on an Apple M1 Pro: 59 frames per second at 864 by 804 pixels, and 58 at 2,304 by 1,808 (a Retina screen). `BENCH=1 npx playwright test bench.spec.ts` repeats the first.
+- Mean size of a tile of 256 by 256 pixels, on made-up stains with camera noise. One raw tile is sent for each visible channel:
+
+  | Image | Raw, 16 bits | Raw, 8 bits | JPEG |
+  | --- | --- | --- | --- |
+  | Sparse nuclei, dark background | 57 KB | 13 KB | 4 KB |
+  | Dense and bright | 112 KB | 41 KB | 9 KB |
+
+- Settings are in `state/channels.ts`, by image name and channel name. Without any, the first channel is shown in grey over its automatic range, or over its limits if that range has no width. There are no controls until P1C-04, and nothing is saved.
+- If `max` is not above `min`, values above it are drawn at full brightness and the others at 0.
+- Colour images are still drawn from JPEG tiles.
+- The browser keeps the last 512 tiles of each image, so showing a channel again usually needs no request.
+
 ### P1C-04 Channel panel
 
 Branch `p1c/04-channel-panel`. Depends on P1C-03. Covers IM-F5 to IM-F8, IM-F18 and IM-F19, and IM-F17 for channels.

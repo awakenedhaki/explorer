@@ -5,15 +5,21 @@
  * `X-Dtype` and the dimensions in `X-Shape` (comma-separated).
  */
 
-export type Dtype = 'float32' | 'int32' | 'uint32';
-export type TypedArray = Float32Array | Int32Array | Uint32Array;
+export type Dtype = 'float32' | 'int32' | 'uint32' | 'uint8' | 'uint16';
+export type TypedArray = Float32Array | Int32Array | Uint32Array | Uint8Array | Uint16Array;
 
 export interface DecodedArray {
   data: TypedArray;
   shape: number[];
 }
 
-const CONSTRUCTORS = { float32: Float32Array, int32: Int32Array, uint32: Uint32Array };
+const CONSTRUCTORS = {
+  float32: Float32Array,
+  int32: Int32Array,
+  uint32: Uint32Array,
+  uint8: Uint8Array,
+  uint16: Uint16Array,
+};
 
 const HOST_LITTLE_ENDIAN = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
 
@@ -41,6 +47,8 @@ export function decodeArray(buffer: ArrayBuffer, dtype: string, shape: string): 
     float32: (i: number) => view.getFloat32(i * 4, true),
     int32: (i: number) => view.getInt32(i * 4, true),
     uint32: (i: number) => view.getUint32(i * 4, true),
+    uint8: (i: number) => view.getUint8(i),
+    uint16: (i: number) => view.getUint16(i * 2, true),
   }[dtype as Dtype];
   for (let i = 0; i < length; i++) data[i] = read(i);
   return { data, shape: dims };

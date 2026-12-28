@@ -1,4 +1,4 @@
-import { execSync } from 'node:child_process';
+import { execFileSync, execSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -150,6 +150,37 @@ test.describe('tissue image', () => {
     await page.keyboard.press('ArrowLeft');
     await page.waitForFunction(() => window.__tessellum!.spatial().imageOpacity < 1);
   });
+});
+
+test('in a grey image, drawn by channel, every spot sits on its dot too', async ({ page }) => {
+  const folder = mkdtempSync(path.join(os.tmpdir(), 'tessellum-grey-'));
+  const file = path.join(folder, 'grey.h5ad');
+  const script = path.join(folder, 'grey.py');
+  writeFileSync(
+    script,
+    [
+      'import sys, anndata',
+      'data = anndata.read_h5ad(sys.argv[1])',
+      "for entry in data.uns['spatial'].values():",
+      "    images = entry['images']",
+      "    images['hires'] = images['hires'].min(axis=2)",
+      'data.write_h5ad(sys.argv[2])',
+    ].join('\n'),
+  );
+  execFileSync('uv', ['run', 'python', script, SPOTS, file]);
+  const server = await serve(file, 8836);
+  try {
+    await open(page, server.url);
+    for (const sample of ['s1', 's2']) {
+      const { worst, seen, missing } = await alignment(page, sample);
+      expect(missing).toBe(-1);
+      expect(seen).toBeGreaterThan(20);
+      expect(worst).toBeLessThanOrEqual(1);
+    }
+  } finally {
+    server.stop();
+    rmSync(folder, { recursive: true, force: true, maxRetries: 5 });
+  }
 });
 
 test.describe('several images', () => {

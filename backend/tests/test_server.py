@@ -151,6 +151,7 @@ def _secured_routes() -> list[tuple[str, str]]:
             continue
         url = re.sub(r"\{(\w+)\}", lambda m: fill[m.group(1)], path)
         url = url.replace("embeddings/cluster", "embeddings/X_umap")
+        url += "?channel=0" if "/raw/" in url else ""
         routes.extend((method.upper(), url) for method in operations)
     return routes
 

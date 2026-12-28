@@ -36,6 +36,7 @@ interface TestView {
 interface TestImages {
   camera: { target: [number, number, number]; zoom: number } | null;
   transforms: { matrix: number[][] }[];
+  setCamera: (camera: { target: [number, number, number]; zoom: number }) => void;
   placing: { pairs: { image?: [number, number]; sample?: [number, number] }[] } | null;
 }
 
@@ -53,7 +54,7 @@ interface TestSpatial {
   setSample: (name: string) => Promise<void>;
   setImage: (name: string) => Promise<void>;
   setCamera: (camera: { target: [number, number, number]; zoom: number }) => void;
-  image: { levels: unknown[]; source: string } | null;
+  image: { levels: unknown[]; source: string; to_sample: number[][] } | null;
   showImage: boolean;
   imageOpacity: number;
   setShowImage: (show: boolean) => void;
@@ -112,6 +113,9 @@ declare global {
       session: () => TestSession;
       summaries: () => TestSummaries;
       images: () => TestImages;
+      channels: () => {
+        setChannel: (image: string, channel: string, change: object) => void;
+      };
       frames: () => number;
     };
   }

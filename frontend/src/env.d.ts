@@ -1,3 +1,4 @@
+import type { useChannels } from './state/channels';
 import type { useDataset } from './state/dataset';
 import type { useImages } from './state/images';
 import type { useLod } from './state/lod';
@@ -21,6 +22,7 @@ declare global {
       summaries: () => ReturnType<typeof useSummaries.getState>;
       workflow: () => ReturnType<typeof useWorkflow.getState>;
       images: () => ReturnType<typeof useImages.getState>;
+      channels: () => ReturnType<typeof useChannels.getState>;
       frames: () => number;
     };
   }

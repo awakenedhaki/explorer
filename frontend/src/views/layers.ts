@@ -6,6 +6,7 @@ import { PolygonLayer, ScatterplotLayer, TextLayer } from '@deck.gl/layers';
 import type { RegionOutline } from '../api/client';
 import { labelPoint } from '../lib/regions';
 import { categoryColour } from '../lib/palettes';
+import type { ImageDisplay } from '../lib/channels';
 import type { ShownImage } from '../lib/landmarks';
 import type { SampleInfo } from '../state/spatial';
 import { imageLayer } from './imageLayer';
@@ -73,9 +74,10 @@ export function spatialLayers(
   info: SampleInfo | null,
   image: ShownImage | null,
   imageOpacity: number,
+  display?: ImageDisplay,
   minPixels = 0.5,
 ) {
-  const under = image ? [imageLayer(image, imageOpacity)] : [];
+  const under = image ? [imageLayer(image, imageOpacity, display)] : [];
   if (data === null || info === null) return under;
   const points = new ScatterplotLayer({
     id: 'points',

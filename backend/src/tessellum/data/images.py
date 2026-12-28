@@ -445,6 +445,29 @@ def tile(
     return lv.read(rows, cols, channels)
 
 
+def channel_tile(
+    image: SampleImage, level: int, col: int, row: int, channel: int
+) -> np.ndarray:
+    """One channel of a tile, for the interface to draw.
+
+    Args:
+        image: The image.
+        level: Level index, 0 the finest.
+        col: Tile column.
+        row: Tile row.
+        channel: Channel index.
+
+    Returns:
+        Array ``(h, w)``, as stored.
+
+    Raises:
+        KeyError: If the level, tile or channel is outside the image.
+    """
+    if not 0 <= channel < len(image.channels):
+        raise KeyError(f"no channel {channel}; there are {len(image.channels)}")
+    return tile(image, level, col, row, slice(channel, channel + 1))[..., 0]
+
+
 def rgb8_tile(image: SampleImage, level: int, col: int, row: int) -> np.ndarray:
     """One tile as 8-bit RGB: colours as they are, or the first channel in grey.
 

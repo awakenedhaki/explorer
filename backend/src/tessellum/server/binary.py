@@ -1,9 +1,9 @@
 """Per-cell arrays as binary HTTP responses.
 
 The body is the array's raw little-endian bytes in C order. ``X-Dtype`` names
-the element type (``float32``, ``int32`` or ``uint32``) and ``X-Shape`` the
-dimensions, comma-separated. Arrays over 1 MB are gzip-compressed when the
-client accepts it.
+the element type (one of ``DTYPES``) and ``X-Shape`` the dimensions,
+comma-separated. Arrays over 1 MB are gzip-compressed when the client accepts it
+and that makes them smaller; so are the smaller tiles of images.
 """
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ from fastapi import Request, Response
 
 MEDIA_TYPE = "application/octet-stream"
 GZIP_MIN_BYTES = 1 << 20
-DTYPES = ("float32", "int32", "uint32")
+DTYPES = ("float32", "int32", "uint32", "uint8", "uint16")
 
 BINARY_RESPONSE: dict[int | str, dict[str, Any]] = {
     200: {
@@ -31,12 +31,17 @@ BINARY_RESPONSE: dict[int | str, dict[str, Any]] = {
 """OpenAPI description shared by every binary route."""
 
 
-def array_response(array: np.ndarray, request: Request | None = None) -> Response:
+def array_response(
+    array: np.ndarray,
+    request: Request | None = None,
+    gzip_min_bytes: int = GZIP_MIN_BYTES,
+) -> Response:
     """Encode an array as a binary response.
 
     Args:
-        array: A ``float32``, ``int32`` or ``uint32`` array.
+        array: An array of one of ``DTYPES``.
         request: The request, to see whether the client accepts gzip.
+        gzip_min_bytes: Arrays up to this size are sent as they are.
 
     Returns:
         The response, with ``X-Dtype``, ``X-Shape`` and, when compressed,
@@ -57,9 +62,11 @@ def array_response(array: np.ndarray, request: Request | None = None) -> Respons
     accepts = request is not None and "gzip" in request.headers.get(
         "accept-encoding", ""
     )
-    if accepts and len(body) > GZIP_MIN_BYTES:
-        body = gzip.compress(body, compresslevel=1)
-        headers["Content-Encoding"] = "gzip"
+    if accepts and len(body) > gzip_min_bytes:
+        smaller = gzip.compress(body, compresslevel=1)
+        if len(smaller) < len(body):
+            body = smaller
+            headers["Content-Encoding"] = "gzip"
     return Response(body, media_type=MEDIA_TYPE, headers=headers)
 
 
