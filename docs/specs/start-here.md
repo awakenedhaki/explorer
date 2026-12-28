@@ -4,12 +4,13 @@ Nov 15, 2026 · @Rodrigo
 
 ## How to use these specs
 
-Each phase tab is a self-contained brief for Claude Code: one entry per step, one branch per step, 41 steps in all. The requirement IDs (such as P1-F7 or WF-F6) refer to the [project and software requirements](https://claude.ai/artifact/DhPMHG6UMekmF1SGqev2gK).
+Each phase tab is a self-contained brief for Claude Code: one entry per step, one branch per step, 49 steps in all. The requirement IDs (such as P1-F7 or WF-F6) refer to the [project and software requirements](https://claude.ai/artifact/DhPMHG6UMekmF1SGqev2gK).
 
 | Tab | Delivers | Steps |
 | --- | --- | --- |
 | Phase 1A | Explorer package, version 0.1.0 | P1-01 to P1-15 |
 | Phase 1B | Analysis workflow in the same package, version 0.2.0 | P1B-01 to P1B-15 |
+| Phase 1C (draft) | Image channels, stain views and landmark files, part of version 1.0.0 | P1C-01 to P1C-08 |
 | Phase 2 | Container image for server and cluster | P2-01 to P2-04 |
 | Phase 3 | Electron desktop wrapper, version 1.0.0 | P3-01 to P3-07 |
 

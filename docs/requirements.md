@@ -4,7 +4,7 @@ Nov 15, 2026 · @Rodrigo
 
 ## Summary and assumptions
 
-The project delivers one Python backend and one web interface for fast exploration of single-cell and spatial transcriptomics data on a laptop, shipped three ways in three phases. Phase 1 has two parts: an explorer first, then a guided analysis workflow. Each phase reuses the code of the one before it, so only Phase 1 contains analysis and interface logic.
+The project delivers one Python backend and one web interface for fast exploration of single-cell and spatial transcriptomics data on a laptop, shipped three ways in three phases. Phase 1 has two parts: an explorer first, then a guided analysis workflow. A third part, Phase 1C for tissue images, is in draft. Each phase reuses the code of the one before it, so only Phase 1 contains analysis and interface logic.
 
 1. **Phase 1A, explorer package.** A Python package that starts a local server and opens the interface in a browser tab, for exploring processed data.
 2. **Phase 1B, analysis workflow.** The same package gains guided steps from quality control to differential expression, each with its own diagnostic, plus sample and region metadata tools.
@@ -15,7 +15,7 @@ The project delivers one Python backend and one web interface for fast explorati
 
 Each phase wraps the same interface and server; the server reads the data on disk and never writes to it.
 
-The work is built by Claude Code in 41 steps, one branch each, merged to `main` in order. The branch plan is at the end.
+The work is built by Claude Code in 49 steps, one branch each, merged to `main` in order. The branch plan is at the end.
 
 Several decisions were not settled in our discussion. The table lists what this document assumes; each is repeated under Open questions.
 
@@ -257,6 +257,50 @@ No registration is needed when regions were drawn on the platform's own image, b
 
 Phase 1B is complete when version 0.2.0 is released on GitHub, every Must requirement has a passing test, S8 to S11 are met or have agreed deviations, and you have run the workflow on one real single-cell dataset and one real tissue microarray and compared the results with your own R analysis.
 
+## Phase 1C software requirements: image channels and stains
+
+Draft (2026-12-27), and part of version 1.0.0 (owner, 2026-12-27). Phase 1C lets the user read the tissue image: fluorescence channels one by one, and brightfield images by stain. It changes how an image is drawn, never a result. The steps are in `docs/specs/phase-1c.md`.
+
+### Functional requirements
+
+| ID | Requirement | Priority |
+| --- | --- | --- |
+| IM-F1 | An image with separate channels is never drawn as if they were red, green and blue | Must |
+| IM-F2 | Every channel of an image is kept, with the values and names it has in the source | Must |
+| IM-F3 | Every image of a sample can be chosen | Must |
+| IM-F4 | Several channels are drawn together, each in its own colour | Must |
+| IM-F5 | Show, hide or solo each channel | Must |
+| IM-F6 | Set each channel's minimum, maximum and gamma, over its histogram, with an automatic range | Must |
+| IM-F7 | Samples share display settings, unless the user chooses otherwise | Should |
+| IM-F8 | Display settings are saved in the session and listed on exported figures | Must |
+| IM-F9 | Any colour for a channel, by hex code or colour wheel | Must |
+| IM-F10 | Preset palettes friendly to colour blindness, one of them the default | Must |
+| IM-F11 | A note when two visible channels have colours that are hard to tell apart | Should |
+| IM-F12 | Separate a brightfield image into its stains, for H&E, H-DAB and others of two or three stains | Must |
+| IM-F13 | View the original, one stain or the residual | Must |
+| IM-F14 | Separated stains are labelled as for viewing, not measuring | Must |
+| IM-F15 | Set a stain's colour, and the background, from a box on the image | Should |
+| IM-F16 | Stain vectors are shown and can be edited and reset | Should |
+| IM-F17 | Channel and stain views work on the image being placed by landmarks | Must |
+| IM-F18 | Each image of a sample can be turned on and off by itself, and at most one is on at a time | Must |
+| IM-F19 | The session keeps which image is on | Should |
+| IM-F20 | Export the landmarks of an image to a file, as JSON or CSV, without folder names | Must |
+| IM-F21 | Open such a file, check that it fits the image and dataset, and show the landmarks before anything is saved | Must |
+| IM-F22 | Open the keypoints file that Xenium Explorer saves | Should |
+
+### Non-functional requirements
+
+| ID | Requirement |
+| --- | --- |
+| IM-N1 | Images are read and written in bands, never whole |
+| IM-N2 | Stores prepared by version 0.2.0 still open |
+| IM-N3 | Changing a colour, range, gamma or stain view for tiles already loaded makes no request, and holds the 30 frames per second of S2 |
+| IM-N4 | Drawn pixels are tested against the same arithmetic in Python |
+
+### Acceptance for Phase 1C
+
+Phase 1C is complete when every Must requirement has a passing test, and you have looked at the three public images named in the spec: Xenium with four stains, H&E and IHC.
+
 ## Phase 2 software requirements: container image
 
 Phase 2 delivers an image that runs the Phase 1 package on a lab server or a cluster node, with the interface viewed from a laptop browser. It adds a server mode to the package and no new analysis or interface features.
@@ -380,7 +424,7 @@ Each step in the branch plan is one branch and one pull request, merged to `main
 
 ## Branch plan
 
-The build is 41 steps: 15 in Phase 1A, 15 in Phase 1B, 4 in Phase 2 and 7 in Phase 3. Steps run in the order listed unless noted, and each ends with a merge to `main`. Steps marked high-risk get the second-opinion review described above.
+The build is 49 steps: 15 in Phase 1A, 15 in Phase 1B, 8 in Phase 1C (draft), 4 in Phase 2 and 7 in Phase 3. Steps run in the order listed unless noted, and each ends with a merge to `main`. Steps marked high-risk get the second-opinion review described above.
 
 ### Phase 1A: explorer package
 
@@ -426,6 +470,21 @@ P1-09 can run in parallel with P1-08 once P1-07 is merged. P1-12 can run in para
 
 P1B-12 and P1B-13 depend only on P1B-01 and P1-09, so they can run in parallel with P1B-04 to P1B-11. P1B-02 needs you to run R; it can be done at any time before P1B-08.
 
+### Phase 1C: image channels and stains (draft)
+
+| Step | Branch | Delivers | Done when |
+| --- | --- | --- | --- |
+| P1C-01 | `p1c/01-four-channels` | Four-channel images no longer drawn in false colour (IM-F1) | A synthetic four-channel image shows its first channel in grey |
+| P1C-02 | `p1c/02-channel-store` (high-risk) | Every channel in the store at its original values; every image can be chosen (IM-F2, F3, N1, N2) | Values equal the source for every channel; version 2 stores still open |
+| P1C-03 | `p1c/03-channel-layer` (high-risk) | Channels combined on the graphics card, from tiles without loss (IM-F4, N3, N4) | Drawn pixels equal the Python reference; S2 holds while a range changes |
+| P1C-04 | `p1c/04-channel-panel` | A switch per image, one on at a time; show, solo, range, gamma, session and figure legend, also while placing landmarks (IM-F5 to F8, F17 to F19) | End-to-end tests pass by mouse and by keyboard |
+| P1C-05 | `p1c/05-channel-colours` | Colour wheel, hex code and palettes (IM-F9 to F11) | Tests pass; you have seen the presets on the public Xenium image |
+| P1C-06 | `p1c/06-stain-views` (high-risk) | Stain and residual views, also while placing landmarks (IM-F12 to F14, F17) | Results equal scikit-image; drawn pixels equal the Python reference |
+| P1C-07 | `p1c/07-stain-picking` | Stain colours from a box, editable vectors, guide page (IM-F15, F16) | Known vectors are recovered within 2 degrees; you have tried the public H&E and IHC images |
+| P1C-08 | `p1c/08-landmark-files` | Export and open landmarks, to share a placement (IM-F20 to F22) | A second run places the image with an identical matrix from the file alone |
+
+These steps can run in parallel with P3-04 to P3-06, and are merged before P3-07.
+
 ### Phase 2: container image
 
 | Step | Branch | Delivers | Done when |
@@ -445,7 +504,7 @@ P1B-12 and P1B-13 depend only on P1B-01 and P1-09, so they can run in parallel w
 | P3-04 | `p3/04-native-integration` | File dialog, drag and drop, recent files, associations, `prepare` from the interface, remote connection (P3-F5 to F8) | End-to-end tests pass |
 | P3-05 | `p3/05-installers` | Installer builds for the three targets in continuous integration (P3-N1, N8) | Unsigned installers pass a smoke test on clean machines |
 | P3-06 | `p3/06-update-notice` | Checksums, first-start instructions, update notice (P3-F10, N2, N5) | A downloaded installer opens by following the instructions; the notice appears for a newer version |
-| P3-07 | `p3/07-desktop-release` | Install guide, version 1.0.0 | Phase 3 acceptance is met |
+| P3-07 | `p3/07-desktop-release` | Install guide, version 1.0.0 | Phase 1C and Phase 3 acceptance are met |
 
 P3-01 can start any time after P1-05, so the bundling decision is known before Phase 3 begins.
 
