@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import datetime as dt
+import math
 import shutil
+import struct
 import uuid
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
@@ -37,6 +39,7 @@ from tessellum.data.images import (
 from tessellum.workflow.run import AnalysisRun, check_name
 
 RESERVED = ("hires", "lowres", "fullres")
+CUT_SHORT = "is cut short. Copy or save it again"
 """Names that tissue images inside datasets have."""
 
 
@@ -82,9 +85,10 @@ def add_image(
 
     The file is read a band at a time and is not changed. Of several depths,
     times or series the first is taken, with all its channels. An image in
-    several files, one per channel, is read whole from any of them. A file is
-    refused when channels would be lost, or when it does not say what its pages
-    are.
+    several files, one per channel, is read whole from any of them. Of a set of
+    files with an image each, the one in this file is taken. A file is refused
+    when channels would be lost, when it does not say what its pages are, or when
+    part of what is read is missing.
 
     Args:
         run: The run.
@@ -190,7 +194,7 @@ def _folder(run: AnalysisRun, name: str) -> Path:
 
 @contextmanager
 def _open_tiff(path: Path) -> Iterator[_Plane]:
-    """Open the first plane of a TIFF's first series, to read lazily."""
+    """Open the first plane of the first image in a TIFF, to read lazily."""
     import tifffile
 
     try:
@@ -198,28 +202,95 @@ def _open_tiff(path: Path) -> Iterator[_Plane]:
     except tifffile.TiffFileError as error:
         raise ValueError(f"{path.name}: not a TIFF file: {error}") from error
     with file:
+        _check_pages(file)
         _check_described(file, path.name)
         if not file.series:
             raise ValueError(f"{path.name}: has no image")
-        series = file.series[0]
-        if any(page is None for page in series.pages):
-            raise ValueError(
-                f"{path.name}: part of this image is in other files, which are "
-                "missing. Keep the files of an image in one folder"
-            )
-        if series.dataoffset is None:
+        # A set of files may hold several images: take the first in this one.
+        k = next((k for k, s in enumerate(file.series) if _is_in(s, file)), 0)
+        series: Any = file.series[k]
+        _check_complete(series, file, path.name)
+        source = series.pages[0].parent
+        if series.dataoffset is None or not _is_in(series, source, whole=True):
             array: Any = zarr.open_array(series.aszarr(level=0), mode="r")
         else:
             # Not compressed, and in one piece: often a single strip, which
             # would otherwise be read whole.
             array = np.memmap(
-                path,
-                dtype=series.dtype.newbyteorder(file.byteorder),
+                source.filehandle.path,
+                dtype=series.dtype.newbyteorder(source.byteorder),
                 mode="r",
                 offset=series.dataoffset,
                 shape=series.shape,
             )
-        yield _Plane(array, series.axes, path.name, _channel_names(file))
+        yield _Plane(array, series.axes, path.name, _channel_names(file, k))
+
+
+def _check_pages(file: Any) -> None:
+    """Refuse a file that ends before the last of its pages is described.
+
+    ``tifffile`` leaves out the pages after that, and only logs it.
+    """
+    path, tiff = Path(file.filehandle.path), file.tiff
+    start, seen = file.pages.first.offset, set()
+    with path.open("rb") as raw:  # tifffile closes the other files of a set
+        while start and start not in seen:
+            seen.add(start)
+            raw.seek(start)
+            count = raw.read(tiff.tagnosize)
+            if len(count) == tiff.tagnosize:
+                tags = struct.unpack(tiff.tagnoformat, count)[0]
+                raw.seek(start + tiff.tagnosize + tags * tiff.tagsize)
+            after = raw.read(tiff.offsetsize)
+            if len(after) < tiff.offsetsize:
+                raise ValueError(f"{path.name}: {CUT_SHORT}")
+            start = struct.unpack(tiff.offsetformat, after)[0]
+
+
+def _is_in(series: Any, file: Any, *, whole: bool = False) -> bool:
+    """Whether any page of an image, or the whole of it, is in a file."""
+    path = file.filehandle.path
+    found = [p is not None and p.parent.filehandle.path == path for p in series.pages]
+    return all(found) if whole else any(found)
+
+
+def _pages_read(series: Any) -> list[Any]:
+    """The pages with the first depth and time of an image, in every channel."""
+    pages = list(series.pages)
+    for k in range(len(series.shape) + 1):
+        if math.prod(series.shape[:k]) == len(pages):
+            first = tuple(ALL if axis in "SC" else 0 for axis in series.axes[:k])
+            numbers = np.arange(len(pages)).reshape(series.shape[:k])[first]
+            return [pages[n] for n in np.ravel(numbers)]
+    return pages
+
+
+def _check_complete(series: Any, file: Any, name: str) -> None:
+    """Refuse an image when part of what is read of it is missing.
+
+    ``tifffile`` fills what is missing with zeros, or with what lies after it.
+    """
+    pages = _pages_read(series)
+    if any(page is None for page in pages):
+        if file.is_ome and "FileName=" in file.ome_metadata:
+            raise ValueError(
+                f"{name}: part of this image is in other files, which are "
+                "missing. Keep the files of an image in one folder"
+            )
+        raise ValueError(
+            f"{name}: is not complete: it describes more channels than it holds"
+        )
+    for other in {id(page.parent): page.parent for page in pages}.values():
+        if other is not file:
+            _check_pages(other)
+    for page in pages:
+        path = Path(page.parent.filehandle.path)
+        ends = np.add(page.dataoffsets, page.databytecounts, dtype=np.int64)
+        end = int(ends.max(initial=0))
+        if len(series.pages) == 1 and series.dataoffset is not None:
+            end = series.dataoffset + series.nbytes  # one page describes them all
+        if end > path.stat().st_size:
+            raise ValueError(f"{path.name}: {CUT_SHORT}")
 
 
 def _check_described(file: Any, name: str) -> None:
@@ -235,12 +306,16 @@ def _check_described(file: Any, name: str) -> None:
         )
 
 
-def _channel_names(file: Any) -> list[str]:
-    """The names of an OME-TIFF's channels; empty when the file has none."""
+def _channel_names(file: Any, k: int) -> list[str]:
+    """The names of the channels of an OME-TIFF's series; empty without any."""
     if not file.is_ome:
         return []
-    pixels = ElementTree.fromstring(file.ome_metadata).find("{*}Image/{*}Pixels")
-    found = [] if pixels is None else pixels.findall("{*}Channel")
+    images = ElementTree.fromstring(file.ome_metadata).findall("{*}Image")
+    if len(images) != len(file.series):  # tifffile leaves out those without data
+        name = file.series[k].name
+        images = [image for image in images if image.get("Name", "") == name]
+        k = 0 if len(images) == 1 else len(images)
+    found = images[k].findall("{*}Pixels/{*}Channel") if k < len(images) else []
     return [channel.get("Name", "") for channel in found]
 
 

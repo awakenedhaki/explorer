@@ -141,7 +141,8 @@ Branch `p1c/02-channel-store`. Depends on P1C-01. Covers IM-F2, IM-F3, IM-N1, IM
 - `limits` is of the coarsest level, like the percentiles and the histogram. Averaging lowers the brightest pixels, so the finest level can hold higher values. On the Xenium example, 11,070 in the source is 9,589 there.
 - Whole numbers that span no more than 16 bits are stored exactly. Other values are within half a step of their channel's scaling, so one extreme pixel still costs the rest of its channel detail. Missing values become the lowest.
 - **Prepare again** in the list of datasets replaces the copy in the workspace. The dataset then has a new id, so that the browser does not show tiles it kept.
-- An image that lacks some of its files is refused. `tifffile` fills them with zeros and only logs it.
+- An image that lacks some of its files is refused, if they hold what is read: every channel of the first depth and time. So is one with fewer planes than it describes, or in a file that is cut short. `tifffile` fills these with zeros, or with what lies after them, and at most logs it.
+- Of a set of files that hold an image each, the image in the named file is added.
 - A file is refused, with what to do, when channels would be lost: pages that are not labelled as channels, depths or times; several channels that are each a colour image; one file of a set that another file describes (`BinaryOnly`). Of depths and times the first is taken.
 - `info` has no new field for the name: `source` is the name.
 - Peak memory while adding a four-channel, 16-bit image of 20,000 by 16,000 pixels (2.4 GiB): 0.40 GiB, of which 0.20 GiB before it started.

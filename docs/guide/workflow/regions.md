@@ -23,11 +23,13 @@ Regions are often drawn on another image of the tissue, such as an H&E slide mad
 the experiment. Under **Other images**, give the full path of its TIFF or OME-TIFF and
 choose **Add**. A copy is kept with the run, with every channel at its original values.
 If the image is in several files, one per stain, as Xenium writes them, keep the files in
-one folder and give the path of any of them. Then say where it lies, in one of two ways.
+one folder and give the path of any of them. If the files hold an image each, the one in
+the file you name is added. Then say where it lies, in one of two ways.
 
 Of an image with several depths or times, the first is kept. A TIFF with several pages of
 one size is refused when it does not say what they are, because they may be stains: save
-it as an OME-TIFF, or save the page you need as a file of its own.
+it as an OME-TIFF, or save the page you need as a file of its own. A file that is cut
+short, or lacks some of its channels, is refused too.
 
 **Place by landmarks.** The image opens beside the spatial view.
 

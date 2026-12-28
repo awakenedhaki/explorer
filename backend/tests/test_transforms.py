@@ -386,31 +386,150 @@ def test_an_added_image_keeps_every_channel(
 def test_an_image_in_one_file_per_channel(run: AnalysisRun, tmp_path: Path) -> None:
     """As Xenium writes its stains: each file describes all of them."""
     planes = (np.arange(4 * 90 * 80) % 5000).reshape(4, 90, 80).astype(np.uint16)
-    files = [f"stain_{k}.ome.tif" for k in range(4)]
-    channels = "".join(f'<Channel ID="Channel:{k}" Name="s{k}"/>' for k in range(4))
-    data = "".join(
-        f'<TiffData FirstC="{k}" PlaneCount="1">'
-        f'<UUID FileName="{file}">urn:uuid:{k}</UUID></TiffData>'
-        for k, file in enumerate(files)
-    )
-    for k, file in enumerate(files):
-        text = (
-            '<OME xmlns="http://www.openmicroscopy.org/Schemas/OME/2016-06" '
-            f'UUID="urn:uuid:{k}"><Image ID="Image:0"><Pixels ID="Pixels:0" '
-            'DimensionOrder="XYZCT" Type="uint16" SizeX="80" SizeY="90" SizeZ="1" '
-            f'SizeC="4" SizeT="1">{channels}{data}</Pixels></Image></OME>'
-        )
-        tifffile.imwrite(
-            tmp_path / file, planes[k], description=text, metadata=None, ome=False
-        )
-    add_image(run, tmp_path / files[2], "stains")
+    files = write_set(tmp_path, planes, axis="C")
+    add_image(run, files[2], "stains")
     image = open_image(run, "stains")
     assert [channel.name for channel in image.channels] == ["s0", "s1", "s2", "s3"]
     kept = image.levels[0].read(slice(None), slice(None))
     assert (kept == planes.transpose(1, 2, 0)).all()
-    (tmp_path / files[0]).unlink()
+    files[0].unlink()
     with pytest.raises(ValueError, match="in one folder"):
-        add_image(run, tmp_path / files[2], "partial")
+        add_image(run, files[2], "partial")
+
+
+def write_set(
+    folder: Path, planes: np.ndarray, axis: str = "", named: bool = True, **options: Any
+) -> list[Path]:
+    """Write one plane per file, each describing them all.
+
+    They are the channels ("C") or depths ("Z") of one image, or an image each.
+    """
+    n, height, width = planes.shape
+    files = [folder / f"part_{k}.ome.tif" for k in range(n)]
+    data = [
+        f'<TiffData First{axis or "C"}="{k if axis else 0}" PlaneCount="1">'
+        f'<UUID FileName="{file.name}">urn:uuid:{k}</UUID></TiffData>'
+        for k, file in enumerate(files)
+    ]
+    channels = [f'<Channel ID="Channel:{k}" Name="s{k}"/>' for k in range(n)]
+    sizes = {"Z": 1, "C": 1, "T": 1} | ({axis: n} if axis else {})
+    parts = (
+        ["".join(channels[: sizes["C"]] + data)]
+        if axis
+        else [c + d for c, d in zip(channels, data, strict=True)]
+    )
+    images = "".join(
+        f'<Image ID="Image:{i}"{f""" Name="image {i}" """ if named else ""}>'
+        f'<Pixels ID="Pixels:{i}" DimensionOrder="XYZCT" Type="{planes.dtype}" '
+        f'SizeX="{width}" SizeY="{height}" SizeZ="{sizes["Z"]}" SizeC="{sizes["C"]}" '
+        f'SizeT="1">{part}</Pixels></Image>'
+        for i, part in enumerate(parts)
+    )
+    for k, file in enumerate(files):
+        text = (
+            '<OME xmlns="http://www.openmicroscopy.org/Schemas/OME/2016-06" '
+            f'UUID="urn:uuid:{k}">{images}</OME>'
+        )
+        # A different length before the pixels of each file.
+        more = {"software": "x" * (1 + 200 * k), "metadata": None, "ome": False}
+        tifffile.imwrite(file, planes[k], description=text, **more, **options)
+    return files
+
+
+@pytest.mark.parametrize("compression", [None, "zlib"])
+@pytest.mark.parametrize("named", [True, False])
+def test_the_image_in_the_chosen_file_is_taken(
+    run: AnalysisRun, tmp_path: Path, compression: str | None, named: bool
+) -> None:
+    planes = np.random.default_rng(0).integers(0, 5000, (2, 90, 80), np.uint16)
+    files = write_set(tmp_path, planes, named=named, compression=compression)
+
+    def check(file: int, channel: str) -> None:
+        name = f"a{len(run_images(run))}"
+        add_image(run, files[file], name)
+        image = open_image(run, name)
+        assert [c.name for c in image.channels] == [channel]
+        kept = image.levels[0].read(slice(None), slice(None))
+        assert (kept[:, :, 0] == planes[file]).all()
+
+    check(0, "s0")
+    check(1, "s1")
+    files[0].unlink()
+    # Without names, which of the images it is cannot be known any more.
+    check(1, "s1" if named else "Channel 1")
+
+
+def test_only_the_files_that_are_read_must_be_there(
+    run: AnalysisRun, tmp_path: Path
+) -> None:
+    planes = np.arange(3 * 90 * 80).reshape(3, 90, 80).astype(np.uint16)
+    files = write_set(tmp_path, planes, axis="Z")
+    files[2].unlink()
+    add_image(run, files[0], "first")
+    kept = open_image(run, "first").levels[0].read(slice(None), slice(None))
+    assert (kept[:, :, 0] == planes[0]).all()
+    files[0].unlink()
+    with pytest.raises(ValueError, match="in one folder"):
+        add_image(run, files[1], "second")
+
+
+def test_an_image_with_missing_planes_is_refused(
+    run: AnalysisRun, tmp_path: Path
+) -> None:
+    channels = "".join(f'<Channel ID="Channel:{k}"/>' for k in range(4))
+    text = (
+        '<OME xmlns="http://www.openmicroscopy.org/Schemas/OME/2016-06">'
+        '<Image ID="Image:0"><Pixels ID="Pixels:0" DimensionOrder="XYZCT" '
+        'Type="uint16" SizeX="80" SizeY="90" SizeZ="1" SizeC="4" SizeT="1">'
+        f"{channels}<TiffData/></Pixels></Image></OME>"
+    )
+    file = tmp_path / "a.ome.tif"
+    with tifffile.TiffWriter(file, ome=False) as tiff:
+        for k in range(3):
+            tiff.write(
+                np.zeros((90, 80), np.uint16),
+                description=text if k == 0 else None,
+                metadata=None,
+                contiguous=False,
+            )
+    with pytest.raises(ValueError, match="more channels than it holds"):
+        add_image(run, file, "a")
+
+
+@pytest.mark.parametrize("compression", [None, "zlib"])
+def test_a_file_that_is_cut_short_is_refused(
+    run: AnalysisRun, tmp_path: Path, compression: str | None
+) -> None:
+    planes = np.random.default_rng(0).integers(0, 5000, (3, 90, 80), np.uint16)
+    files = write_set(tmp_path, planes, axis="C", compression=compression)
+    add_image(run, files[0], "whole")
+    files[1].write_bytes(files[1].read_bytes()[:-1000])
+    with pytest.raises(ValueError, match=f"{files[1].name}: is cut short"):
+        add_image(run, files[0], "cut")
+
+
+@pytest.mark.parametrize("kind", ["imagej", "ome", "tiled", "bigtiff"])
+def test_no_channel_is_lost_wherever_a_file_is_cut(
+    run: AnalysisRun, tmp_path: Path, kind: str
+) -> None:
+    """The later pages may be described after the pixels, and be cut off."""
+    planes = np.random.default_rng(0).integers(1, 5000, (3, 90, 80), np.uint16)
+    options: dict[str, Any] = {
+        "imagej": {"imagej": True},
+        "ome": {"ome": True},
+        "tiled": {"ome": True, "tile": (32, 32)},
+        "bigtiff": {"ome": True, "bigtiff": True},
+    }[kind]
+    file = tmp_path / "a.tif"
+    axes = {"axes": "CYX"}
+    tifffile.imwrite(file, planes, photometric="minisblack", metadata=axes, **options)
+    add_image(run, file, "whole")
+    whole = file.read_bytes()
+    for left in (0.99, 0.95, 0.7, 0.4, 0.1):
+        file.write_bytes(whole[: int(left * len(whole))])
+        with pytest.raises(ValueError, match=r"cut short|does not say|not a TIFF"):
+            add_image(run, file, "cut")
+    assert [image.name for image in run_images(run)] == ["whole"]
 
 
 def test_images_that_would_lose_channels_are_refused(
