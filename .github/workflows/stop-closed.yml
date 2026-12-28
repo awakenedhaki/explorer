@@ -1,0 +1,22 @@
+# Stops the tests of a pull request that was merged or closed, so that they do not
+# hold the few Macs GitHub has while the tests of main wait for one.
+name: stop closed
+
+on:
+  pull_request:
+    types: [closed]
+
+permissions: {}
+
+# The group of the pull request's run of test.yml. Joining it cancels that run.
+# github.ref cannot be used: after a merge it is the branch merged into.
+concurrency:
+  group: test-refs/pull/${{ github.event.pull_request.number }}/merge
+  cancel-in-progress: true
+
+jobs:
+  stop:
+    name: stop the tests of a closed pull request
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Stopped any tests still running for this pull request."
