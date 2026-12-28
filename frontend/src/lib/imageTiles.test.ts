@@ -26,6 +26,9 @@ const scaled: ImageInfo = {
     [0, 2, -1],
     [0, 0, 1],
   ],
+  kind: 'colour',
+  channels: [],
+  scaling: null,
   cutoffs: null,
 };
 

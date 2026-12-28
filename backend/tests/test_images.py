@@ -12,7 +12,22 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from tessellum.data.dataset import open_dataset
-from tessellum.data.images import COARSEST, TILE, cutoffs_for, halve, tile, to_rgb8
+from tessellum.data.images import (
+    COARSEST,
+    TILE,
+    Kind,
+    SampleImage,
+    describe_channels,
+    halve,
+    name_channels,
+    pyramid,
+    region_reader,
+    rgb8_tile,
+    scaling_for,
+    tile,
+    to_source,
+    to_stored,
+)
 from tessellum.data.store import default_output, write_store
 from tessellum.server.app import create_app
 
@@ -114,21 +129,68 @@ def test_scale_factor_places_an_image_without_an_explicit_affine(
         assert ds.image("s2") is None  # no scale factor and no affine: not placed
 
 
-def test_more_than_8_bits_rescale_between_percentiles() -> None:
+def image_of(pixels: np.ndarray, kind: Kind) -> SampleImage:
+    """An image with one level."""
+    scaling = scaling_for(pixels.dtype, [pixels], kind)
+    stored = to_stored(pixels, scaling)
+    names = name_channels([""] * pixels.shape[2], kind)
+    channels = describe_channels(stored, names, scaling)
+    levels = pyramid(*pixels.shape[:2], region_reader(stored))
+    return SampleImage(levels, np.eye(3), "x", channels, kind, scaling)
+
+
+def test_more_than_8_bits_are_drawn_between_percentiles() -> None:
     rng = np.random.default_rng(0)
-    grey = rng.integers(0, 4000, (40, 30)).astype(np.uint16)
-    cutoffs = cutoffs_for(grey)
-    assert cutoffs == pytest.approx(np.percentile(grey, [0.5, 99.5]).tolist())
-    rgb = to_rgb8(grey, cutoffs)
-    assert rgb.shape == (40, 30, 3) and rgb.dtype == np.uint8
-    low, high = cutoffs
-    expected = np.clip(np.rint((grey - low) / (high - low) * 255), 0, 255)
-    np.testing.assert_array_equal(rgb[:, :, 1], expected)
-    floats = rng.random((5, 5, 3)).astype(np.float32)
-    assert cutoffs_for(floats) is None
+    deep = rng.integers(0, 4000, (40, 30, 2)).astype(np.uint16)
+    drawn = rgb8_tile(image_of(deep, "channels"), 0, 0, 0)
+    assert drawn.shape == (40, 30, 3) and drawn.dtype == np.uint8
+    first = deep[..., 0]
+    low, high = np.percentile(first, [0.5, 99.5])
+    expected = np.clip(np.rint((first - low) / (high - low) * 255), 0, 255)
+    np.testing.assert_array_equal(drawn[:, :, 1], expected)
+    fractions = (rng.random((5, 5, 3)) * 0.5).astype(np.float32)
     np.testing.assert_array_equal(
-        to_rgb8(floats, None), np.rint(floats * 255).astype(np.uint8)
+        rgb8_tile(image_of(fractions, "colour"), 0, 0, 0),
+        np.rint(fractions * 255).astype(np.uint8),
     )
+
+
+@pytest.mark.parametrize("dtype", ["uint8", ">u2", "int16", "uint32", "float32"])
+def test_stored_values_lead_back_to_the_source(dtype: str) -> None:
+    rng = np.random.default_rng(0)
+    pixels = (rng.random((50, 40, 4)) * 30000).astype(dtype)
+    if dtype == "int16":
+        pixels -= 9000
+    scaling = scaling_for(pixels.dtype, [pixels[:20], pixels[20:]], "channels")
+    stored = to_stored(pixels, scaling)
+    assert stored.dtype in (np.uint8, np.uint16) and stored.dtype.isnative
+    off = np.abs(to_source(stored, scaling) - pixels.astype(np.float64)).max()
+    if dtype == "float32":
+        assert scaling is not None and off <= scaling[0] * 0.501
+    else:
+        assert off == 0
+
+
+def test_missing_and_constant_values_can_be_stored() -> None:
+    pixels = np.array([[[np.nan], [2.0], [np.inf], [5.0]]], np.float32)
+    scaling = scaling_for(pixels.dtype, [pixels], "channels")
+    back = to_source(to_stored(pixels, scaling), scaling)
+    np.testing.assert_allclose(back.ravel(), [2, 2, 5, 5])
+    for flat in (np.full((3, 3, 1), 7.5), np.full((3, 3, 1), np.nan)):
+        scaling = scaling_for(flat.dtype, [flat], "channels")
+        [channel] = describe_channels(to_stored(flat, scaling), ["a"], scaling)
+        assert channel.limits in ((7.5, 7.5), (0, 0))
+
+
+def test_every_channel_has_a_name_of_its_own() -> None:
+    names = ["DAPI", "", "1", " DAPI ", "18S"]
+    assert name_channels(names, "channels") == [
+        "DAPI",
+        "Channel 2",
+        "Channel 3",
+        "DAPI (2)",
+        "18S",
+    ]
 
 
 def test_routes(path: Path, spots: ad.AnnData) -> None:
@@ -265,13 +327,18 @@ def test_spatialdata_channels_are_not_drawn_as_colours(
     with open_dataset(tmp_path / "sd.zarr") as ds:
         got = ds.image("spots")
         assert got is not None
-        drawn = tile(got, 0, 0, 0)
+        assert got.kind == ("colour" if colour else "channels")
+        kept = tile(got, 0, 0, 0)
+        drawn = rgb8_tile(got, 0, 0, 0)
+        channels = got.channels
     if colour:
         np.testing.assert_array_equal(drawn, np.moveaxis(pixels[:3], 0, -1))
     else:
-        first = pixels[0]
-        expected = to_rgb8(first, cutoffs_for(first))
-        np.testing.assert_array_equal(drawn, expected)
+        np.testing.assert_array_equal(kept, np.moveaxis(pixels, 0, -1))
+        assert (drawn[..., 0] == drawn[..., 1]).all()
+        assert (drawn[..., 0] == drawn[..., 2]).all()
+        expected = names or [f"Channel {k + 1}" for k in range(n)]
+        assert [channel.name for channel in channels] == expected
 
 
 def test_scanpy_images_lose_only_their_transparency(
@@ -286,3 +353,86 @@ def test_scanpy_images_lose_only_their_transparency(
         image = ds.image("s1")
         assert image is not None
         np.testing.assert_array_equal(tile(image, 0, 0, 0), source[:TILE, :TILE])
+
+
+@pytest.mark.parametrize("dtype", [np.uint8, np.uint16, np.float32])
+@pytest.mark.parametrize("n", [1, 3, 4, 6])
+def test_a_store_keeps_every_channel(tmp_path: Path, n: int, dtype: Any) -> None:
+    from spatialdata.models import Image2DModel
+
+    rng = np.random.default_rng(2)
+    pixels = (rng.random((n, 1100, 700)) * 200).astype(dtype)
+    names = [f"stain {k}" for k in range(n)]
+    image = Image2DModel.parse(pixels, dims=("c", "y", "x"), c_coords=names)
+    write_spatialdata(tmp_path / "sd.zarr", {"spots_hires_image": image})
+    with open_dataset(tmp_path / "sd.zarr") as reader:
+        out = write_store(reader, tmp_path / "out.tessellum.zarr")
+        before = reader.image("spots")
+    with open_dataset(out) as ds:
+        got = ds.image("spots")
+        assert got is not None and before is not None
+        assert got.channels == before.channels and got.scaling == before.scaling
+        assert [c.name for c in got.channels] == names
+        everything = (slice(None), slice(None))
+        source = np.moveaxis(pixels, 0, -1)
+        values = to_source(got.levels[0].read(*everything), got.scaling)
+        step = 0 if got.scaling is None else got.scaling[0]
+        assert np.abs(values - source.astype(float)).max() <= step * 0.501
+        one = tile(got, 0, 1, 2, slice(n - 1, n))
+        np.testing.assert_array_equal(one, tile(got, 0, 1, 2)[..., -1:])
+        finest = got.levels[0].read(*everything)
+        np.testing.assert_array_equal(got.levels[1].read(*everything), halve(finest))
+        coarsest = to_source(got.levels[-1].read(*everything), got.scaling)
+        for k, channel in enumerate(got.channels):
+            found = coarsest[..., k]
+            assert channel.limits == (found.min(), found.max())
+            assert channel.auto == pytest.approx(np.percentile(found, [0.5, 99.5]))
+            assert channel.histogram == np.histogram(found, 256)[0].tolist()
+        info = TestClient(create_app(ds, "t")).get(
+            "/api/images/spots/info", headers=AUTH
+        )
+        assert info.json()["kind"] == "channels"
+        assert [c["name"] for c in info.json()["channels"]] == names
+
+
+@pytest.mark.parametrize("cutoffs", [None, [10.0, 900.0]])
+def test_a_store_of_version_2_still_opens(
+    store: Path, tmp_path: Path, spots: ad.AnnData, cutoffs: list[float] | None
+) -> None:
+    """Such a store has 8-bit RGB, one image per sample, and no channels."""
+    import shutil
+
+    import zarr
+
+    old = tmp_path / "old.tessellum.zarr"
+    shutil.copytree(store, old)
+    root: Any = zarr.open_group(old, mode="a")
+    manifest = json.loads((old / "manifest.json").read_text())
+    manifest["schema_version"] = 2
+    kept = {
+        image["key"]: [
+            root[f"{image['key']}/{k}"][:] for k in range(len(image["levels"]))
+        ]
+        for entry in manifest["samples"]
+        for image in entry["images"]
+    }
+    del root["images"]
+    for entry in manifest["samples"]:
+        [image] = entry.pop("images")
+        for k, pixels in enumerate(kept[image["key"]]):
+            root.create_array(
+                f"images/{entry['key']}/{k}", data=pixels, chunks=(TILE, TILE, 3)
+            )
+        entry["image"] = {
+            key: image[key] for key in ("source", "levels", "scales", "to_sample")
+        } | {"cutoffs": cutoffs}
+    (old / "manifest.json").write_text(json.dumps(manifest))
+    with open_dataset(old) as ds:
+        image = ds.image("s2")
+        assert image is not None and image.kind == "colour"
+        assert image.cutoffs == cutoffs
+        assert [channel.name for channel in image.channels] == ["Red", "Green", "Blue"]
+        source = spots.uns["spatial"]["s2"]["images"]["hires"]
+        np.testing.assert_array_equal(
+            rgb8_tile(image, 0, 1, 0), source[:TILE, TILE : 2 * TILE]
+        )

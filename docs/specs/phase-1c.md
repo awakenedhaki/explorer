@@ -134,6 +134,18 @@ Branch `p1c/02-channel-store`. Depends on P1C-01. Covers IM-F2, IM-F3, IM-N1, IM
 
 **Done when.** The values served equal those of the source for every channel, and version 2 stores still open.
 
+**As built.**
+
+- Split in two, because it passed 600 lines. This branch keeps the channels. `p1c/02b-image-choice` adds `Dataset.images(sample)` and the list of images (IM-F3). The manifest already holds a list of images per sample, so that the store's version does not change again.
+- The red, green and blue of a colour image share a chunk, because they are always read together.
+- `limits` is of the coarsest level, like the percentiles and the histogram. Averaging lowers the brightest pixels, so the finest level can hold higher values. On the Xenium example, 11,070 in the source is 9,589 there.
+- Whole numbers that span no more than 16 bits are stored exactly. Other values are within half a step of the scaling. Missing values become the lowest.
+- An image that lacks some of its files is refused. `tifffile` fills them with zeros and only logs it.
+- `info` has no new field for the name: `source` is the name.
+- Peak memory while adding a four-channel, 16-bit image of 20,000 by 16,000 pixels (2.4 GiB): 0.40 GiB, of which 0.20 GiB before it started.
+- Checked on the Xenium example output of 10x Genomics (`Xenium_Prime_MultiCellSeg_Mouse_Ileum_tiny`, 11.9 MB, SHA-256 in `benchmarks/public_images.json`): all four channels equal the source.
+- To settle in P1C-04: in an image that is nearly all empty, such as that example, the 99.5th percentile is 2 of 9,589, so the automatic range is far too narrow.
+
 ### P1C-03 Drawing channels on the graphics card (high-risk)
 
 Branch `p1c/03-channel-layer`. Depends on P1C-02. Covers IM-F4, IM-N3, IM-N4.

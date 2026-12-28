@@ -10,6 +10,15 @@ All notable changes to this project are recorded here. The format follows
 
 - A choice of distance for the neighbour graph, and so for UMAP and clustering:
   Euclidean, cosine, correlation or Manhattan. Purity is measured by the same one.
+- Prepared stores and added images keep every channel of an image, at its original
+  values and with its name. The interface still shows the first; controls for the
+  others follow. An image in one file per stain, as Xenium writes them, is read whole
+  from any of its files, and refused when some are missing.
+
+### Changed
+
+- Prepared stores have a new format, version 3, which 0.2.0 cannot open. Stores from
+  0.2.0 still open; prepare the dataset again to keep all channels of its images.
 
 ### Fixed
 

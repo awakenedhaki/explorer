@@ -31,11 +31,16 @@ from tessellum.data.dataset import (
     make_lod_order,
 )
 from tessellum.data.images import (
+    ALL,
+    Kind,
     SampleImage,
-    cutoffs_for,
-    in_memory_pyramid,
+    describe_channels,
+    name_channels,
+    pyramid,
+    region_reader,
+    scaling_for,
     scanpy_affine,
-    to_rgb8,
+    to_stored,
 )
 
 logger = logging.getLogger(__name__)
@@ -368,9 +373,18 @@ class AnnDataReader:
                 return None
             index_affine = np.array([[scale, 0.0, 0.0], [0.0, scale, 0.0]])
         pixels = np.asarray(library["images"][name][()])
-        cutoffs = cutoffs_for(pixels)
-        levels = in_memory_pyramid(to_rgb8(pixels, cutoffs))
-        return SampleImage(levels, scanpy_affine(index_affine), cutoffs, name)
+        if pixels.ndim == 2:
+            pixels = pixels[:, :, None]
+        kind: Kind = "colour" if pixels.shape[2] in (3, 4) else "channels"
+        pixels = pixels[:, :, : 3 if kind == "colour" else 1]
+        scaling = scaling_for(pixels.dtype, [pixels], kind)
+        stored = to_stored(pixels, scaling)
+        height, width = stored.shape[:2]
+        levels = pyramid(height, width, region_reader(stored))
+        names = name_channels([""], kind)
+        channels = describe_channels(levels[-1].read(ALL, ALL), names, scaling)
+        affine = scanpy_affine(index_affine)
+        return SampleImage(levels, affine, name, channels, kind, scaling)
 
     def _library(self, sample: str) -> Node | None:
         """The ``uns["spatial"]`` entry for a sample, if there is one."""

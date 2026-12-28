@@ -14,7 +14,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from tessellum.data.dataset import open_dataset
-from tessellum.data.images import to_rgb8
+from tessellum.data.images import halve, rgb8_tile, to_source
 from tessellum.server.app import create_app
 from tessellum.workflow import api
 from tessellum.workflow import transforms as tf
@@ -306,12 +306,8 @@ def test_planes_first_ome_and_more_bits(run: AnalysisRun, tmp_path: Path) -> Non
         tmp_path / "b.ome.tif", stack, photometric="minisblack", metadata=planes
     )
     add_image(run, tmp_path / "b.ome.tif", "b")
-    grey = open_image(run, "b").levels[0].read(slice(None), slice(None))
-    [_, info] = run_images(run)
-    assert info.cutoffs is not None and (grey[..., 0] == grey[..., 1]).all()
-    low, high = info.cutoffs
-    expected = np.clip((deep - low) / (high - low) * 255, 0, 255)
-    assert np.abs(grey[..., 0] - expected).max() <= 0.51
+    both = open_image(run, "b").levels[0].read(slice(None), slice(None))
+    assert both.dtype == np.uint16 and (both == stack.transpose(1, 2, 0)).all()
 
 
 @pytest.mark.parametrize(
@@ -342,13 +338,90 @@ def test_channels_are_not_drawn_as_colours(
     file = tmp_path / "c.ome.tif"
     tifffile.imwrite(file, planes, photometric="minisblack", metadata=about)
     add_image(run, file, "c")
-    drawn = open_image(run, "c").levels[0].read(slice(None), slice(None))
+    image = open_image(run, "c")
+    kept = image.levels[0].read(slice(None), slice(None))
+    assert (kept == planes.transpose(1, 2, 0)).all()
+    assert image.kind == ("colour" if colour else "channels")
+    drawn = rgb8_tile(image, 0, 0, 0)
     if colour:
-        assert (drawn == planes.transpose(1, 2, 0)).all()
+        assert (drawn == kept[:256]).all()
     else:
-        [info] = run_images(run)
-        assert (drawn == to_rgb8(planes[0], info.cutoffs)).all()
+        assert (drawn[..., 0] == drawn[..., 1]).all()
         assert (drawn[..., 0] == drawn[..., 2]).all()
+        expected = names or [f"Channel {k + 1}" for k in range(n)]
+        assert [channel.name for channel in image.channels] == expected
+
+
+@pytest.mark.parametrize("dtype", [np.uint8, np.uint16, np.float32])
+@pytest.mark.parametrize("n", [1, 3, 4, 6])
+def test_an_added_image_keeps_every_channel(
+    run: AnalysisRun, tmp_path: Path, n: int, dtype: Any
+) -> None:
+    rng = np.random.default_rng(3)
+    planes = (rng.random((n, 1100, 1030)) * 200).astype(dtype)
+    about = {"axes": "CYX", "Channel": {"Name": [f"stain {k}" for k in range(n)]}}
+    file = tmp_path / "c.ome.tif"
+    tifffile.imwrite(file, planes, photometric="minisblack", metadata=about)
+    info = add_image(run, file, "c")
+    image = open_image(run, "c")
+    levels = [lv.read(slice(None), slice(None)) for lv in image.levels]
+    step = 0 if image.scaling is None else image.scaling[0]
+    values = to_source(levels[0], image.scaling)
+    assert np.abs(values - planes.transpose(1, 2, 0)).max() <= step * 0.501
+    assert (levels[1] == halve(levels[0])).all()
+    assert run_images(run) == [info]
+    assert len(info.channels) == n
+    coarsest = to_source(levels[-1], image.scaling)
+    for k, channel in enumerate(info.channels):
+        found = coarsest[..., k]
+        assert channel.histogram == np.histogram(found, 256)[0].tolist()
+        assert channel.auto == pytest.approx(np.percentile(found, [0.5, 99.5]))
+
+
+def test_an_image_in_one_file_per_channel(run: AnalysisRun, tmp_path: Path) -> None:
+    """As Xenium writes its stains: each file describes all of them."""
+    planes = (np.arange(4 * 90 * 80) % 5000).reshape(4, 90, 80).astype(np.uint16)
+    files = [f"stain_{k}.ome.tif" for k in range(4)]
+    channels = "".join(f'<Channel ID="Channel:{k}" Name="s{k}"/>' for k in range(4))
+    data = "".join(
+        f'<TiffData FirstC="{k}" PlaneCount="1">'
+        f'<UUID FileName="{file}">urn:uuid:{k}</UUID></TiffData>'
+        for k, file in enumerate(files)
+    )
+    for k, file in enumerate(files):
+        text = (
+            '<OME xmlns="http://www.openmicroscopy.org/Schemas/OME/2016-06" '
+            f'UUID="urn:uuid:{k}"><Image ID="Image:0"><Pixels ID="Pixels:0" '
+            'DimensionOrder="XYZCT" Type="uint16" SizeX="80" SizeY="90" SizeZ="1" '
+            f'SizeC="4" SizeT="1">{channels}{data}</Pixels></Image></OME>'
+        )
+        tifffile.imwrite(
+            tmp_path / file, planes[k], description=text, metadata=None, ome=False
+        )
+    add_image(run, tmp_path / files[2], "stains")
+    image = open_image(run, "stains")
+    assert [channel.name for channel in image.channels] == ["s0", "s1", "s2", "s3"]
+    kept = image.levels[0].read(slice(None), slice(None))
+    assert (kept == planes.transpose(1, 2, 0)).all()
+    (tmp_path / files[0]).unlink()
+    with pytest.raises(ValueError, match="in one folder"):
+        add_image(run, tmp_path / files[2], "partial")
+
+
+def test_an_image_added_by_version_020_still_opens(
+    run: AnalysisRun, tmp_path: Path
+) -> None:
+    tifffile.imwrite(tmp_path / "he.tif", picture(300, 200), photometric="rgb")
+    add_image(run, tmp_path / "he.tif", "he")
+    file = run.path / "images" / "he" / "image.json"
+    about = json.loads(file.read_text("utf-8"))
+    for key in ("kind", "channels", "scaling"):
+        del about[key]
+    file.write_text(json.dumps(about | {"cutoffs": [3.0, 900.0]}), "utf-8")
+    [info] = run_images(run)
+    assert info.kind == "colour" and info.cutoffs == [3.0, 900.0]
+    assert [channel.name for channel in info.channels] == ["Red", "Green", "Blue"]
+    assert (rgb8_tile(open_image(run, "he"), 0, 0, 0) == picture(256, 200)).all()
 
 
 def test_a_jpeg_slide_keeps_its_colours_and_loses_its_transparency(
