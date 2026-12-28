@@ -80,9 +80,11 @@ def add_image(
 ) -> RunImage:
     """Copy a TIFF or OME-TIFF into a run, as a pyramid.
 
-    The file is read a band at a time and is not changed. Of an image with
-    several planes or series the first is taken, with all its channels. An image
-    in several files, one per channel, is read whole from any of them.
+    The file is read a band at a time and is not changed. Of several depths,
+    times or series the first is taken, with all its channels. An image in
+    several files, one per channel, is read whole from any of them. A file is
+    refused when channels would be lost, or when it does not say what its pages
+    are.
 
     Args:
         run: The run.
@@ -196,6 +198,7 @@ def _open_tiff(path: Path) -> Iterator[_Plane]:
     except tifffile.TiffFileError as error:
         raise ValueError(f"{path.name}: not a TIFF file: {error}") from error
     with file:
+        _check_described(file, path.name)
         if not file.series:
             raise ValueError(f"{path.name}: has no image")
         series = file.series[0]
@@ -219,6 +222,19 @@ def _open_tiff(path: Path) -> Iterator[_Plane]:
         yield _Plane(array, series.axes, path.name, _channel_names(file))
 
 
+def _check_described(file: Any, name: str) -> None:
+    """Refuse one file of an OME image that another file describes."""
+    if not file.is_ome:
+        return
+    part = ElementTree.fromstring(file.ome_metadata).find("{*}BinaryOnly")
+    if part is not None:
+        raise ValueError(
+            f"{name}: one part of an image that is described in "
+            f"{part.get('MetadataFile', 'another file')}. Add that file if it is a "
+            "TIFF; if not, save the whole image as one OME-TIFF"
+        )
+
+
 def _channel_names(file: Any) -> list[str]:
     """The names of an OME-TIFF's channels; empty when the file has none."""
     if not file.is_ome:
@@ -226,6 +242,23 @@ def _channel_names(file: Any) -> list[str]:
     pixels = ElementTree.fromstring(file.ome_metadata).find("{*}Image/{*}Pixels")
     found = [] if pixels is None else pixels.findall("{*}Channel")
     return [channel.get("Name", "") for channel in found]
+
+
+def _check_axes(sizes: dict[str, int], channel: str | None, name: str) -> None:
+    """Refuse an image with more than its channels, depths and times."""
+    others = {a: n for a, n in sizes.items() if n > 1 and a not in ("Y", "X", "Z", "T")}
+    others.pop(channel or "", None)
+    if "C" in others:
+        raise ValueError(
+            f"{name}: has {others['C']} channels that are colour images themselves, "
+            "and only one could be kept. Save each as a file of its own"
+        )
+    if others:
+        raise ValueError(
+            f"{name}: has {max(others.values())} pages, and does not say whether they "
+            "are channels, depths or times. Save it as an OME-TIFF, which says so, or "
+            "save the page you need as a file of its own"
+        )
 
 
 class _Plane:
@@ -238,6 +271,7 @@ class _Plane:
         # The samples of one pixel are its colour, and a fourth its transparency.
         # Planes of their own may be stains instead.
         self._channel = next((a for a in "SC" if a in axes), None)
+        _check_axes(dict(zip(axes, array.shape, strict=True)), self._channel, name)
         n = 1 if self._channel is None else array.shape[axes.index(self._channel)]
         names = channels if len(channels) == n else [""] * n
         samples = self._channel == "S" and n in (3, 4)
