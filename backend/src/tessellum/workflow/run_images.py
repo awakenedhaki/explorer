@@ -1,4 +1,4 @@
-"""Images added to a run: TIFF files copied as pyramids of 8-bit tiles."""
+"""Images added to a run: TIFF files copied as pyramids of tiles."""
 
 from __future__ import annotations
 
@@ -16,23 +16,25 @@ import zarr
 from pydantic import BaseModel
 
 from tessellum.data.images import (
-    COARSEST,
-    TILE,
+    ALL,
+    SHARD,
+    Channel,
     ImageLevel,
+    Kind,
     SampleImage,
-    cutoffs_for,
+    Scaling,
+    bands,
+    create_level,
+    describe_channels,
     halve,
     is_colour,
+    level_sizes,
+    name_channels,
     region_reader,
-    to_rgb8,
+    scaling_for,
+    to_stored,
 )
 from tessellum.workflow.run import AnalysisRun, check_name
-
-SHARD = 4 * TILE
-"""Tiles are stored in files of 4 x 4; an image is read in bands as high."""
-
-SAMPLE_STEPS = 512
-"""Rows and columns looked at to choose how values become 8 bits."""
 
 RESERVED = ("hires", "lowres", "fullres")
 """Names that tissue images inside datasets have."""
@@ -48,8 +50,13 @@ class RunImage(BaseModel, frozen=True):
         source_modified: When that file was last changed, UTC.
         levels: Height and width of each level, finest first; each is half
             the one before.
-        cutoffs: Values mapped to 0 and 255, when the file has more bits.
         added: When it was added, UTC.
+        kind: Whether its channels are red, green and blue.
+        channels: Its channels.
+        scaling: Scale and offset from stored to source values; None when they
+            are equal.
+        cutoffs: Values that version 0.2.0 mapped to 0 and 255, when the file
+            had more bits. None when the values were kept.
     """
 
     name: str
@@ -57,8 +64,12 @@ class RunImage(BaseModel, frozen=True):
     source_bytes: int
     source_modified: dt.datetime
     levels: list[tuple[int, int]]
-    cutoffs: list[float] | None
     added: dt.datetime
+    # Version 0.2.0 kept images as 8-bit RGB, without these.
+    kind: Kind = "colour"
+    channels: list[Channel] = []
+    scaling: Scaling | None = None
+    cutoffs: list[float] | None = None
 
 
 def add_image(
@@ -70,8 +81,8 @@ def add_image(
     """Copy a TIFF or OME-TIFF into a run, as a pyramid.
 
     The file is read a band at a time and is not changed. Of an image with
-    several planes or series the first is taken. Of one whose channels are not
-    colours, such as stains, the first is shown in grey.
+    several planes or series the first is taken, with all its channels. An image
+    in several files, one per channel, is read whole from any of them.
 
     Args:
         run: The run.
@@ -100,16 +111,18 @@ def add_image(
     folder = final.with_name(f".{name}.tmp-{uuid.uuid4().hex[:8]}")
     try:
         with _open_tiff(path) as pixels:
-            levels, cutoffs = _write(folder, pixels, progress)
-        info = RunImage(
-            name=name,
-            source=str(path.resolve()),
-            source_bytes=stat.st_size,
-            source_modified=dt.datetime.fromtimestamp(stat.st_mtime, dt.UTC),
-            levels=levels,
-            cutoffs=cutoffs,
-            added=dt.datetime.now(dt.UTC),
-        )
+            levels, channels, scaling = _write(folder, pixels, progress)
+            info = RunImage(
+                name=name,
+                source=str(path.resolve()),
+                source_bytes=stat.st_size,
+                source_modified=dt.datetime.fromtimestamp(stat.st_mtime, dt.UTC),
+                levels=levels,
+                added=dt.datetime.now(dt.UTC),
+                kind=pixels.kind,
+                channels=channels,
+                scaling=scaling,
+            )
         text = info.model_dump_json(indent=2) + "\n"
         (folder / "image.json").write_text(text, "utf-8")
         folder.rename(final)
@@ -128,7 +141,7 @@ def run_images(run: AnalysisRun) -> list[RunImage]:
         Their descriptions.
     """
     files = sorted((run.path / "images").glob("[!.]*/image.json"))
-    return [RunImage.model_validate_json(file.read_text("utf-8")) for file in files]
+    return [_describe(file.parent) for file in files]
 
 
 def open_image(run: AnalysisRun, name: str) -> SampleImage:
@@ -148,13 +161,25 @@ def open_image(run: AnalysisRun, name: str) -> SampleImage:
     folder = _folder(run, name)
     if not folder.is_dir():
         raise KeyError(f"run {run.name!r} has no image {name!r}")
-    info = RunImage.model_validate_json((folder / "image.json").read_text("utf-8"))
+    info = _describe(folder)
     root: Any = zarr.open_group(folder, mode="r")
     levels = [
         ImageLevel(height, width, region_reader(root[str(k)]), (2.0**k, 2.0**k))
         for k, (height, width) in enumerate(info.levels)
     ]
-    return SampleImage(levels, np.eye(3), info.cutoffs, name)
+    return SampleImage(
+        levels, np.eye(3), name, info.channels, info.kind, info.scaling, info.cutoffs
+    )
+
+
+def _describe(folder: Path) -> RunImage:
+    info = RunImage.model_validate_json((folder / "image.json").read_text("utf-8"))
+    if info.channels:
+        return info
+    root: Any = zarr.open_group(folder, mode="r")
+    coarsest = np.asarray(root[str(len(info.levels) - 1)][:])
+    channels = describe_channels(coarsest, name_channels([], "colour"), None)
+    return info.model_copy(update={"channels": channels})
 
 
 def _folder(run: AnalysisRun, name: str) -> Path:
@@ -174,6 +199,11 @@ def _open_tiff(path: Path) -> Iterator[_Plane]:
         if not file.series:
             raise ValueError(f"{path.name}: has no image")
         series = file.series[0]
+        if any(page is None for page in series.pages):
+            raise ValueError(
+                f"{path.name}: part of this image is in other files, which are "
+                "missing. Keep the files of an image in one folder"
+            )
         if series.dataoffset is None:
             array: Any = zarr.open_array(series.aszarr(level=0), mode="r")
         else:
@@ -199,7 +229,7 @@ def _channel_names(file: Any) -> list[str]:
 
 
 class _Plane:
-    """Rows and columns of an image whose other axes may come in any order."""
+    """Rows, columns and channels of an image whose axes may come in any order."""
 
     def __init__(self, array: Any, axes: str, name: str, channels: list[str]):
         if "Y" not in axes or "X" not in axes:
@@ -207,66 +237,59 @@ class _Plane:
         self._array, self._axes = array, axes
         # The samples of one pixel are its colour, and a fourth its transparency.
         # Planes of their own may be stains instead.
-        axis = next((a for a in "SC" if a in axes), None)
-        n = 1 if axis is None else array.shape[axes.index(axis)]
+        self._channel = next((a for a in "SC" if a in axes), None)
+        n = 1 if self._channel is None else array.shape[axes.index(self._channel)]
         names = channels if len(channels) == n else [""] * n
-        colour = n in (3, 4) if axis == "S" else is_colour(names, array.dtype)
-        self._colours = axis if colour else None
+        samples = self._channel == "S" and n in (3, 4)
+        self.kind: Kind = (
+            "colour" if samples or is_colour(names, array.dtype) else "channels"
+        )
+        self.names = name_channels(names, self.kind)
+        self.dtype = array.dtype
         self.height = int(array.shape[axes.index("Y")])
         self.width = int(array.shape[axes.index("X")])
 
-    def read(self, rows: slice, cols: slice) -> np.ndarray:
-        at = {"Y": rows, "X": cols, self._colours: slice(3)}
+    def read(self, rows: slice, cols: slice, channels: slice) -> np.ndarray:
+        at = {"Y": rows, "X": cols, self._channel: channels}
         found = np.asarray(self._array[tuple(at.get(a, 0) for a in self._axes)])
         left = [a for a in self._axes if a in at]
-        order = [left.index(a) for a in ("Y", "X", self._colours) if a in left]
-        return found.transpose(order)
+        order = [left.index(a) for a in ("Y", "X", self._channel) if a in left]
+        found = found.transpose(order)
+        return found if found.ndim == 3 else found[:, :, None]
 
 
 def _write(
     folder: Path, pixels: _Plane, progress: Callable[[float, str], None]
-) -> tuple[list[tuple[int, int]], list[float] | None]:
-    height, width = pixels.height, pixels.width
-    sizes = [(height, width)]
-    while max(sizes[-1]) > COARSEST:
-        sizes.append(((sizes[-1][0] + 1) // 2, (sizes[-1][1] + 1) // 2))
-    total = sum(rows * cols for rows, cols in sizes)
+) -> tuple[list[tuple[int, int]], list[Channel], Scaling | None]:
+    n = len(pixels.names)
+    sizes = level_sizes(pixels.height, pixels.width)
+    total = n * sum(rows * cols for rows, cols in sizes)
     progress(0.0, "Reading the image")
-    cutoffs = _cutoffs(pixels)
+
+    def parts() -> Iterator[np.ndarray]:
+        for rows, channels in bands(pixels.height, n, pixels.kind):
+            progress(0.0, "Reading the image")  # may raise, to stop
+            yield pixels.read(rows, ALL, channels)
+
+    scaling = scaling_for(pixels.dtype, parts(), pixels.kind)
+    dtype = np.uint8 if pixels.dtype == np.uint8 else np.uint16
     root: Any = zarr.create_group(folder)
     done = 0
     previous: Any = None
-    for k, (rows, cols) in enumerate(sizes):
-        out = root.create_array(
-            str(k),
-            shape=(rows, cols, 3),
-            dtype=np.uint8,
-            chunks=(TILE, TILE, 3),
-            shards=(SHARD, SHARD, 3),
-        )
-        for start in range(0, rows, SHARD):
-            stop = min(start + SHARD, rows)
+    for k, (height, width) in enumerate(sizes):
+        out = create_level(root, str(k), (height, width, n), dtype, pixels.kind)
+        for rows, channels in bands(height, n, pixels.kind):
             if k == 0:
-                band = pixels.read(slice(start, stop), slice(None))
-                out[start:stop] = to_rgb8(band, cutoffs)
+                found = pixels.read(rows, ALL, channels)
+                out[rows, :, channels] = to_stored(found, scaling)
             else:
-                for left in range(0, cols, SHARD):
-                    right = min(left + SHARD, cols)
-                    finer = previous[2 * start : 2 * stop, 2 * left : 2 * right]
-                    out[start:stop, left:right] = halve(np.asarray(finer))
-            done += (stop - start) * cols
+                finer_rows = slice(2 * rows.start, 2 * rows.stop)
+                for left in range(0, width, SHARD):
+                    right = min(left + SHARD, width)
+                    finer = previous[finer_rows, 2 * left : 2 * right, channels]
+                    out[rows, left:right, channels] = halve(np.asarray(finer))
+            done += (rows.stop - rows.start) * width * (channels.stop - channels.start)
             progress(done / total, "Copying the image")
         previous = out
-    return sizes, cutoffs
-
-
-def _cutoffs(pixels: _Plane) -> list[float] | None:
-    """Choose cutoffs from rows spread over the image, not from all of it."""
-    first = pixels.read(slice(0, 1), slice(None))
-    if first.dtype == np.uint8:
-        return None
-    step = max(1, pixels.height // SAMPLE_STEPS)
-    across = max(1, pixels.width // SAMPLE_STEPS)
-    rows = range(0, pixels.height, step)
-    looked = [pixels.read(slice(r, r + 1), slice(None))[:, ::across] for r in rows]
-    return cutoffs_for(np.concatenate(looked))
+    coarsest = np.asarray(previous[:])
+    return sizes, describe_channels(coarsest, pixels.names, scaling), scaling

@@ -48,10 +48,21 @@ from tessellum.data.dataset import (
     SpatialCoords,
     make_lod_order,
 )
-from tessellum.data.images import TILE, ImageLevel, SampleImage, region_reader
+from tessellum.data.images import (
+    ALL,
+    Channel,
+    ImageLevel,
+    SampleImage,
+    bands,
+    create_level,
+    describe_channels,
+    name_channels,
+    region_reader,
+)
 
-SCHEMA_VERSION = 2
-"""Version 2 adds tissue image pyramids."""
+SCHEMA_VERSION = 3
+"""Version 2 adds tissue images as 8-bit RGB; version 3 keeps their channels."""
+READABLE = (2, 3)
 MANIFEST = "manifest.json"
 SUFFIX = ".tessellum.zarr"
 BLOCK_ENTRIES = 1 << 28
@@ -217,7 +228,7 @@ def _write_contents(
         }
         image = dataset.image(sample)
         if image is not None:
-            sample_entry["image"] = _write_image(root, f"images/{i}", image)
+            sample_entry["images"] = [_write_image(root, f"images/{i}/0", image)]
         samples.append(sample_entry)
 
     root.create_array("lod/order", data=make_lod_order(dataset.n_obs))
@@ -241,24 +252,23 @@ def _write_contents(
 
 
 def _write_image(root: Any, prefix: str, image: SampleImage) -> dict[str, Any]:
-    """Write each level as 8-bit RGB in 256-pixel tiles; return its manifest entry."""
+    """Write each level as it is, a band at a time; return its manifest entry."""
+    n = len(image.channels)
+    dtype = image.levels[-1].read(slice(1), slice(1)).dtype
     for k, level in enumerate(image.levels):
-        out = root.create_array(
-            f"{prefix}/{k}",
-            shape=(level.height, level.width, 3),
-            dtype=np.uint8,
-            chunks=(TILE, TILE, 3),
-        )
-        band = 4 * TILE
-        for row in range(0, level.height, band):
-            rows = slice(row, min(row + band, level.height))
-            out[rows] = level.read(rows, slice(0, level.width))
+        shape = (level.height, level.width, n)
+        out = create_level(root, f"{prefix}/{k}", shape, dtype, image.kind)
+        for rows, channels in bands(level.height, n, image.kind):
+            out[rows, :, channels] = level.read(rows, ALL, channels)
     return {
+        "key": prefix,
         "source": image.name,
+        "kind": image.kind,
+        "channels": [channel.model_dump() for channel in image.channels],
+        "scaling": image.scaling,
         "levels": [[lv.height, lv.width] for lv in image.levels],
         "scales": [list(lv.scale) for lv in image.levels],
         "to_sample": np.asarray(image.to_sample).tolist(),
-        "cutoffs": image.cutoffs,
     }
 
 
@@ -356,15 +366,16 @@ class PreparedStore:
         self.path = path
         self.manifest: dict[str, Any] = json.loads((path / MANIFEST).read_text())
         version = self.manifest.get("schema_version")
-        if version != SCHEMA_VERSION:
+        if version not in READABLE:
             raise ValueError(
                 f"{path}: store schema version {version}, but this version of "
-                f"tessellum reads version {SCHEMA_VERSION}. Run `tessellum prepare` "
+                f"tessellum reads versions 2 and 3. Run `tessellum prepare` "
                 "again on the source."
             )
         self.root: Any = zarr.open_group(path, mode="r")
         self.n_obs = int(self.manifest["n_obs"])
         self.n_vars = int(self.manifest["n_vars"])
+        self._images: dict[str, SampleImage | None] = {}
 
     def close(self) -> None:
         """Nothing to release; present for the protocol."""
@@ -515,26 +526,39 @@ class PreparedStore:
         Returns:
             The image, or None when the source had none.
         """
+        if sample not in self._images:
+            self._images[sample] = self._read_image(sample)
+        return self._images[sample]
+
+    def _read_image(self, sample: str) -> SampleImage | None:
         entry = _find(self.manifest["samples"], sample, self.path, "spatial sample")
-        info = entry.get("image")
+        old = entry.get("image")  # version 2: one image, reduced to 8-bit RGB
+        info: Any = old or next(iter(entry.get("images", [])), None)
         if info is None:
             return None
-        levels = []
-        for k, ((height, width), scale) in enumerate(
-            zip(info["levels"], info["scales"], strict=True)
-        ):
-            array = self.root[f"images/{entry['key']}/{k}"]
-            levels.append(
-                ImageLevel(
-                    height,
-                    width,
-                    region_reader(array),
-                    (float(scale[0]), float(scale[1])),
-                )
+        key = info.get("key", f"images/{entry['key']}")
+        levels = [
+            ImageLevel(
+                height,
+                width,
+                region_reader(self.root[f"{key}/{k}"]),
+                (float(scale[0]), float(scale[1])),
             )
-        return SampleImage(
-            levels, np.asarray(info["to_sample"]), info["cutoffs"], info["source"]
-        )
+            for k, ((height, width), scale) in enumerate(
+                zip(info["levels"], info["scales"], strict=True)
+            )
+        ]
+        affine, name = np.asarray(info["to_sample"]), info["source"]
+        if old is not None:
+            coarsest = levels[-1].read(ALL, ALL)
+            channels = describe_channels(coarsest, name_channels([], "colour"), None)
+            cutoffs = info["cutoffs"]
+            return SampleImage(
+                levels, affine, name, channels, "colour", cutoffs=cutoffs
+            )
+        channels = [Channel.model_validate(channel) for channel in info["channels"]]
+        scaling = info["scaling"] and tuple(info["scaling"])
+        return SampleImage(levels, affine, name, channels, info["kind"], scaling)
 
     def lod_order(self) -> np.ndarray:
         """Return the seeded permutation of cells used for subsampling.

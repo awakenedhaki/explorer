@@ -22,7 +22,7 @@ from tessellum.data.dataset import open_dataset
 from tessellum.data.spatial_reader import is_spatialdata
 from tessellum.data.store import (
     MANIFEST,
-    SCHEMA_VERSION,
+    READABLE,
     default_output,
     is_prepared_store,
     write_store,
@@ -121,7 +121,7 @@ def ready_store(folder: Path, workspace: Path, relative: str) -> Path | None:
     if not is_prepared_store(store):
         return None
     manifest = json.loads((store / MANIFEST).read_text("utf-8"))
-    current = manifest.get("schema_version") == SCHEMA_VERSION and manifest.get(
+    current = manifest.get("schema_version") in READABLE and manifest.get(
         "source_checksum"
     ) == fast_checksum(source)
     return store if current else None

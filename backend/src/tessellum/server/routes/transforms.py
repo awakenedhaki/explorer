@@ -8,7 +8,7 @@ from typing import Annotated
 from fastapi import APIRouter, Body, Request, Response
 from pydantic import BaseModel, Field
 
-from tessellum.data.images import TILE, tile
+from tessellum.data.images import TILE, rgb8_tile
 from tessellum.jobs import JobContext, JobRunner
 from tessellum.server.deps import DatasetDep, RunDep, read
 from tessellum.server.routes.images import CACHE, encode_jpeg
@@ -148,4 +148,4 @@ async def save_transform(
 
 
 def _jpeg(run: AnalysisRun, name: str, level: int, col: int, row: int) -> bytes:
-    return encode_jpeg(tile(open_image(run, name), level, col, row))
+    return encode_jpeg(rgb8_tile(open_image(run, name), level, col, row))

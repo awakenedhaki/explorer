@@ -76,7 +76,10 @@ export function placeImage(
       scale_y: 2 ** k,
     })),
     to_sample: matrix,
-    cutoffs: image.cutoffs,
+    kind: image.kind,
+    channels: image.channels,
+    scaling: image.scaling ?? null,
+    cutoffs: image.cutoffs ?? null,
   };
   placed.set(matrix, info);
   return info;

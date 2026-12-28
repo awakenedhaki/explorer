@@ -522,6 +522,8 @@ export interface paths {
         /**
          * Image Tile
          * @description One 256-pixel tile, JPEG at quality 90, smaller at the image edges.
+         *
+         *     Of an image whose channels are not colours, the first is drawn in grey.
          */
         get: operations["image_tile_api_images__sample__tiles__level___col___row__get"];
         put?: never;
@@ -1041,6 +1043,32 @@ export interface components {
             cells: string;
         };
         /**
+         * Channel
+         * @description One channel, described from the coarsest level, in the source's values.
+         *
+         *     Attributes:
+         *         name: Its name in the source, or ``Channel 1`` and so on.
+         *         limits: Lowest and highest value.
+         *         auto: The range to show it at first: the 0.5th and 99.5th percentiles.
+         *         histogram: Pixels in each of 256 equal bins between the limits.
+         */
+        Channel: {
+            /** Name */
+            name: string;
+            /** Limits */
+            limits: [
+                number,
+                number
+            ];
+            /** Auto */
+            auto: [
+                number,
+                number
+            ];
+            /** Histogram */
+            histogram: number[];
+        };
+        /**
          * ColouringState
          * @description What colours the cells, and how.
          *
@@ -1432,8 +1460,10 @@ export interface components {
          *
          *     ``to_sample`` is the 3 x 3 affine from level-0 pixel edges (pixel
          *     ``(col, row)`` spans ``[col, col + 1) x [row, row + 1)``) to the sample's
-         *     coordinates. ``cutoffs`` are the values mapped to 0 and 255 when the
-         *     source image had more than 8 bits.
+         *     coordinates. Pixels are kept as in the source, or in 16 bits with
+         *     ``scaling``, the scale and offset back to the source's values. ``cutoffs``
+         *     is None, except for an image that version 0.2.0 or earlier reduced to 8
+         *     bits: the values it mapped to 0 and 255.
          */
         ImageInfo: {
             /** Sample */
@@ -1446,6 +1476,18 @@ export interface components {
             levels: components["schemas"]["ImageLevelInfo"][];
             /** To Sample */
             to_sample: number[][];
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "colour" | "channels";
+            /** Channels */
+            channels: components["schemas"]["Channel"][];
+            /** Scaling */
+            scaling: [
+                number,
+                number
+            ] | null;
             /** Cutoffs */
             cutoffs: number[] | null;
         };
@@ -1734,13 +1776,29 @@ export interface components {
                 number,
                 number
             ][];
-            /** Cutoffs */
-            cutoffs: number[] | null;
             /**
              * Added
              * Format: date-time
              */
             added: string;
+            /**
+             * Kind
+             * @default colour
+             * @enum {string}
+             */
+            kind: "colour" | "channels";
+            /**
+             * Channels
+             * @default []
+             */
+            channels: components["schemas"]["Channel"][];
+            /** Scaling */
+            scaling?: [
+                number,
+                number
+            ] | null;
+            /** Cutoffs */
+            cutoffs?: number[] | null;
             /** Tile Size */
             tile_size: number;
         };

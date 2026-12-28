@@ -17,6 +17,7 @@ export function ImageControls({ id }: { id: string }) {
     );
   if (own === null && added.length === 0) return null;
   const current = shown !== null && added.includes(shown) ? shown : (own?.source ?? null);
+  const old = current === shown ? images.find((i) => i.name === shown)?.cutoffs : own?.cutoffs;
   return (
     <fieldset className="image-controls" aria-label="Tissue image">
       {added.length > 0 && (
@@ -49,6 +50,12 @@ export function ImageControls({ id }: { id: string }) {
         disabled={!showImage}
         onChange={({ value }) => setImageOpacity(value)}
       />
+      {old && (
+        <p className="summary-hint">
+          An earlier version of Tessellum reduced this image to 8 bits. To keep all its channels and
+          values, {current === shown ? 'add the image' : 'prepare the dataset'} again.
+        </p>
+      )}
     </fieldset>
   );
 }

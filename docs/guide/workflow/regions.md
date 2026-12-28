@@ -21,7 +21,9 @@ FeatureCollection. In QuPath, use **File > Export objects as GeoJSON** and tick
 
 Regions are often drawn on another image of the tissue, such as an H&E slide made after
 the experiment. Under **Other images**, give the full path of its TIFF or OME-TIFF and
-choose **Add**. A copy is kept with the run. Then say where it lies, in one of two ways.
+choose **Add**. A copy is kept with the run, with every channel at its original values.
+If the image is in several files, one per stain, as Xenium writes them, keep the files in
+one folder and give the path of any of them. Then say where it lies, in one of two ways.
 
 **Place by landmarks.** The image opens beside the spatial view.
 

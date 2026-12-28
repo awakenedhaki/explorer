@@ -1278,7 +1278,7 @@
     "/api/images/{sample}/tiles/{level}/{col}/{row}": {
       "get": {
         "summary": "Image Tile",
-        "description": "One 256-pixel tile, JPEG at quality 90, smaller at the image edges.",
+        "description": "One 256-pixel tile, JPEG at quality 90, smaller at the image edges.\n\nOf an image whose channels are not colours, the first is drawn in grey.",
         "operationId": "image_tile_api_images__sample__tiles__level___col___row__get",
         "parameters": [
           {
@@ -2659,6 +2659,58 @@
         "title": "CellSet",
         "description": "A named set of cells.\n\n``cells`` has one bit per cell, in the dataset's order, first cell in the\nhighest bit (``numpy.packbits``), compressed with zlib, in base64."
       },
+      "Channel": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "limits": {
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Limits"
+          },
+          "auto": {
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Auto"
+          },
+          "histogram": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Histogram"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "limits",
+          "auto",
+          "histogram"
+        ],
+        "title": "Channel",
+        "description": "One channel, described from the coarsest level, in the source's values.\n\nAttributes:\n    name: Its name in the source, or ``Channel 1`` and so on.\n    limits: Lowest and highest value.\n    auto: The range to show it at first: the 0.5th and 99.5th percentiles.\n    histogram: Pixels in each of 256 equal bins between the limits."
+      },
       "ColouringState": {
         "properties": {
           "kind": {
@@ -3679,6 +3731,42 @@
             "type": "array",
             "title": "To Sample"
           },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "colour",
+              "channels"
+            ],
+            "title": "Kind"
+          },
+          "channels": {
+            "items": {
+              "$ref": "#/components/schemas/Channel"
+            },
+            "type": "array",
+            "title": "Channels"
+          },
+          "scaling": {
+            "anyOf": [
+              {
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "type": "array",
+                "maxItems": 2,
+                "minItems": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scaling"
+          },
           "cutoffs": {
             "anyOf": [
               {
@@ -3701,10 +3789,13 @@
           "tile_size",
           "levels",
           "to_sample",
+          "kind",
+          "channels",
+          "scaling",
           "cutoffs"
         ],
         "title": "ImageInfo",
-        "description": "A sample's image pyramid, finest level first.\n\n``to_sample`` is the 3 x 3 affine from level-0 pixel edges (pixel\n``(col, row)`` spans ``[col, col + 1) x [row, row + 1)``) to the sample's\ncoordinates. ``cutoffs`` are the values mapped to 0 and 255 when the\nsource image had more than 8 bits."
+        "description": "A sample's image pyramid, finest level first.\n\n``to_sample`` is the 3 x 3 affine from level-0 pixel edges (pixel\n``(col, row)`` spans ``[col, col + 1) x [row, row + 1)``) to the sample's\ncoordinates. Pixels are kept as in the source, or in 16 bits with\n``scaling``, the scale and offset back to the source's values. ``cutoffs``\nis None, except for an image that version 0.2.0 or earlier reduced to 8\nbits: the values it mapped to 0 and 255."
       },
       "ImageLevelInfo": {
         "properties": {
@@ -4350,6 +4441,49 @@
             "type": "array",
             "title": "Levels"
           },
+          "added": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Added"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "colour",
+              "channels"
+            ],
+            "title": "Kind",
+            "default": "colour"
+          },
+          "channels": {
+            "items": {
+              "$ref": "#/components/schemas/Channel"
+            },
+            "type": "array",
+            "title": "Channels",
+            "default": []
+          },
+          "scaling": {
+            "anyOf": [
+              {
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "type": "array",
+                "maxItems": 2,
+                "minItems": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scaling"
+          },
           "cutoffs": {
             "anyOf": [
               {
@@ -4364,11 +4498,6 @@
             ],
             "title": "Cutoffs"
           },
-          "added": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Added"
-          },
           "tile_size": {
             "type": "integer",
             "title": "Tile Size"
@@ -4381,7 +4510,6 @@
           "source_bytes",
           "source_modified",
           "levels",
-          "cutoffs",
           "added",
           "tile_size"
         ],

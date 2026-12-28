@@ -10,7 +10,7 @@ from PIL import Image
 from pydantic import BaseModel
 
 from tessellum.data.dataset import Dataset
-from tessellum.data.images import TILE, SampleImage, tile
+from tessellum.data.images import TILE, Channel, Kind, SampleImage, Scaling, rgb8_tile
 from tessellum.server.deps import DATASET_HEADER, DatasetDep, read
 
 router = APIRouter()
@@ -33,8 +33,10 @@ class ImageInfo(BaseModel):
 
     ``to_sample`` is the 3 x 3 affine from level-0 pixel edges (pixel
     ``(col, row)`` spans ``[col, col + 1) x [row, row + 1)``) to the sample's
-    coordinates. ``cutoffs`` are the values mapped to 0 and 255 when the
-    source image had more than 8 bits.
+    coordinates. Pixels are kept as in the source, or in 16 bits with
+    ``scaling``, the scale and offset back to the source's values. ``cutoffs``
+    is None, except for an image that version 0.2.0 or earlier reduced to 8
+    bits: the values it mapped to 0 and 255.
     """
 
     sample: str
@@ -42,6 +44,9 @@ class ImageInfo(BaseModel):
     tile_size: int
     levels: list[ImageLevelInfo]
     to_sample: list[list[float]]
+    kind: Kind
+    channels: list[Channel]
+    scaling: Scaling | None
     cutoffs: list[float] | None
 
 
@@ -77,6 +82,9 @@ def describe_image(ds: Dataset, sample: str) -> ImageInfo:
             for lv in image.levels
         ],
         to_sample=image.to_sample.tolist(),
+        kind=image.kind,
+        channels=image.channels,
+        scaling=image.scaling,
         cutoffs=image.cutoffs,
     )
 
@@ -94,7 +102,7 @@ def jpeg_tile(ds: Dataset, sample: str, level: int, col: int, row: int) -> bytes
     Returns:
         JPEG bytes.
     """
-    return encode_jpeg(tile(_image(ds, sample), level, col, row))
+    return encode_jpeg(rgb8_tile(_image(ds, sample), level, col, row))
 
 
 def encode_jpeg(pixels: np.ndarray) -> bytes:
@@ -125,6 +133,9 @@ async def image_info(sample: str, request: Request, ds: DatasetDep) -> ImageInfo
 async def image_tile(
     sample: str, level: int, col: int, row: int, request: Request, ds: DatasetDep
 ) -> Response:
-    """One 256-pixel tile, JPEG at quality 90, smaller at the image edges."""
+    """One 256-pixel tile, JPEG at quality 90, smaller at the image edges.
+
+    Of an image whose channels are not colours, the first is drawn in grey.
+    """
     body = await read(request, jpeg_tile, ds, sample, level, col, row)
     return Response(body, media_type="image/jpeg", headers=CACHE)

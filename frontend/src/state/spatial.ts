@@ -112,7 +112,7 @@ export const useSpatial = create<SpatialState>((set, get) => {
           coords: coords.data as Float32Array,
           indices: indices.data as Int32Array,
           info: info.data,
-          image: image.data ?? null,
+          image: (image.data as ImageInfo | undefined) ?? null, // tuples, widened to number[]
           colours: null,
           positions: null,
           cells: null,

@@ -57,6 +57,11 @@ The tissue image is the one named after the region, such as
 in colour when its channels are named `r`, `g` and `b`, or when it has three 8-bit
 channels without names. Of any other image, such as one with fluorescent stains,
 the first channel is shown in grey.
+A prepared store keeps every channel, at its original values. Numbers with decimals
+are kept in 16 bits.
+
+Stores prepared by version 0.2.0 still open, but hold images as 8-bit colours. To keep
+all channels, prepare the dataset again.
 
 ### 10x Visium, Visium HD and Xenium
 

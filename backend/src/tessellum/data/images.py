@@ -1,4 +1,7 @@
-"""Tissue images: pyramids of 8-bit RGB levels, and where they sit.
+"""Tissue images: pyramids of the source's channels, and where they sit.
+
+``uint8`` and ``uint16`` pixels are kept as they are. Other types are stored as
+``uint16`` with a linear scaling, so that ``value = stored * scale + offset``.
 
 Pixel coordinates here are pixel edges: pixel ``(col, row)`` covers
 ``[col, col + 1) x [row, row + 1)``, so its centre is at ``(col + 0.5,
@@ -14,30 +17,64 @@ convention, and ``scanpy_affine`` accounts for it.
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
-from typing import Any
+from functools import cache
+from typing import Any, Literal, Protocol
 
 import numpy as np
+from pydantic import BaseModel
 
 TILE = 256
+SHARD = 4 * TILE
+"""Tiles are stored in files of 4 x 4; an image is read in bands as high."""
 COARSEST = 512
 """Levels halve until the longest side is at most this many pixels."""
-CUTOFF_PERCENTILES = (0.5, 99.5)
+AUTO_PERCENTILES = (0.5, 99.5)
+BINS = 256
+ALL = slice(None)
+
+Kind = Literal["colour", "channels"]
+Scaling = tuple[float, float]
+UNIT: Scaling = (1 / 65535, 0.0)
+"""The scaling of colours that the source has as fractions, from 0 to 1."""
 
 COLOURS = [["r", "g", "b"], ["red", "green", "blue"]]
 UNNAMED = re.compile(r"(channel)?[\s:_-]*[\d:]*")
 """Names that say nothing, such as ``0`` or ``Channel 1``, in lower case."""
 
 
+class Read(Protocol):
+    """Reads rows, columns and channels, to an array ``(h, w, c)`` as stored."""
+
+    def __call__(self, rows: slice, cols: slice, channels: slice = ALL) -> np.ndarray:
+        """Read a region."""
+        ...
+
+
+class Channel(BaseModel, frozen=True):
+    """One channel, described from the coarsest level, in the source's values.
+
+    Attributes:
+        name: Its name in the source, or ``Channel 1`` and so on.
+        limits: Lowest and highest value.
+        auto: The range to show it at first: the 0.5th and 99.5th percentiles.
+        histogram: Pixels in each of 256 equal bins between the limits.
+    """
+
+    name: str
+    limits: tuple[float, float]
+    auto: tuple[float, float]
+    histogram: list[int]
+
+
 @dataclass(frozen=True)
 class ImageLevel:
-    """One resolution of an image, read a region at a time as 8-bit RGB."""
+    """One resolution of an image, read a region at a time."""
 
     height: int
     width: int
-    read: Callable[[slice, slice], np.ndarray]
-    """Rows and columns to a ``uint8`` array of shape ``(h, w, 3)``."""
+    read: Read
     scale: tuple[float, float] = (1.0, 1.0)
     """Level-0 pixels per pixel of this level, along x then y."""
 
@@ -49,10 +86,15 @@ class SampleImage:
     levels: list[ImageLevel]
     to_sample: np.ndarray
     """3 x 3 affine from level-0 pixel edges ``(u, v, 1)`` to sample ``(x, y, 1)``."""
-    cutoffs: list[float] | None = None
-    """Low and high values mapped to 0 and 255, when the source had more bits."""
-    name: str = ""
+    name: str
     """Which source image this is, such as ``hires``."""
+    channels: list[Channel]
+    kind: Kind
+    scaling: Scaling | None = None
+    """Scale and offset from stored to source values; None when they are equal."""
+    cutoffs: list[float] | None = None
+    """The values that version 0.2.0 or earlier mapped to 0 and 255, when it
+    reduced a source with more bits. None when the values were kept."""
 
 
 def scanpy_affine(index_affine: np.ndarray) -> np.ndarray:
@@ -89,118 +131,283 @@ def is_colour(names: Sequence[str], dtype: np.dtype) -> bool:
     return len(plain) == 3 and dtype == np.uint8 and unnamed
 
 
-def to_rgb8(pixels: np.ndarray, cutoffs: list[float] | None) -> np.ndarray:
-    """Convert an image region to 8-bit RGB.
-
-    Grey images become three equal channels. Of four channels the last is
-    transparency, and is dropped: ``is_colour`` tells whether they are colours.
-    Of any other number the first is kept, as grey. Floats in [0, 1] scale by
-    255; other types map ``cutoffs`` to 0 and 255.
+def name_channels(names: Sequence[str], kind: Kind) -> list[str]:
+    """Give every channel a name of its own.
 
     Args:
-        pixels: ``(h, w)`` or ``(h, w, c)``.
-        cutoffs: Low and high values, for images that are not 8-bit.
+        names: The names in the source; empty for a channel without one.
+        kind: What the image is.
 
     Returns:
-        ``uint8`` array of shape ``(h, w, 3)``.
+        ``Red``, ``Green`` and ``Blue`` for a colour image. For others, the
+        names in the source, with ``Channel 1`` and so on for those that say
+        nothing, and a number after one that is taken.
     """
-    if pixels.ndim == 2:
-        pixels = pixels[:, :, None]
-    if pixels.shape[2] == 4:
-        pixels = pixels[:, :, :3]  # drop alpha
-    elif pixels.shape[2] != 3:
-        pixels = pixels[:, :, :1]
-    if pixels.dtype == np.uint8:
-        out = pixels
-    elif cutoffs is None and np.issubdtype(pixels.dtype, np.floating):
-        out = np.clip(np.rint(pixels * 255.0), 0, 255).astype(np.uint8)
-    else:
-        low, high = cutoffs if cutoffs is not None else (0.0, 255.0)
-        span = max(high - low, 1e-12)
-        scaled = (pixels.astype(np.float64) - low) / span * 255.0
-        out = np.clip(np.rint(scaled), 0, 255).astype(np.uint8)
-    return np.repeat(out, 3, axis=2) if out.shape[2] == 1 else np.ascontiguousarray(out)
+    if kind == "colour":
+        return ["Red", "Green", "Blue"]
+    found: list[str] = []
+    for i, name in enumerate(names, 1):
+        plain = name.strip()
+        base = f"Channel {i}" if UNNAMED.fullmatch(plain.lower()) else plain
+        unique, n = base, 2
+        while unique in found:
+            unique, n = f"{base} ({n})", n + 1
+        found.append(unique)
+    return found
 
 
-def cutoffs_for(pixels: np.ndarray) -> list[float] | None:
-    """The 0.5th and 99.5th percentiles, for images that are not 8-bit.
-
-    Floats already in [0, 1] and 8-bit images need none.
+def describe_channels(
+    coarsest: np.ndarray, names: Sequence[str], scaling: Scaling | None
+) -> list[Channel]:
+    """Describe each channel from the coarsest level.
 
     Args:
-        pixels: The image, or a coarse level of it.
+        coarsest: Its pixels as stored, ``(h, w, c)``.
+        names: The channels' names.
+        scaling: From stored to source values.
 
     Returns:
-        ``[low, high]``, or None.
+        The channels.
     """
-    if pixels.dtype == np.uint8:
+    found = []
+    for name, stored in zip(names, np.moveaxis(coarsest, -1, 0), strict=True):
+        values = to_source(stored, scaling)
+        low, high = np.percentile(values, AUTO_PERCENTILES)
+        found.append(
+            Channel(
+                name=name,
+                limits=(float(values.min()), float(values.max())),
+                auto=(float(low), float(high)),
+                histogram=np.histogram(values, BINS)[0].tolist(),
+            )
+        )
+    return found
+
+
+def scaling_for(
+    dtype: np.dtype, bands: Iterable[np.ndarray], kind: Kind
+) -> Scaling | None:
+    """Choose how values are stored in 16 bits; look at all of them if needed.
+
+    Args:
+        dtype: The type of the source's pixels.
+        bands: All its pixels, a part at a time. Not read for ``uint8`` and
+            ``uint16``, which are stored as they are.
+        kind: What the image is. Fractions of a colour are of 1, not of the
+            brightest pixel.
+
+    Returns:
+        Scale and offset, or None when values are stored as they are. Whole
+        numbers that span no more than 16 bits are stored exactly.
+    """
+    if dtype.kind == "u" and dtype.itemsize <= 2:
         return None
-    if (
-        np.issubdtype(pixels.dtype, np.floating)
-        and pixels.min() >= 0
-        and pixels.max() <= 1
-    ):
-        return None
-    low, high = np.percentile(pixels, CUTOFF_PERCENTILES)
-    return [float(low), float(high)]
+    low, high = np.inf, -np.inf
+    for band in bands:
+        found = band[np.isfinite(band)]
+        if found.size:
+            low, high = min(low, float(found.min())), max(high, float(found.max()))
+    if low > high:
+        return (1.0, 0.0)  # nothing but missing values
+    if dtype.kind == "f" and kind == "colour" and low >= 0 and high <= 1:
+        return UNIT
+    if dtype.kind != "f" and high - low <= 65535:
+        return (1.0, low)
+    return ((high - low) / 65535 or 1.0, low)
+
+
+def to_stored(pixels: np.ndarray, scaling: Scaling | None) -> np.ndarray:
+    """Convert source values to the ones that are stored.
+
+    Args:
+        pixels: Source values.
+        scaling: From stored to source values; None to keep them.
+
+    Returns:
+        ``uint8`` or ``uint16``, in this computer's byte order. Missing values
+        become the lowest.
+    """
+    if scaling is None:
+        return pixels.astype(pixels.dtype.newbyteorder("="), copy=False)
+    scale, offset = scaling
+    found = (pixels.astype(np.float64) - offset) / scale
+    found = np.nan_to_num(found, nan=0.0, posinf=65535.0, neginf=0.0)
+    return np.clip(np.rint(found), 0, 65535).astype(np.uint16)
+
+
+def to_source(stored: np.ndarray, scaling: Scaling | None) -> np.ndarray:
+    """Convert stored values back to those of the source.
+
+    Args:
+        stored: Pixels as stored.
+        scaling: Scale and offset, or None.
+
+    Returns:
+        Source values.
+    """
+    return stored if scaling is None else stored * scaling[0] + scaling[1]
 
 
 def halve(pixels: np.ndarray) -> np.ndarray:
     """Average 2 x 2 blocks; an odd last row or column is repeated first.
 
     Args:
-        pixels: ``uint8`` array ``(h, w, 3)``.
+        pixels: ``uint8`` or ``uint16`` array ``(h, w, c)``.
 
     Returns:
-        ``uint8`` array ``(ceil(h / 2), ceil(w / 2), 3)``.
+        Array ``(ceil(h / 2), ceil(w / 2), c)`` of the same type.
     """
-    h, w = pixels.shape[:2]
+    h, w, c = pixels.shape
     padded = np.pad(pixels, ((0, h % 2), (0, w % 2), (0, 0)), mode="edge")
-    blocks = padded.reshape(padded.shape[0] // 2, 2, padded.shape[1] // 2, 2, 3)
-    return np.rint(blocks.mean(axis=(1, 3))).astype(np.uint8)
+    blocks = padded.reshape(padded.shape[0] // 2, 2, padded.shape[1] // 2, 2, c)
+    return np.rint(blocks.mean(axis=(1, 3))).astype(pixels.dtype)
 
 
-def region_reader(array: Any) -> Callable[[slice, slice], np.ndarray]:
-    """A ``read`` function over an array-like of shape ``(h, w, 3)``.
+def level_sizes(height: int, width: int) -> list[tuple[int, int]]:
+    """Heights and widths, halving until the longest side is small enough.
 
     Args:
-        array: A numpy, zarr or similar array of 8-bit RGB.
+        height: Rows of the image.
+        width: Its columns.
 
     Returns:
-        A function from rows and columns to a numpy array.
+        The size of each level, finest first.
+    """
+    sizes = [(height, width)]
+    while max(sizes[-1]) > COARSEST:
+        sizes.append(((sizes[-1][0] + 1) // 2, (sizes[-1][1] + 1) // 2))
+    return sizes
+
+
+def region_reader(array: Any) -> Read:
+    """A ``read`` function over an array-like of shape ``(h, w, c)``.
+
+    Args:
+        array: A numpy, zarr or similar array.
+
+    Returns:
+        A function from rows, columns and channels to a numpy array.
     """
 
-    def read(rows: slice, cols: slice) -> np.ndarray:
-        return np.asarray(array[rows, cols])
+    def read(rows: slice, cols: slice, channels: slice = ALL) -> np.ndarray:
+        return np.asarray(array[rows, cols, channels])
 
     return read
 
 
-def in_memory_pyramid(level0: np.ndarray) -> list[ImageLevel]:
-    """Levels halving from an 8-bit RGB image until it is small enough.
+def pyramid(height: int, width: int, read: Read) -> list[ImageLevel]:
+    """Levels halving from an image that has only one, until it is small enough.
+
+    The finest is read when needed. The others are made in memory at first use,
+    from bands of it.
 
     Args:
-        level0: ``uint8`` array ``(h, w, 3)``.
+        height: Rows of the image.
+        width: Its columns.
+        read: Reads a region of it, as stored.
 
     Returns:
         The levels, finest first; level k scales by 2^k.
     """
-    arrays = [level0]
-    while max(arrays[-1].shape[:2]) > COARSEST:
-        arrays.append(halve(arrays[-1]))
+    sizes = level_sizes(height, width)
+
+    @cache
+    def smaller(k: int) -> np.ndarray:
+        finer = reader(k - 1)
+        rows = range(0, sizes[k - 1][0], SHARD)
+        return np.concatenate([halve(finer(slice(r, r + SHARD), ALL)) for r in rows])
+
+    def reader(k: int) -> Read:
+        if k == 0:
+            return read
+
+        def read_smaller(rows: slice, cols: slice, channels: slice = ALL) -> np.ndarray:
+            return smaller(k)[rows, cols, channels]
+
+        return read_smaller
+
     return [
-        ImageLevel(
-            a.shape[0],
-            a.shape[1],
-            region_reader(a),
-            (float(2**k), float(2**k)),
-        )
-        for k, a in enumerate(arrays)
+        ImageLevel(rows, cols, reader(k), (2.0**k, 2.0**k))
+        for k, (rows, cols) in enumerate(sizes)
     ]
 
 
-def tile(image: SampleImage, level: int, col: int, row: int) -> np.ndarray:
+def create_level(
+    root: Any, name: str, shape: tuple[int, int, int], dtype: Any, kind: Kind
+) -> Any:
+    """Create the array of one level.
+
+    Args:
+        root: The Zarr group.
+        name: Where in it.
+        shape: Rows, columns and channels.
+        dtype: ``uint8`` or ``uint16``.
+        kind: Colours are kept together. Each of other channels has its own
+            tiles, so that a hidden one is not read.
+
+    Returns:
+        The array.
+    """
+    together = shape[2] if kind == "colour" else 1
+    return root.create_array(
+        name,
+        shape=shape,
+        dtype=dtype,
+        chunks=(TILE, TILE, together),
+        shards=(SHARD, SHARD, together),
+    )
+
+
+def bands(height: int, channels: int, kind: Kind) -> Iterator[tuple[slice, slice]]:
+    """Rows and channels to read and write at a time, in step with the files.
+
+    Args:
+        height: Rows of the level.
+        channels: How many channels it has.
+        kind: As for ``create_level``.
+
+    Yields:
+        Rows and channels.
+    """
+    step = channels if kind == "colour" else 1
+    for row in range(0, height, SHARD):
+        for c in range(0, channels, step):
+            yield slice(row, min(row + SHARD, height)), slice(c, c + step)
+
+
+def tile(
+    image: SampleImage, level: int, col: int, row: int, channels: slice = ALL
+) -> np.ndarray:
     """One tile of a level: up to ``TILE`` x ``TILE`` pixels, smaller at edges.
+
+    Args:
+        image: The image.
+        level: Level index, 0 the finest.
+        col: Tile column.
+        row: Tile row.
+        channels: Which channels.
+
+    Returns:
+        Array ``(h, w, c)``, as stored.
+
+    Raises:
+        KeyError: If the level or tile is outside the image.
+    """
+    if not 0 <= level < len(image.levels):
+        raise KeyError(f"no image level {level}; there are {len(image.levels)}")
+    lv = image.levels[level]
+    if not (0 <= row * TILE < lv.height and 0 <= col * TILE < lv.width):
+        raise KeyError(f"no tile ({col}, {row}) at level {level}")
+    rows = slice(row * TILE, min((row + 1) * TILE, lv.height))
+    cols = slice(col * TILE, min((col + 1) * TILE, lv.width))
+    return lv.read(rows, cols, channels)
+
+
+def rgb8_tile(image: SampleImage, level: int, col: int, row: int) -> np.ndarray:
+    """One tile as 8-bit RGB: colours as they are, or the first channel in grey.
+
+    Pixels of more than 8 bits are drawn from the lowest to the highest
+    automatic range of the channels shown.
 
     Args:
         image: The image.
@@ -214,11 +421,14 @@ def tile(image: SampleImage, level: int, col: int, row: int) -> np.ndarray:
     Raises:
         KeyError: If the level or tile is outside the image.
     """
-    if not 0 <= level < len(image.levels):
-        raise KeyError(f"no image level {level}; there are {len(image.levels)}")
-    lv = image.levels[level]
-    if not (0 <= row * TILE < lv.height and 0 <= col * TILE < lv.width):
-        raise KeyError(f"no tile ({col}, {row}) at level {level}")
-    rows = slice(row * TILE, min((row + 1) * TILE, lv.height))
-    cols = slice(col * TILE, min((col + 1) * TILE, lv.width))
-    return lv.read(rows, cols)
+    shown = slice(3) if image.kind == "colour" else slice(1)
+    out = tile(image, level, col, row, shown)
+    if out.dtype != np.uint8:
+        ranges = [channel.auto for channel in image.channels[shown]]
+        low, high = min(r[0] for r in ranges), max(r[1] for r in ranges)
+        if image.kind == "colour" and image.scaling == UNIT:
+            low, high = 0.0, 1.0
+        span = max(high - low, 1e-12)
+        scaled = (to_source(out, image.scaling) - low) / span * 255.0
+        out = np.clip(np.rint(scaled), 0, 255).astype(np.uint8)
+    return np.repeat(out, 3, axis=2) if out.shape[2] == 1 else np.ascontiguousarray(out)

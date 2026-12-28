@@ -10,7 +10,6 @@ coordinate system applied.
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable
 from functools import cached_property
 from pathlib import Path
 from typing import Any
@@ -21,13 +20,20 @@ import zarr
 from tessellum.data.anndata_reader import AnnDataReader, _attr
 from tessellum.data.dataset import SpatialCoords
 from tessellum.data.images import (
+    ALL,
     COARSEST,
     ImageLevel,
+    Kind,
+    Read,
     SampleImage,
-    cutoffs_for,
-    in_memory_pyramid,
+    Scaling,
+    bands,
+    describe_channels,
     is_colour,
-    to_rgb8,
+    name_channels,
+    pyramid,
+    scaling_for,
+    to_stored,
 )
 
 logger = logging.getLogger(__name__)
@@ -128,8 +134,7 @@ class SpatialDataReader(AnnDataReader):
         the store's only image. It is placed by its transformation to the
         global coordinate system, the system cell positions are in.
         Intrinsic image coordinates are taken as pixel edges: pixel ``i``
-        spans ``[i, i + 1)``. Of an image whose channels are not colours, the
-        first is shown in grey.
+        spans ``[i, i + 1)``.
 
         Args:
             sample: A region name from ``samples``.
@@ -160,16 +165,20 @@ class SpatialDataReader(AnnDataReader):
             arrays = [element]
         arrays.sort(key=lambda a: -int(a.sizes["x"]))
         names = [str(c) for c in arrays[0].coords["c"].values]
-        shown = slice(3) if is_colour(names, arrays[0].dtype) else slice(1)
-        arrays = [a.isel(c=shown) for a in arrays]
         base = arrays[0]
-        coarse = np.asarray(arrays[-1].transpose("y", "x", "c").values)
-        cutoffs = cutoffs_for(coarse)
+        kind: Kind = "colour" if is_colour(names, base.dtype) else "channels"
+        if kind == "colour":
+            arrays = [a.isel(c=slice(3)) for a in arrays]  # no transparency
+        source = _xarray_reader(arrays[0], None)
+        parts = bands(int(base.sizes["y"]), int(arrays[0].sizes["c"]), kind)
+        scaling = scaling_for(
+            base.dtype, (source(rows, ALL, c) for rows, c in parts), kind
+        )
         levels = [
             ImageLevel(
                 int(a.sizes["y"]),
                 int(a.sizes["x"]),
-                _xarray_reader(a, cutoffs),
+                _xarray_reader(a, scaling),
                 (base.sizes["x"] / a.sizes["x"], base.sizes["y"] / a.sizes["y"]),
             )
             for a in arrays
@@ -180,11 +189,11 @@ class SpatialDataReader(AnnDataReader):
                 self.path,
                 name,
             )
-            whole = levels[0].read(slice(None), slice(None))
-            levels = in_memory_pyramid(whole)
-        return SampleImage(
-            levels, _global_affine(element, self.path, name), cutoffs, name
-        )
+            levels = pyramid(levels[0].height, levels[0].width, levels[0].read)
+        coarsest = levels[-1].read(ALL, ALL)
+        channels = describe_channels(coarsest, name_channels(names, kind), scaling)
+        affine = _global_affine(element, self.path, name)
+        return SampleImage(levels, affine, name, channels, kind, scaling)
 
     @cached_property
     def _image_elements(self) -> dict[str, Any]:
@@ -248,14 +257,12 @@ def _element_xy(element: Any) -> Any:
     return element[["x", "y"]].compute()
 
 
-def _xarray_reader(
-    array: Any, cutoffs: list[float] | None
-) -> Callable[[slice, slice], np.ndarray]:
-    """Read a region of a ``(c, y, x)`` image as 8-bit RGB."""
+def _xarray_reader(array: Any, scaling: Scaling | None) -> Read:
+    """Read a region of a ``(c, y, x)`` image, as it is stored."""
 
-    def read(rows: slice, cols: slice) -> np.ndarray:
-        region = array.isel(y=rows, x=cols).transpose("y", "x", "c")
-        return to_rgb8(np.asarray(region.values), cutoffs)
+    def read(rows: slice, cols: slice, channels: slice = ALL) -> np.ndarray:
+        region = array.isel(y=rows, x=cols, c=channels).transpose("y", "x", "c")
+        return to_stored(np.asarray(region.values), scaling)
 
     return read
 
