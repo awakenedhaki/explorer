@@ -69,11 +69,11 @@ class SampleImage:                  # changes to the existing class
 
 | Source | Colour when | Otherwise |
 | --- | --- | --- |
-| TIFF | The samples of a pixel are an axis of their own (`S`) and there are 3 or 4 | Every plane of axis `C` is a channel |
+| TIFF | The samples of a pixel are an axis of their own (`S`) and there are 3 or 4. Planes of axis `C` too, if named red, green and blue, or if there are three unnamed `uint8` ones (owner, 2026-12-27) | Every plane of axis `C` is a channel |
 | SpatialData | Channels are named `r`, `g`, `b` (and `a`), or there are three unnamed `uint8` channels | Every channel is a channel |
 | AnnData `uns["spatial"]` | There are 3 or 4 channels, as scanpy writes them | One grey channel |
 
-Transparency is dropped only from a colour image. Names come from the OME metadata or the SpatialData channel coordinate.
+Names such as `0` or `Channel 1` count as unnamed. Three stains in 8 bits without names are therefore still taken for a colour image. Transparency is dropped only from a colour image. Names come from the OME metadata or the SpatialData channel coordinate.
 
 ### Display settings
 
