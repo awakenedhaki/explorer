@@ -338,6 +338,9 @@ def test_samples_and_image_pixels(fixture_dir: Path, tmp_path: Path) -> None:
     assert codes is not None and len(expected) > 10
     assert np.flatnonzero(codes == 0).tolist() == expected.tolist()
 
+    unknown = file.model_copy(update={"coordinate_system": "image:lowres"})
+    with pytest.raises(ValueError, match="it has global, image:hires"):
+        api.regions(run, api.RegionsParams(files=[unknown]))
     with pytest.raises(ValueError, match="choose the sample; there are s1, s2"):
         api.regions(run, api.RegionsParams(files=[api.RegionFile(file=name)]))
 

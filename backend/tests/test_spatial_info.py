@@ -104,7 +104,7 @@ def test_info_route(fixture_dir: Path) -> None:
         assert body["n"] == len(coords)
         assert body["units"] == "µm"
         assert body["radius"] == factors["spot_diameter_fullres"] / 2
-        assert body["has_image"] is True
+        assert body["images"] == ["hires"]
         assert client.get("/api/spatial/nope/info", headers=AUTH).status_code == 404
 
 
@@ -115,4 +115,4 @@ def test_info_route_without_scalefactors(small_dataset_path: Path) -> None:
         assert body["kind"] == "cells"
         assert body["units"] == "units"
         assert body["microns_per_unit"] is None
-        assert body["has_image"] is False
+        assert body["images"] == []

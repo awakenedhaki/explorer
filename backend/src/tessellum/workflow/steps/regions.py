@@ -218,16 +218,17 @@ def _to_sample(context: StepContext, sample: str, system: str) -> np.ndarray | N
     """Return the affine from a coordinate system to the sample's."""
     if system == GLOBAL:
         return None
-    image = context.dataset.image(sample)
-    own = [] if image is None else [image.name]
+    own = context.dataset.images(sample)
     added = {t.name: t for t in context.run.transforms() if t.sample == sample}
     name = system.removeprefix(IMAGE)
     if name in own and name in added:
         raise ValueError(
-            f"{name!r} is both the tissue image of {sample!r} and an image that was "
+            f"{name!r} is both a tissue image of {sample!r} and an image that was "
             "added; add that one under another name"
         )
-    if system.startswith(IMAGE) and image is not None and name in own:
+    if system.startswith(IMAGE) and name in own:
+        image = context.dataset.image(sample, name)
+        assert image is not None  # it has a name
         return image.to_sample
     if system.startswith(IMAGE) and name in added:
         context.inputs.add(f"{TRANSFORM}{name}")

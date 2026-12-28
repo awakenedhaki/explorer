@@ -401,15 +401,13 @@ export async function fetchOutlines(run: string, sample: string): Promise<Region
   return data;
 }
 
-/** The name of a sample's tissue image, such as `hires`; null when it has none. */
-export async function fetchImageName(sample: string): Promise<string | null> {
-  const path = { sample };
-  const info = await api.GET('/api/spatial/{sample}/info', { params: { path } });
-  if (info.data === undefined) fail(info.response, info.error);
-  if (!info.data.has_image) return null;
-  const image = await api.GET('/api/images/{sample}/info', { params: { path } });
-  if (image.data === undefined) fail(image.response, image.error);
-  return image.data.source;
+/** The names of a sample's own tissue images, such as `hires`. */
+export async function fetchImageNames(sample: string): Promise<string[]> {
+  const { data, error, response } = await api.GET('/api/spatial/{sample}/info', {
+    params: { path: { sample } },
+  });
+  if (data === undefined) fail(response, error);
+  return data.images;
 }
 
 export type Transform = components['schemas']['Transform'];

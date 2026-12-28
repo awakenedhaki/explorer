@@ -44,7 +44,8 @@ it can also make a gene look more widespread than it is. Check with the
 ## Points and images
 
 **Point size** and **Opacity** apply to both views. For a sample with a tissue
-image, a switch hides the image and a slider fades it.
+image, a switch hides the image and a slider fades it. If the sample has several images,
+choose one under **Image under the cells**.
 
 ## Large datasets
 
