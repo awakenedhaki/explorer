@@ -21,6 +21,7 @@ desktop/
     --workspace <userData>/workspace --cache-dir <userCache>
 environment: TESSELLUM_TOKEN=<random>   (never on the command line, where other users can see it)
 stdout:      {"event": "ready", "port": 51234, "version": "1.0.0"}
+             {"event": "worker-started", "pid": 1234}, and "worker-ended"
 ```
 
 `--desktop` lets the backend open any local path the user picks (not confined to a data directory) and enables `POST /api/shutdown`.
@@ -94,6 +95,14 @@ Branch `p3/03-backend-lifecycle`. Depends on P3-02. Covers P3-F1 to P3-F4, P3-F9
 **Tests.** Playwright Electron on all three operating systems: after quit, no backend or worker process remains (checked by process ID); force-killing the Electron main process stops the backend within 5 s through the watchdog; killing the backend shows the crash dialog and restart works; the start timeout path shows an error.
 
 **Done when.** No process is left after quit or a forced crash, on all three operating systems.
+
+**As built.**
+
+- The backend also prints when a workflow step's process starts and ends. A step has its own process group, and cannot notice that the backend was killed while a library holds Python's global lock (measured: it stayed for 11.5 s), so the app ends it. On Windows a job object does.
+- Stopping is hooked to `will-quit` instead of `before-quit`, so that the windows have closed first.
+- `--cache-dir` is left out: the default is the user's cache folder already.
+- `--data-dir` is optional with `--desktop`. Without it, the list of datasets is empty until P3-04.
+- A second launch shows the first one's window. Its arguments are used from P3-04 on, which opens paths.
 
 ### P3-04 Native integration
 

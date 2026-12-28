@@ -232,11 +232,11 @@ def launch(
 @app.command(name="serve")
 def serve_command(
     data_dir: Annotated[
-        Path,
+        Path | None,
         typer.Option(
             envvar="TESSELLUM_DATA_DIR", help="Folder of datasets; only read."
         ),
-    ],
+    ] = None,
     host: Annotated[
         str, typer.Option(envvar="TESSELLUM_HOST", help="Address to listen on.")
     ] = "127.0.0.1",
@@ -284,6 +284,16 @@ def serve_command(
             help="The container's or job's processors if omitted.",
         ),
     ] = None,
+    desktop: Annotated[
+        bool, typer.Option("--desktop", hidden=True, help="For the desktop app.")
+    ] = False,
+    parent_pid: Annotated[
+        int | None,
+        typer.Option(min=1, hidden=True, help="End soon after this process does."),
+    ] = None,
+    ready_json: Annotated[
+        bool, typer.Option("--ready-json", hidden=True, help="Print only JSON.")
+    ] = False,
 ) -> None:
     """Serve a folder of datasets to one user, without opening a browser.
 
@@ -297,6 +307,8 @@ def serve_command(
     # First of all: numerical libraries read the threads when imported.
     allowed = limits.read_limits()
     limits.set_threads(threads or limits.usable_threads(allowed))
+    if data_dir is None and not desktop:
+        raise _fail(ValueError("give the folder of datasets with --data-dir"))
     try:
         memory = allowed.memory_bytes
         if memory_limit is not None:
@@ -311,7 +323,7 @@ def serve_command(
 
     try:
         serve_folder(
-            data_dir.resolve(),
+            data_dir and data_dir.resolve(),
             host=host,
             port=port,
             base_path=clean_base_path(base_path),
@@ -319,16 +331,21 @@ def serve_command(
             step_memory=(
                 MEMORY_BUDGET if memory is None else max(SMALLEST_BUDGET, memory // 2)
             ),
+            desktop=desktop,
+            parent_pid=parent_pid,
+            ready_json=ready_json,
         )
     except ValueError as error:
         raise _fail(error) from error
 
 
-def _use_folders(data_dir: Path, workspace: Path | None, cache: Path | None) -> None:
+def _use_folders(
+    data_dir: Path | None, workspace: Path | None, cache: Path | None
+) -> None:
     """Check the folders, and pass them on to this process and its workers."""
     from platformdirs import user_cache_dir
 
-    if not data_dir.is_dir():
+    if data_dir is not None and not data_dir.is_dir():
         raise ValueError(f"{data_dir}: no such folder")
     if workspace is not None:
         workspace.mkdir(parents=True, exist_ok=True)

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
@@ -65,6 +65,8 @@ def create_app(
     data_dir: Path | None = None,
     base_path: str = "",
     step_memory: int = MEMORY_BUDGET,
+    desktop: bool = False,
+    on_worker: Callable[[int, bool], None] | None = None,
 ) -> FastAPI:
     """Build the API over one open dataset, or a folder to choose from.
 
@@ -82,12 +84,16 @@ def create_app(
         data_dir: Folder of datasets to choose from.
         base_path: Path the app is served below, from ``clean_base_path``.
         step_memory: Bytes a workflow step plans for, unless a request says.
+        desktop: Whether the desktop app started this. It may then be without a
+            folder, and be stopped with ``POST /api/shutdown``, which calls
+            ``app.state.stop``.
+        on_worker: Told when a workflow step's process starts and ends.
 
     Returns:
         The application.
     """
     jobs = JobRunner()
-    steps = StepRunner()
+    steps = StepRunner(on_worker)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -103,6 +109,7 @@ def create_app(
     app.state.datasets = OpenDatasets()
     app.state.data_dir = data_dir
     app.state.step_memory = step_memory
+    app.state.desktop = desktop
     app.state.token = token
     if base_path:
         app.add_middleware(BasePath, base=base_path)
@@ -126,6 +133,8 @@ def create_app(
     )
     for router in routers:
         app.include_router(router, prefix="/api", dependencies=secured)
+    if desktop:
+        app.include_router(meta.desktop, prefix="/api", dependencies=secured)
 
     @app.exception_handler(KeyError)
     async def not_found(request: Request, error: KeyError) -> JSONResponse:

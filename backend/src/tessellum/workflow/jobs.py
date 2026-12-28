@@ -15,8 +15,10 @@ import os
 import signal
 import sys
 import threading
+import time
 import uuid
 from collections import deque
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from multiprocessing.connection import Connection
 from pathlib import Path
@@ -81,8 +83,14 @@ class StepJob:
 class StepRunner:
     """Starts, follows and stops the worker processes."""
 
-    def __init__(self) -> None:
-        """Create a runner with no jobs."""
+    def __init__(self, on_worker: Callable[[int, bool], None] | None = None) -> None:
+        """Create a runner with no jobs.
+
+        Args:
+            on_worker: Told each worker's process id, with True once it has
+                started and False once it has ended.
+        """
+        self._on_worker = on_worker or (lambda pid, running: None)
         self._jobs: dict[str, StepJob] = {}
         self._lock = threading.Lock()
         self._spawn = mp.get_context("spawn")
@@ -121,6 +129,7 @@ class StepRunner:
                 raise
             finally:
                 sender.close()  # the worker's copy is now the only one
+        self._on_worker(job.process.pid, True)
         threading.Thread(
             target=self._follow, args=(job, receiver), name="follow", daemon=True
         ).start()
@@ -178,14 +187,18 @@ class StepRunner:
         return job
 
     def shutdown(self) -> None:
-        """Stop every process and wait for them."""
+        """Stop every process, by force if it does not react, and wait for them."""
         atexit.unregister(self.shutdown)
         with self._lock:
             active = [job for job in self._jobs.values() if job.state in ACTIVE]
         for job in active:
             self.cancel(job.id)
+        deadline = time.monotonic() + TERMINATE_SECONDS
         for job in active:
-            job.finished.wait(2 * TERMINATE_SECONDS)
+            if not job.finished.wait(max(0.0, deadline - time.monotonic())):
+                job.process.kill()
+        for job in active:
+            job.finished.wait(TERMINATE_SECONDS)
 
     def _follow(self, job: StepJob, receiver: Connection) -> None:
         outcome: JobState | None = None
@@ -210,6 +223,7 @@ class StepRunner:
             job.process.kill()
             job.process.join()
         _end_group(job.process.pid)
+        self._on_worker(job.process.pid, False)
         self._finish(job, outcome)
 
     def _finish(self, job: StepJob, outcome: JobState | None) -> None:

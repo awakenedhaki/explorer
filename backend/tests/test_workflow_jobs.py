@@ -13,6 +13,7 @@ from typing import Any
 import psutil
 import pytest
 
+from tessellum.server.parent import LEAVE_SECONDS
 from tessellum.workflow import api
 from tessellum.workflow.jobs import StepJob, StepRequest, StepRunner
 from tessellum.workflow.run import AnalysisRun, RunBusyError
@@ -145,16 +146,35 @@ def test_shutdown_stops_the_workers(run: AnalysisRun) -> None:
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="happens there by itself")
+@pytest.mark.skipif(os.name == "nt", reason="signals")
+def test_shutdown_ends_a_worker_that_does_not_react(run: AnalysisRun) -> None:
+    runner = StepRunner()
+    job = runner.submit(noop(run, seconds=300))
+    wait_for(lambda: writing(job, run))
+    os.kill(job.process.pid, signal.SIGSTOP)
+    try:
+        began = time.monotonic()
+        runner.shutdown()
+        # Before the server that a closed desktop app has left ends itself.
+        assert time.monotonic() - began < LEAVE_SECONDS
+        assert not psutil.pid_exists(job.process.pid)
+        assert job.state == "cancelled" and folders(run) == []
+    finally:
+        job.process.kill()
+
+
 def test_a_worker_is_followed_by_more_than_its_pipe(
     run: AnalysisRun, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # As on Windows, when a worker is stopped before it has taken its end.
+    # Windows leaves the pipe open when a worker is stopped before it has taken
+    # its end. Elsewhere, a copy of that end does the same.
     runner = StepRunner()
     pipe, left_open = runner._spawn.Pipe, []
 
     def leaking(duplex: bool) -> tuple[Any, Any]:
         receiver, sender = pipe(duplex=duplex)
-        left_open.append(os.dup(sender.fileno()))
+        if sys.platform != "win32":
+            left_open.append(os.dup(sender.fileno()))
         return receiver, sender
 
     monkeypatch.setattr(runner._spawn, "Pipe", leaking)
@@ -164,7 +184,8 @@ def test_a_worker_is_followed_by_more_than_its_pipe(
         assert job.finished.wait(10)
         assert job.state == "cancelled"
     finally:
-        os.close(left_open[0])
+        for end in left_open:
+            os.close(end)
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="uses SIGKILL")
