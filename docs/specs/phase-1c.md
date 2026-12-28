@@ -49,7 +49,7 @@ An image is stored with its own channels and values. How it is drawn is decided 
 class Channel:
     name: str                       # from the file, or "Channel 1"
     limits: tuple[float, float]     # lowest and highest value
-    auto: tuple[float, float]       # 0.5th and 99.5th percentiles
+    auto: tuple[float, float]       # 0.5th and 99.5th percentiles, or the limits
     histogram: list[int]            # 256 bins from lowest to highest
 
 @dataclass(frozen=True)
@@ -148,6 +148,7 @@ Branch `p1c/02-channel-store`. Depends on P1C-01. Covers IM-F2, IM-F3, IM-N1, IM
 - `info` has no new field for the name: `source` is the name.
 - Peak memory while adding a four-channel, 16-bit image of 20,000 by 16,000 pixels (2.4 GiB): 0.40 GiB, of which 0.20 GiB before it started.
 - Checked on the Xenium example output of 10x Genomics (`Xenium_Prime_MultiCellSeg_Mouse_Ileum_tiny`, 11.9 MB, SHA-256 in `benchmarks/public_images.json`): all four channels equal the source.
+- When the two percentiles are equal, as with signal in fewer than 1 pixel in 200, `auto` is the limits. It is empty only for a channel of one value, which is drawn at 0. P1C-03 must not divide by it.
 - To settle in P1C-04: in an image that is nearly all empty, such as that example, the 99.5th percentile is 2 of 9,589, so the automatic range is far too narrow.
 
 ### P1C-03 Drawing channels on the graphics card (high-risk)

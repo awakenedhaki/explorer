@@ -24,7 +24,7 @@ from functools import cache
 from typing import Any, Literal, Protocol
 
 import numpy as np
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationInfo, field_validator
 
 TILE = 256
 SHARD = 4 * TILE
@@ -61,7 +61,8 @@ class Channel(BaseModel, frozen=True):
     Attributes:
         name: Its name in the source, or ``Channel 1`` and so on.
         limits: Lowest and highest value.
-        auto: The range to show it at first: the 0.5th and 99.5th percentiles.
+        auto: The range to show it at first: the 0.5th and 99.5th percentiles,
+            or the limits when those are equal, as in a nearly empty image.
         histogram: Pixels in each of 256 equal bins between the limits.
     """
 
@@ -69,6 +70,14 @@ class Channel(BaseModel, frozen=True):
     limits: tuple[float, float]
     auto: tuple[float, float]
     histogram: list[int]
+
+    @field_validator("auto")
+    @classmethod
+    def _not_empty(
+        cls, auto: tuple[float, float], info: ValidationInfo
+    ) -> tuple[float, float]:
+        # Here, so that it holds for images that were stored without it too.
+        return auto if auto[0] < auto[1] else info.data.get("limits", auto)
 
 
 @dataclass(frozen=True)
@@ -184,10 +193,20 @@ def describe_channels(
                 name=name,
                 limits=(float(values.min()), float(values.max())),
                 auto=(float(low), float(high)),
-                histogram=np.histogram(values, BINS)[0].tolist(),
+                histogram=_histogram(values),
             )
         )
     return found
+
+
+def _histogram(values: np.ndarray) -> list[int]:
+    try:
+        found = np.histogram(values, BINS)[0]
+    except ValueError:
+        # Between values that hardly differ there is no room for the edges of
+        # the bins, unless they are counted from the lowest.
+        found = np.histogram(values - values.min(), BINS)[0]
+    return [int(n) for n in found]
 
 
 def scaling_for(
@@ -452,7 +471,7 @@ def rgb8_tile(image: SampleImage, level: int, col: int, row: int) -> np.ndarray:
         scaling = image.scaling and image.scaling[shown]
         if image.kind == "colour" and scaling and scaling[0] == UNIT:
             low, high = 0.0, 1.0
-        span = max(high - low, 1e-12)
+        span = high - low or 1.0  # all of one value: drawn at 0
         scaled = (to_source(out, scaling) - low) / span * 255.0
         out = np.clip(np.rint(scaled), 0, 255).astype(np.uint8)
     return np.repeat(out, 3, axis=2) if out.shape[2] == 1 else np.ascontiguousarray(out)

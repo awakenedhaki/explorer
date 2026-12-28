@@ -16,6 +16,7 @@ from tessellum.data.images import (
     ALL,
     COARSEST,
     TILE,
+    Channel,
     Kind,
     SampleImage,
     describe_channels,
@@ -184,6 +185,41 @@ def test_missing_and_constant_values_can_be_stored() -> None:
         scaling = scaling_for(flat.dtype, [(ALL, flat)], 1, "channels")
         [channel] = describe_channels(to_stored(flat, scaling), ["a"], scaling)
         assert channel.limits in ((7.5, 7.5), (0, 0))
+
+
+@pytest.mark.parametrize("background", [0, 100])
+def test_a_nearly_empty_channel_keeps_its_detail(background: int) -> None:
+    pixels = np.full((100, 100, 1), background, np.uint16)
+    pixels[0, :4, 0] = [500, 1000, 2000, 4000]
+    image = image_of(pixels, "channels")
+    [channel] = image.channels
+    assert channel.auto == channel.limits == (background, 4000)
+    expected = (pixels[0, :5, 0] - float(background)) / (4000 - background) * 255
+    drawn = rgb8_tile(image, 0, 0, 0)[0, :5, 0]
+    np.testing.assert_array_equal(drawn, np.rint(expected))
+    # Images stored before had an empty range.
+    stored = channel.model_dump() | {"auto": (background, background)}
+    assert Channel.model_validate(stored) == channel
+
+
+@pytest.mark.parametrize(
+    "values",
+    [
+        np.array([2**60, 2**60 + 256], np.uint64),
+        np.array([1.0, np.nextafter(1.0, 2.0)]),
+        np.array([-1e300, np.nextafter(-1e300, 0.0)]),
+        np.array([7.5, 7.5]),
+    ],
+)
+def test_almost_constant_channels_can_be_described(values: np.ndarray) -> None:
+    pixels = np.repeat(values, 50).reshape(10, 10, 1)
+    image = image_of(pixels, "channels")
+    [channel] = image.channels
+    assert sum(channel.histogram) == 100
+    assert channel.limits == pytest.approx((values[0], values[1]), rel=1e-15)
+    drawn = rgb8_tile(image, 0, 0, 0)[..., 0]
+    assert drawn[0, 0] == 0
+    assert drawn[-1, -1] == (255 if values[0] < values[1] else 0)
 
 
 def test_every_channel_has_a_name_of_its_own() -> None:
@@ -477,6 +513,8 @@ STAINS = ["DAPI", "Boundary", "Interior RNA", "Interior protein"]
         (None, 3, np.uint8, True),
         (["r", "g", "b"], 3, np.uint8, True),
         (["r", "g", "b", "a"], 4, np.uint8, True),
+        (["red", "green", "blue", "alpha"], 4, np.uint8, True),
+        (["DAPI", "green", "blue", "alpha"], 4, np.uint8, False),
     ],
 )
 def test_spatialdata_channels_are_not_drawn_as_colours(
@@ -518,6 +556,21 @@ def test_scanpy_images_lose_only_their_transparency(
         image = ds.image("s1")
         assert image is not None
         np.testing.assert_array_equal(tile(image, 0, 0, 0), source[:TILE, :TILE])
+
+
+def test_a_grey_scanpy_image_is_one_channel(spots: ad.AnnData, tmp_path: Path) -> None:
+    copy = spots.copy()
+    images = copy.uns["spatial"]["s1"]["images"]
+    grey = images["hires"] = images["hires"][..., 0]
+    copy.write_h5ad(tmp_path / "grey.h5ad")
+    with open_dataset(tmp_path / "grey.h5ad") as ds:
+        image = ds.image("s1")
+        assert image is not None and image.kind == "channels"
+        assert [channel.name for channel in image.channels] == ["Channel 1"]
+        source = grey[:TILE, :TILE, None]
+        np.testing.assert_array_equal(tile(image, 0, 0, 0), source)
+        drawn = rgb8_tile(image, 0, 0, 0)
+        np.testing.assert_array_equal(drawn, np.repeat(source, 3, axis=2))
 
 
 @pytest.mark.parametrize("dtype", [np.uint8, np.uint16, np.float32])
