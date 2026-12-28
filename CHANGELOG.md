@@ -14,6 +14,8 @@ All notable changes to this project are recorded here. The format follows
   values and with its name. The interface still shows the first; controls for the
   others follow. An image in one file per stain, as Xenium writes them, is read whole
   from any of its files, and refused when some are missing.
+- Every tissue image of a sample can be chosen, where only one was read before. Prepare a
+  dataset again to have them all in its prepared store.
 - **Prepare again** in the list of datasets, which replaces the copy in the workspace.
 
 ### Changed

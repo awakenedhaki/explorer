@@ -28,6 +28,7 @@ from tessellum.data.dataset import (
     Column,
     ColumnInfo,
     SpatialCoords,
+    image_name,
     make_lod_order,
 )
 from tessellum.data.images import (
@@ -78,7 +79,8 @@ class AnnDataReader:
         self.n_obs = len(self.obs_names())
         self.n_vars = len(self.var_names())
         self._warned_scan = False
-        self._images: dict[str, SampleImage | None] = {}
+        self._image_names: dict[str, list[str]] = {}
+        self._images: dict[tuple[str, str], SampleImage] = {}
 
     @classmethod
     def open_h5ad(cls, path: Path) -> AnnDataReader:
@@ -329,40 +331,57 @@ class AnnDataReader:
                 found[str(name)] = float(value)
         return found
 
-    def image(self, sample: str) -> SampleImage | None:
-        """Return the tissue image stored the scanpy way, as a pyramid.
-
-        The image is ``uns["spatial"][sample]["images"]["hires"]`` (else
-        ``lowres``). It is placed by an explicit ``image_affine`` (sample to
-        pixel index) when the entry has one, else by the matching
-        ``tissue_<name>_scalef``. An image that cannot be placed is ignored.
+    def images(self, sample: str) -> list[str]:
+        """Return the names of a sample's tissue images.
 
         Args:
             sample: A name from ``samples``.
 
         Returns:
-            The image, its levels built in memory; None when there is none.
+            Those that can be placed on the sample, the default first.
 
         Raises:
             KeyError: If there is no such sample.
         """
-        if sample not in self._images:
-            self._images[sample] = self._read_image(sample)
-        return self._images[sample]
+        if sample not in self._image_names:
+            self._image_names[sample] = self._find_images(sample)
+        return self._image_names[sample]
 
-    def _read_image(self, sample: str) -> SampleImage | None:
+    def image(self, sample: str, name: str | None = None) -> SampleImage | None:
+        """Return a tissue image of a sample, as a pyramid.
+
+        Args:
+            sample: A name from ``samples``.
+            name: A name from ``images``; None for the default.
+
+        Returns:
+            The image; None when the sample has none and no name is given.
+
+        Raises:
+            KeyError: If there is no such sample or image.
+        """
+        name = image_name(self.images(sample), sample, name)
+        if name is None:
+            return None
+        if (sample, name) not in self._images:
+            self._images[sample, name] = self._read_image(sample, name)
+        return self._images[sample, name]
+
+    def _find_images(self, sample: str) -> list[str]:
+        """Those of ``uns["spatial"][sample]["images"]``: hires, lowres, others."""
         library = self._library(sample)
         if library is None or "images" not in library:
-            return None
-        found = [n for n in ("hires", "lowres") if n in library["images"]]
-        if not found:
-            return None
-        name = found[0]
-        if "image_affine" in library:
-            index_affine = np.asarray(library["image_affine"][()], dtype=np.float64)
-        else:
-            scale = self.scalefactors(sample).get(f"tissue_{name}_scalef")
-            if scale is None:
+            return []
+        stored = [str(name) for name in library["images"]]
+        first = [name for name in ("hires", "lowres") if name in stored]
+        names = first + [name for name in stored if name not in first]
+        placed = [
+            name
+            for name in names
+            if self._index_affine(library, sample, name, name == names[0]) is not None
+        ]
+        for name in names:
+            if name not in placed:
                 logger.warning(
                     "%s: sample %r has a %s image but no tissue_%s_scalef to place it",
                     self.path,
@@ -370,8 +389,28 @@ class AnnDataReader:
                     name,
                     name,
                 )
-                return None
-            index_affine = np.array([[scale, 0.0, 0.0], [0.0, scale, 0.0]])
+        return placed
+
+    def _index_affine(
+        self, library: Any, sample: str, name: str, first: bool
+    ) -> np.ndarray | None:
+        """From the sample to an image's pixel indices; None when not known.
+
+        ``image_affine``, when there is one, is of the first image. Others are
+        placed by their ``tissue_<name>_scalef``.
+        """
+        if first and "image_affine" in library:
+            return np.asarray(library["image_affine"][()], dtype=np.float64)
+        scale = self.scalefactors(sample).get(f"tissue_{name}_scalef")
+        if scale is None:
+            return None
+        return np.array([[scale, 0.0, 0.0], [0.0, scale, 0.0]])
+
+    def _read_image(self, sample: str, name: str) -> SampleImage:
+        library: Any = self._library(sample)
+        first = name == self.images(sample)[0]
+        index_affine = self._index_affine(library, sample, name, first)
+        assert index_affine is not None  # images() lists only those with one
         pixels = np.asarray(library["images"][name][()])
         if pixels.ndim == 2:
             pixels = pixels[:, :, None]

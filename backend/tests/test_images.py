@@ -346,6 +346,123 @@ def test_spatialdata_multiscale_levels_are_reused(tmp_path: Path) -> None:
         )
 
 
+def box(value: int, **options: Any) -> Any:
+    """A small colour image of one value, as SpatialData holds it."""
+    from spatialdata.models import Image2DModel
+
+    pixels = np.full((3, 40, 50), value, np.uint8)
+    return Image2DModel.parse(pixels, dims=("c", "y", "x"), **options)
+
+
+def test_every_image_of_a_spatialdata_sample_is_kept(tmp_path: Path) -> None:
+    from spatialdata.models import Image3DModel
+    from spatialdata.transformations import Identity, Scale
+
+    moved = {"global": Scale([3.0, 2.0], axes=("x", "y"))}
+    images = {
+        "he": box(10, transformations=moved),
+        "stains": box(20),
+        "elsewhere": box(30, transformations={"other": Identity()}),
+        "deep": Image3DModel.parse(
+            np.zeros((1, 2, 9, 9), np.uint8), dims=("c", "z", "y", "x")
+        ),
+    }
+    write_spatialdata(tmp_path / "sd.zarr", images)
+    with open_dataset(tmp_path / "sd.zarr") as reader:
+        # Those in the spots' coordinate system; without a match, the first.
+        assert sorted(reader.images("spots")) == ["he", "stains"]
+        out = write_store(reader, tmp_path / "out.tessellum.zarr")
+        names = reader.images("spots")
+    for path in (tmp_path / "sd.zarr", out):
+        with open_dataset(path) as ds:
+            assert ds.images("spots") == names
+            default = ds.image("spots")
+            assert default is not None and default.name == names[0]
+            for name, value in (("he", 10), ("stains", 20)):
+                image = ds.image("spots", name)
+                assert image is not None and image.name == name
+                assert (tile(image, 0, 0, 0) == value).all()
+            he = ds.image("spots", "he")
+            assert he is not None
+            np.testing.assert_allclose(he.to_sample, np.diag([3.0, 2.0, 1.0]))
+            with pytest.raises(KeyError, match="no tissue image 'elsewhere'"):
+                ds.image("spots", "elsewhere")
+            client = TestClient(create_app(ds, "t"), headers=AUTH)
+            info = client.get("/api/spatial/spots/info").json()
+            assert info["images"] == names
+            for name in names:
+                query = {"name": name}
+                got = client.get("/api/images/spots/info", params=query).json()
+                assert got["source"] == name
+            tiles = [
+                client.get("/api/images/spots/tiles/0/0/0", params={"name": n}).content
+                for n in ("he", "stains")
+            ]
+            assert tiles[0] != tiles[1]
+            missing = client.get("/api/images/spots/info", params={"name": "deep"})
+            assert missing.status_code == 404
+
+
+def test_the_image_named_after_the_region_comes_first(tmp_path: Path) -> None:
+    images = {n: box(9) for n in ("a", "spots_lowres_image", "spots_hires_image")}
+    write_spatialdata(tmp_path / "sd.zarr", images)
+    with open_dataset(tmp_path / "sd.zarr") as ds:
+        names = ["spots_hires_image", "spots_lowres_image", "a"]
+        assert ds.images("spots") == names
+
+
+def test_regions_share_images_but_not_those_named_after_one(tmp_path: Path) -> None:
+    import geopandas as gpd
+    import pandas as pd
+    import spatialdata as sd
+    from spatialdata.models import ShapesModel, TableModel
+
+    regions = ["s1", "s1_b"]
+    circles = gpd.GeoDataFrame(
+        {"radius": [1.0, 1.0]}, geometry=gpd.points_from_xy([1, 2], [3, 4])
+    )
+    table = ad.AnnData(np.zeros((4, 2), np.float32))
+    table.obs["region"] = pd.Categorical(np.repeat(regions, 2))
+    table.obs["spot_id"] = [0, 1, 0, 1]
+    table = TableModel.parse(
+        table, region=regions, region_key="region", instance_key="spot_id"
+    )
+    images = {"both": box(1), "s1_hires_image": box(2), "s1_b_hires_image": box(3)}
+    shapes = {name: ShapesModel.parse(circles) for name in regions}
+    path = tmp_path / "sd.zarr"
+    sd.SpatialData(images=images, shapes=shapes, tables={"table": table}).write(path)
+    with open_dataset(path) as reader:
+        out = write_store(reader, tmp_path / "out.tessellum.zarr")
+    for file in (path, out):
+        with open_dataset(file) as ds:
+            assert ds.images("s1") == ["s1_hires_image", "both"]
+            assert ds.images("s1_b") == ["s1_b_hires_image", "both"]
+    first, second = json.loads((out / "manifest.json").read_text())["samples"]
+    assert first["images"][1] == second["images"][1]  # stored once
+
+
+def test_scanpy_images_of_both_resolutions(spots: ad.AnnData, tmp_path: Path) -> None:
+    copy = spots.copy()
+    entry = copy.uns["spatial"]["s2"]
+    source = entry["images"]["hires"]
+    entry["images"] |= {"lowres": source[::4, ::4], "unplaced": source[::8, ::8]}
+    entry["scalefactors"]["tissue_lowres_scalef"] = 0.125
+    copy.write_h5ad(tmp_path / "two.h5ad")
+    with open_dataset(tmp_path / "two.h5ad") as reader:
+        out = write_store(reader, tmp_path / "out.tessellum.zarr")
+    for path in (tmp_path / "two.h5ad", out):
+        with open_dataset(path) as ds:
+            assert ds.images("s1") == ["hires"]
+            assert ds.images("s2") == ["hires", "lowres"]
+            image = ds.image("s2", "lowres")
+            assert image is not None
+            np.testing.assert_array_equal(
+                tile(image, 0, 0, 0), source[::4, ::4][:TILE, :TILE]
+            )
+            # Placed by its own scale, not by the affine of the first image.
+            np.testing.assert_allclose(image.to_sample[0], [8, 0, -4])
+
+
 STAINS = ["DAPI", "Boundary", "Interior RNA", "Interior protein"]
 
 
@@ -482,6 +599,7 @@ def test_a_store_of_version_2_still_opens(
         image = ds.image("s2")
         assert image is not None and image.kind == "colour"
         assert image.cutoffs == cutoffs
+        assert ds.images("s2") == ["hires"]
         assert [channel.name for channel in image.channels] == ["Red", "Green", "Blue"]
         source = spots.uns["spatial"]["s2"]["images"]["hires"]
         np.testing.assert_array_equal(

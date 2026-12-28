@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import io
+from typing import Annotated
 
 import numpy as np
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, Query, Request, Response
 from PIL import Image
 from pydantic import BaseModel
 
@@ -17,6 +18,11 @@ router = APIRouter()
 JPEG_QUALITY = 90
 # The same address can be a tile of another dataset, as its header says.
 CACHE = {"Cache-Control": "private, max-age=86400", "Vary": DATASET_HEADER}
+
+
+ImageName = Annotated[
+    str | None, Query(description="One of the sample's images; the default without.")
+]
 
 
 class ImageLevelInfo(BaseModel):
@@ -50,24 +56,25 @@ class ImageInfo(BaseModel):
     cutoffs: list[float] | None
 
 
-def _image(ds: Dataset, sample: str) -> SampleImage:
-    image = ds.image(sample)
+def _image(ds: Dataset, sample: str, name: str | None) -> SampleImage:
+    image = ds.image(sample, name)
     if image is None:
         raise KeyError(f"sample {sample!r} has no tissue image")
     return image
 
 
-def describe_image(ds: Dataset, sample: str) -> ImageInfo:
+def describe_image(ds: Dataset, sample: str, name: str | None = None) -> ImageInfo:
     """Describe a sample's image pyramid.
 
     Args:
         ds: The open dataset.
         sample: A spatial sample.
+        name: One of its images; None for the default.
 
     Returns:
         Levels, tile size and the affine.
     """
-    image = _image(ds, sample)
+    image = _image(ds, sample, name)
     return ImageInfo(
         sample=sample,
         source=image.name,
@@ -89,12 +96,15 @@ def describe_image(ds: Dataset, sample: str) -> ImageInfo:
     )
 
 
-def jpeg_tile(ds: Dataset, sample: str, level: int, col: int, row: int) -> bytes:
+def jpeg_tile(
+    ds: Dataset, sample: str, name: str | None, level: int, col: int, row: int
+) -> bytes:
     """Encode one tile as JPEG.
 
     Args:
         ds: The open dataset.
         sample: A spatial sample.
+        name: One of its images; None for the default.
         level: Level, 0 the finest.
         col: Tile column.
         row: Tile row.
@@ -102,7 +112,7 @@ def jpeg_tile(ds: Dataset, sample: str, level: int, col: int, row: int) -> bytes
     Returns:
         JPEG bytes.
     """
-    return encode_jpeg(rgb8_tile(_image(ds, sample), level, col, row))
+    return encode_jpeg(rgb8_tile(_image(ds, sample, name), level, col, row))
 
 
 def encode_jpeg(pixels: np.ndarray) -> bytes:
@@ -120,9 +130,11 @@ def encode_jpeg(pixels: np.ndarray) -> bytes:
 
 
 @router.get("/images/{sample}/info")
-async def image_info(sample: str, request: Request, ds: DatasetDep) -> ImageInfo:
-    """A sample's image pyramid: levels, tile size and the affine to the sample."""
-    return await read(request, describe_image, ds, sample)
+async def image_info(
+    sample: str, request: Request, ds: DatasetDep, name: ImageName = None
+) -> ImageInfo:
+    """An image pyramid of a sample: levels, tile size and the affine to the sample."""
+    return await read(request, describe_image, ds, sample, name)
 
 
 @router.get(
@@ -131,11 +143,17 @@ async def image_info(sample: str, request: Request, ds: DatasetDep) -> ImageInfo
     responses={200: {"content": {"image/jpeg": {}}, "description": "A JPEG tile."}},
 )
 async def image_tile(
-    sample: str, level: int, col: int, row: int, request: Request, ds: DatasetDep
+    sample: str,
+    level: int,
+    col: int,
+    row: int,
+    request: Request,
+    ds: DatasetDep,
+    name: ImageName = None,
 ) -> Response:
     """One 256-pixel tile, JPEG at quality 90, smaller at the image edges.
 
     Of an image whose channels are not colours, the first is drawn in grey.
     """
-    body = await read(request, jpeg_tile, ds, sample, level, col, row)
+    body = await read(request, jpeg_tile, ds, sample, name, level, col, row)
     return Response(body, media_type="image/jpeg", headers=CACHE)

@@ -71,6 +71,7 @@ class SpatialDataReader(AnnDataReader):
         self._regions = [region] if isinstance(region, str) else list(region or [])
         self._region_key = _attr(group, "region_key")
         self._instance_key = _attr(group, "instance_key")
+        self._shared: dict[tuple[str, str], SampleImage] = {}
 
     def samples(self) -> list[str]:
         """Return the regions the table annotates.
@@ -122,48 +123,61 @@ class SpatialDataReader(AnnDataReader):
                 f"{sample!r} does not contain"
             )
         local = xy.to_numpy(dtype=np.float64)[found]
-        affine = _global_affine(element, self.path, sample)
+        system = _system(element, self.path, sample)
+        affine = _affine(_transforms(element)[system])
         coords = local @ affine[:2, :2].T + affine[:2, 2]
         return SpatialCoords(coords.astype(np.float32), rows)
 
-    def image(self, sample: str) -> SampleImage | None:
-        """Return the tissue image for a region, reusing its multiscale levels.
+    def _find_images(self, sample: str) -> list[str]:
+        """The images in the coordinate system of a region, the default first.
 
-        The image is ``<region>_hires_image``, ``<region>_full_image`` or
-        ``<region>_lowres_image`` (as spatialdata-io names Visium images), or
-        the store's only image. It is placed by its transformation to the
-        global coordinate system, the system cell positions are in.
-        Intrinsic image coordinates are taken as pixel edges: pixel ``i``
-        spans ``[i, i + 1)``.
-
-        Args:
-            sample: A region name from ``samples``.
-
-        Returns:
-            The image, or None when no image matches the region.
-
-        Raises:
-            KeyError: If the region is unknown.
+        The default is ``<region>_hires_image``, ``<region>_full_image`` or
+        ``<region>_lowres_image`` (as spatialdata-io names Visium images), else
+        the first in the store. One named after another region is left out.
         """
         if sample not in self._regions:
             raise KeyError(f"{self.path}: no region {sample!r}")
-        if sample not in self._images:
-            self._images[sample] = self._read_image(sample)
-        return self._images[sample]
+        region = self._elements.get(sample)
+        system = GLOBAL if region is None else _system(region, self.path, sample)
+        found = []
+        for name, element in self._image_elements.items():
+            owners = [r for r in self._regions if name.startswith(f"{r}_")]
+            if owners and max(owners, key=len) != sample:
+                continue
+            if "z" in _arrays(element)[0].dims:
+                logger.warning("%s: image %r is 3D, and left out", self.path, name)
+            elif system not in _transforms(element):
+                logger.warning(
+                    "%s: image %r is not in the coordinate system %r of region %r, "
+                    "and left out",
+                    self.path,
+                    name,
+                    system,
+                    sample,
+                )
+            else:
+                found.append(name)
+        usual = [f"{sample}_{kind}_image" for kind in ("hires", "full", "lowres")]
+        first = [name for name in usual if name in found]
+        return first + [name for name in found if name not in first]
 
-    def _read_image(self, sample: str) -> SampleImage | None:
-        images = self._image_elements
-        names = [f"{sample}_{kind}_image" for kind in ("hires", "full", "lowres")]
-        found = [n for n in names if n in images]
-        name = found[0] if found else (next(iter(images)) if len(images) == 1 else None)
-        if name is None:
-            return None
-        element = images[name]
-        if hasattr(element, "children"):  # a multiscale DataTree
-            arrays = [element[key]["image"] for key in element.children]
-        else:
-            arrays = [element]
-        arrays.sort(key=lambda a: -int(a.sizes["x"]))
+    def _read_image(self, sample: str, name: str) -> SampleImage:
+        """Read an image, reusing its multiscale levels.
+
+        It is placed by its transformation to the coordinate system that cell
+        positions are in. Intrinsic image coordinates are taken as pixel edges:
+        pixel ``i`` spans ``[i, i + 1)``. Regions share the image, when they
+        have the same one.
+        """
+        region = self._elements.get(sample)
+        system = GLOBAL if region is None else _system(region, self.path, sample)
+        if (name, system) not in self._shared:
+            self._shared[name, system] = self._open_image(name, system)
+        return self._shared[name, system]
+
+    def _open_image(self, name: str, system: str) -> SampleImage:
+        element = self._image_elements[name]
+        arrays = _arrays(element)
         names = [str(c) for c in arrays[0].coords["c"].values]
         base = arrays[0]
         kind: Kind = "colour" if is_colour(names, base.dtype) else "channels"
@@ -193,7 +207,7 @@ class SpatialDataReader(AnnDataReader):
             levels = pyramid(levels[0].height, levels[0].width, levels[0].read)
         coarsest = levels[-1].read(ALL, ALL)
         channels = describe_channels(coarsest, name_channels(names, kind), scaling)
-        affine = _global_affine(element, self.path, name)
+        affine = _affine(_transforms(element)[system])
         return SampleImage(levels, affine, name, channels, kind, scaling)
 
     @cached_property
@@ -268,18 +282,36 @@ def _xarray_reader(array: Any, scaling: list[Scaling] | None) -> Read:
     return read
 
 
-def _global_affine(element: Any, path: Path, region: str) -> np.ndarray:
+def _arrays(image: Any) -> list[Any]:
+    """The resolutions of an image, finest first."""
+    if hasattr(image, "children"):  # a multiscale DataTree
+        found = [image[key]["image"] for key in image.children]
+    else:
+        found = [image]
+    return sorted(found, key=lambda a: -int(a.sizes["x"]))
+
+
+def _transforms(element: Any) -> dict[str, Any]:
+    """The transformation of an element to each of its coordinate systems."""
     from spatialdata.transformations import get_transformation
 
-    transforms: dict[str, Any] = get_transformation(element, get_all=True)  # type: ignore[assignment]
-    if GLOBAL in transforms:
-        transform = transforms[GLOBAL]
-    elif len(transforms) == 1:
-        transform = next(iter(transforms.values()))
-    else:
-        raise ValueError(
-            f"{path}: region {region!r} has no {GLOBAL!r} coordinate system and "
-            f"several others: {sorted(transforms)}"
-        )
+    found: Any = get_transformation(element, get_all=True)
+    return dict(found)
+
+
+def _system(element: Any, path: Path, region: str) -> str:
+    """The coordinate system to show a region in: the global one, or its only one."""
+    systems = _transforms(element)
+    if GLOBAL in systems:
+        return GLOBAL
+    if len(systems) == 1:
+        return next(iter(systems))
+    raise ValueError(
+        f"{path}: region {region!r} has no {GLOBAL!r} coordinate system and "
+        f"several others: {sorted(systems)}"
+    )
+
+
+def _affine(transform: Any) -> np.ndarray:
     axes = ("x", "y")
     return np.asarray(transform.to_affine_matrix(input_axes=axes, output_axes=axes))
