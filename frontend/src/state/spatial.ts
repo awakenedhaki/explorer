@@ -27,7 +27,7 @@ interface SpatialState {
   camera: Camera | null;
   /** Whether the camera should be fitted to `coords`, rather than kept. */
   fit: boolean;
-  /** The sample's tissue image; null when it has none. */
+  /** The one of the sample's own tissue images that was chosen; null when it has none. */
   image: ImageInfo | null;
   showImage: boolean;
   imageOpacity: number;
@@ -37,6 +37,8 @@ interface SpatialState {
   /** Show a sample, fitted to the view unless a camera is given. */
   setSample: (name: string, camera?: Camera | null) => Promise<void>;
   setCamera: (camera: Camera) => void;
+  /** Choose one of the sample's own images. */
+  setImage: (name: string) => Promise<void>;
   setShowImage: (show: boolean) => void;
   setImageOpacity: (opacity: number) => void;
   markFrame: () => void;
@@ -44,9 +46,20 @@ interface SpatialState {
   restore: (state: Session['spatial']) => Promise<void>;
 }
 
-/** Latest-wins guards for gathering, and for loading a sample. */
+/** Latest-wins guards for gathering, and for loading a sample or an image. */
 let gatherSeq = 0;
 let sampleSeq = 0;
+let imageSeq = 0;
+
+const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+async function fetchImage(sample: string, name: string): Promise<ImageInfo> {
+  const { data } = await api.GET('/api/images/{sample}/info', {
+    params: { path: { sample }, query: { name } },
+  });
+  if (data === undefined) throw new Error(`the image ${name} could not be read`);
+  return data as ImageInfo; // tuples, widened to number[]
+}
 
 export const useSpatial = create<SpatialState>((set, get) => {
   async function gather() {
@@ -103,16 +116,25 @@ export const useSpatial = create<SpatialState>((set, get) => {
           fetchArray('/api/spatial/{sample}/indices', { path }),
           api.GET('/api/spatial/{sample}/info', { params: { path } }),
         ]);
-        const image = info.data?.has_image
-          ? await api.GET('/api/images/{sample}/info', { params: { path } })
-          : { data: undefined };
-        if (seq !== sampleSeq) return;
         if (info.data === undefined) throw new Error(`no information for sample ${name}`);
+        // The same image as before, when this sample has one of that name.
+        const { images } = info.data;
+        const wanted = images.find((i) => i === get().image?.source) ?? images[0];
+        let image: ImageInfo | null = null;
+        let problem: string | null = null; // the cells are shown without it
+        try {
+          if (wanted !== undefined) image = await fetchImage(name, wanted);
+        } catch (error) {
+          problem = message(error);
+        }
+        if (seq !== sampleSeq) return;
+        imageSeq++;
         set({
           coords: coords.data as Float32Array,
           indices: indices.data as Int32Array,
           info: info.data,
-          image: (image.data as ImageInfo | undefined) ?? null, // tuples, widened to number[]
+          image,
+          error: problem,
           colours: null,
           positions: null,
           cells: null,
@@ -121,10 +143,22 @@ export const useSpatial = create<SpatialState>((set, get) => {
         });
         await gather();
       } catch (error) {
-        set({ error: error instanceof Error ? error.message : String(error) });
+        set({ error: message(error) });
       }
     },
     setCamera: (camera) => set({ camera }),
+    setImage: async (name) => {
+      const { sample, image: before } = get();
+      if (sample === null) return;
+      const seq = ++imageSeq; // also stops one still loading
+      if (name === before?.source) return;
+      try {
+        const image = await fetchImage(sample, name);
+        if (seq === imageSeq && get().sample === sample) set({ image, error: null });
+      } catch (error) {
+        if (seq === imageSeq) set({ error: message(error) });
+      }
+    },
     setShowImage: (showImage) => set({ showImage }),
     setImageOpacity: (imageOpacity) => set({ imageOpacity }),
     markFrame: () => {

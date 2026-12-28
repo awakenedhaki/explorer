@@ -137,6 +137,8 @@ Branch `p1c/02-channel-store`. Depends on P1C-01. Covers IM-F2, IM-F3, IM-N1, IM
 **As built.**
 
 - Split in two, because it passed 600 lines. This branch keeps the channels. `p1c/02b-image-choice` adds `Dataset.images(sample)` and the list of images (IM-F3). The manifest already holds a list of images per sample, so that the store's version does not change again.
+- Which images a sample has: those in the coordinate system that its region is shown in, except those named after another region. An image that several samples share is stored once. 3D images are left out. Of AnnData, those of `uns["spatial"]` that have a scale factor.
+- `GET /api/images/{sample}/info` and its tiles take `?name=`; the sample's own description lists the names. A region file can count in the pixels of any of the images.
 - The red, green and blue of a colour image share a chunk, because they are always read together.
 - `limits` is of the coarsest level, like the percentiles and the histogram. Averaging lowers the brightest pixels, so the finest level can hold higher values. On the Xenium example, 11,070 in the source is 9,589 there.
 - Whole numbers that span no more than 16 bits are stored exactly. Other values are within half a step of their channel's scaling, so one extreme pixel still costs the rest of its channel detail. Missing values become the lowest.

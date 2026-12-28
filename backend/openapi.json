@@ -1238,7 +1238,7 @@
     "/api/images/{sample}/info": {
       "get": {
         "summary": "Image Info",
-        "description": "A sample's image pyramid: levels, tile size and the affine to the sample.",
+        "description": "An image pyramid of a sample: levels, tile size and the affine to the sample.",
         "operationId": "image_info_api_images__sample__info_get",
         "parameters": [
           {
@@ -1249,6 +1249,24 @@
               "type": "string",
               "title": "Sample"
             }
+          },
+          {
+            "name": "name",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "One of the sample's images; the default without.",
+              "title": "Name"
+            },
+            "description": "One of the sample's images; the default without."
           }
         ],
         "responses": {
@@ -1316,6 +1334,24 @@
               "type": "integer",
               "title": "Row"
             }
+          },
+          {
+            "name": "name",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "One of the sample's images; the default without.",
+              "title": "Name"
+            },
+            "description": "One of the sample's images; the default without."
           }
         ],
         "responses": {
@@ -4624,9 +4660,12 @@
             "type": "number",
             "title": "Radius"
           },
-          "has_image": {
-            "type": "boolean",
-            "title": "Has Image"
+          "images": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Images"
           }
         },
         "type": "object",
@@ -4638,10 +4677,10 @@
           "units",
           "microns_per_unit",
           "radius",
-          "has_image"
+          "images"
         ],
         "title": "SampleInfo",
-        "description": "How to draw one spatial sample.\n\n``bounds`` is ``[x_min, y_min, x_max, y_max]``; ``radius`` is a\nsuggested point radius in coordinate units. ``units`` is ``\"µm\"`` when\n``microns_per_unit`` is known, otherwise ``\"units\"``. ``has_image`` says\nwhether ``/api/images/{sample}`` has a tissue image."
+        "description": "How to draw one spatial sample.\n\n``bounds`` is ``[x_min, y_min, x_max, y_max]``; ``radius`` is a\nsuggested point radius in coordinate units. ``units`` is ``\"µm\"`` when\n``microns_per_unit`` is known, otherwise ``\"units\"``. ``images`` names\nthe tissue images that ``/api/images/{sample}`` has, the default first."
       },
       "Selection": {
         "properties": {

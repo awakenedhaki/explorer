@@ -1,7 +1,9 @@
 import { execSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+
+import AxeBuilder from '@axe-core/playwright';
 
 import { expect, test, type Page } from './test';
 
@@ -147,6 +149,62 @@ test.describe('tissue image', () => {
     await page.getByRole('slider', { name: 'Image opacity' }).focus();
     await page.keyboard.press('ArrowLeft');
     await page.waitForFunction(() => window.__tessellum!.spatial().imageOpacity < 1);
+  });
+});
+
+test.describe('several images', () => {
+  let server: Server;
+  let folder: string;
+  test.beforeAll(async () => {
+    folder = mkdtempSync(path.join(os.tmpdir(), 'tessellum-images-'));
+    const store = path.join(folder, 'spots.tessellum.zarr');
+    const tessellum = process.env.TESSELLUM_CMD ?? 'uv run tessellum';
+    execSync(`${tessellum} prepare ${SPOTS} --out ${store}`, { stdio: 'ignore' });
+    // Give the first sample the image of the second one too.
+    const file = path.join(store, 'manifest.json');
+    const manifest = JSON.parse(readFileSync(file, 'utf-8'));
+    const [first, second] = manifest.samples;
+    first.images.push({ ...second.images[0], source: 'stains' });
+    writeFileSync(file, JSON.stringify(manifest));
+    server = await serve(store, 8833);
+  });
+  test.afterAll(() => {
+    server.stop();
+    rmSync(folder, { recursive: true, force: true });
+  });
+
+  test('any of them can be chosen, by keyboard too', async ({ page }) => {
+    await open(page, server.url);
+    const source = () => page.evaluate(() => window.__tessellum!.spatial().image?.source);
+    const camera = () => page.evaluate(() => window.__tessellum!.spatial().camera);
+    expect(await source()).toBe('hires');
+    const before = await camera();
+    const list = page.getByRole('combobox', { name: 'Image under the cells' });
+    await list.click();
+    await expect(page.getByRole('option')).toHaveText(['hires', 'stains']);
+    const tile = page.waitForRequest((r) => /\/tiles\/.*[?&]name=stains/.test(r.url()));
+    await page.getByRole('option', { name: 'stains' }).click();
+    expect((await (await tile).response())!.status()).toBe(200);
+    await expect.poll(source).toBe('stains');
+    expect(await camera()).toEqual(before);
+    const { violations } = await new AxeBuilder({ page }).include('.image-controls').analyze();
+    expect(violations.map((v) => v.id)).toEqual([]);
+
+    await list.focus();
+    for (const key of ['Enter', 'ArrowUp', 'Enter']) await page.keyboard.press(key);
+    await expect.poll(source).toBe('hires');
+
+    // Going back before the other has loaded keeps this one.
+    await page.evaluate(async () => {
+      const { setImage } = window.__tessellum!.spatial();
+      await Promise.all([setImage('stains'), setImage('hires')]);
+    });
+    expect(await source()).toBe('hires');
+
+    // The other sample has one image, so there is nothing to choose.
+    await page.evaluate(() => window.__tessellum!.spatial().setSample('s2'));
+    await expect(page.getByText('Tissue image (hires)')).toBeVisible();
+    await expect(list).toHaveCount(0);
   });
 });
 

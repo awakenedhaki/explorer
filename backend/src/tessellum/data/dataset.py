@@ -136,8 +136,12 @@ class Dataset(Protocol):
         """Return a sample's 10x scale factors; empty when there are none."""
         ...
 
-    def image(self, sample: str) -> SampleImage | None:
-        """Return a sample's tissue image as a pyramid, or None."""
+    def images(self, sample: str) -> list[str]:
+        """Return the names of a sample's tissue images, the default first."""
+        ...
+
+    def image(self, sample: str, name: str | None = None) -> SampleImage | None:
+        """Return an image as a pyramid; the default, or None, without a name."""
         ...
 
     def expression(self, gene: str, layer: str | None = None) -> np.ndarray:
@@ -151,6 +155,27 @@ class Dataset(Protocol):
     def close(self) -> None:
         """Release open files."""
         ...
+
+
+def image_name(names: list[str], sample: str, name: str | None) -> str | None:
+    """Return the name of the image to read.
+
+    Args:
+        names: The sample's images, the default first.
+        sample: The sample.
+        name: The one asked for; None for the default.
+
+    Returns:
+        Its name, or None when there is no default.
+
+    Raises:
+        KeyError: If the sample has no image of that name.
+    """
+    if name is None:
+        return names[0] if names else None
+    if name not in names:
+        raise KeyError(f"sample {sample!r} has no tissue image {name!r}")
+    return name
 
 
 def make_lod_order(n_obs: int) -> np.ndarray:

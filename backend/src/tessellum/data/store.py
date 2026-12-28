@@ -46,6 +46,7 @@ from tessellum.data.dataset import (
     Column,
     ColumnInfo,
     SpatialCoords,
+    image_name,
     make_lod_order,
 )
 from tessellum.data.images import (
@@ -217,6 +218,7 @@ def _write_contents(
         root.create_array(f"coords/{i}", data=dataset.embedding(name))
         embeddings.append({"name": name, "key": str(i)})
     samples = []
+    written: dict[int, dict[str, Any]] = {}  # an image may be in several samples
     for i, sample in enumerate(dataset.samples()):
         coords = dataset.spatial(sample)
         root.create_array(f"spatial/{i}/coords", data=coords.coords)
@@ -226,9 +228,14 @@ def _write_contents(
             "key": str(i),
             "scalefactors": dataset.scalefactors(sample),
         }
-        image = dataset.image(sample)
-        if image is not None:
-            sample_entry["images"] = [_write_image(root, f"images/{i}/0", image)]
+        images = []
+        for j, name in enumerate(dataset.images(sample)):
+            image = dataset.image(sample, name)
+            assert image is not None  # it has a name
+            if id(image) not in written:
+                written[id(image)] = _write_image(root, f"images/{i}/{j}", image)
+            images.append(written[id(image)])
+        sample_entry["images"] = images
         samples.append(sample_entry)
 
     root.create_array("lod/order", data=make_lod_order(dataset.n_obs))
@@ -375,7 +382,7 @@ class PreparedStore:
         self.root: Any = zarr.open_group(path, mode="r")
         self.n_obs = int(self.manifest["n_obs"])
         self.n_vars = int(self.manifest["n_vars"])
-        self._images: dict[str, SampleImage | None] = {}
+        self._images: dict[tuple[str, str], SampleImage] = {}
 
     def close(self) -> None:
         """Nothing to release; present for the protocol."""
@@ -517,25 +524,46 @@ class PreparedStore:
         entry = _find(self.manifest["samples"], sample, self.path, "spatial sample")
         return dict(entry.get("scalefactors", {}))
 
-    def image(self, sample: str) -> SampleImage | None:
-        """Return the sample's stored image pyramid.
+    def images(self, sample: str) -> list[str]:
+        """Return the names of a sample's tissue images.
 
         Args:
             sample: A name from ``samples``.
 
         Returns:
-            The image, or None when the source had none.
+            Their names, the default first.
         """
-        if sample not in self._images:
-            self._images[sample] = self._read_image(sample)
-        return self._images[sample]
+        return [str(info["source"]) for info in self._image_entries(sample)]
 
-    def _read_image(self, sample: str) -> SampleImage | None:
+    def image(self, sample: str, name: str | None = None) -> SampleImage | None:
+        """Return a stored image pyramid of a sample.
+
+        Args:
+            sample: A name from ``samples``.
+            name: A name from ``images``; None for the default.
+
+        Returns:
+            The image; None when the source had none and no name is given.
+
+        Raises:
+            KeyError: If there is no such sample or image.
+        """
+        names = self.images(sample)
+        name = image_name(names, sample, name)
+        if name is None:
+            return None
+        if (sample, name) not in self._images:
+            info = self._image_entries(sample)[names.index(name)]
+            self._images[sample, name] = self._read_image(sample, info)
+        return self._images[sample, name]
+
+    def _image_entries(self, sample: str) -> list[dict[str, Any]]:
         entry = _find(self.manifest["samples"], sample, self.path, "spatial sample")
         old = entry.get("image")  # version 2: one image, reduced to 8-bit RGB
-        info: Any = old or next(iter(entry.get("images", [])), None)
-        if info is None:
-            return None
+        return [old] if old else list(entry.get("images", []))
+
+    def _read_image(self, sample: str, info: dict[str, Any]) -> SampleImage:
+        entry = _find(self.manifest["samples"], sample, self.path, "spatial sample")
         key = info.get("key", f"images/{entry['key']}")
         levels = [
             ImageLevel(
@@ -549,7 +577,7 @@ class PreparedStore:
             )
         ]
         affine, name = np.asarray(info["to_sample"]), info["source"]
-        if old is not None:
+        if "channels" not in info:  # version 2
             coarsest = levels[-1].read(ALL, ALL)
             channels = describe_channels(coarsest, name_channels([], "colour"), None)
             cutoffs = info["cutoffs"]

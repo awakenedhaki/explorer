@@ -95,7 +95,7 @@ function fetchTile(
   const { run, source: name, sample } = info;
   if (run === undefined) {
     return api.GET('/api/images/{sample}/tiles/{level}/{col}/{row}', {
-      params: { path: { sample, level, col, row } },
+      params: { path: { sample, level, col, row }, query: { name } },
       parseAs: 'blob',
       signal,
     });
@@ -112,7 +112,9 @@ export function imageLayer(info: ShownImage, opacity: number) {
   const levels = info.levels.length;
   return new TileLayer<ImageBitmap | null>({
     // A layer keeps its tiles, so an image placed elsewhere needs a new one.
-    id: info.run ? `image-${info.source}-${info.to_sample.join()}` : `image-${info.sample}`,
+    id: info.run
+      ? `image-${info.source}-${info.to_sample.join()}`
+      : `image-${info.sample}-${info.source}`,
     TilesetClass: tilesetFor(info),
     // Without an extent, TileLayer hides everything below zoom 0, where a
     // whole tissue section usually sits.

@@ -42,8 +42,9 @@ read, and `prepare` refuses to write inside it or over it.
 - Samples come from the categorical column `library_id`, or else `sample`.
   Without either, all cells are treated as one sample.
 - The tissue image comes from `uns["spatial"][<sample>]`, laid out as `scanpy`
-  and `squidpy` do. The high-resolution image is used when there is one. The
-  sample names must match the entries of `uns["spatial"]`.
+  and `squidpy` do. The high-resolution image is shown first when there is one, and
+  the others can be chosen if they have a scale factor. The sample names must match
+  the entries of `uns["spatial"]`.
 
 ### SpatialData
 
@@ -52,8 +53,9 @@ a sample. Positions are the centres of the shapes, or the points, placed in the
 `global` coordinate system. When the store has several tables, name one with
 `--table`, unless one is called `table`.
 
-The tissue image is the one named after the region, such as
-`<region>_hires_image`, or the store's only image. An image is shown
+A sample has every image in the coordinate system of its region, except those named
+after another region. The one named after the region, such as `<region>_hires_image`,
+is shown first, or else the first in the store. Images in 3D are left out. An image is shown
 in colour when its channels are named `r`, `g` and `b`, or when it has three 8-bit
 channels without names, or numbered from 0 or 1. Of any other image, such as one with fluorescent stains,
 the first channel is shown in grey.

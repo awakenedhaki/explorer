@@ -51,6 +51,7 @@ interface TestSpatial {
   camera: { target: [number, number, number]; zoom: number } | null;
   firstFrameAt: number | null;
   setSample: (name: string) => Promise<void>;
+  setImage: (name: string) => Promise<void>;
   setCamera: (camera: { target: [number, number, number]; zoom: number }) => void;
   image: { levels: unknown[]; source: string } | null;
   showImage: boolean;

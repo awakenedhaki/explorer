@@ -501,7 +501,7 @@ export interface paths {
         };
         /**
          * Image Info
-         * @description A sample's image pyramid: levels, tile size and the affine to the sample.
+         * @description An image pyramid of a sample: levels, tile size and the affine to the sample.
          */
         get: operations["image_info_api_images__sample__info_get"];
         put?: never;
@@ -1839,8 +1839,8 @@ export interface components {
          *
          *     ``bounds`` is ``[x_min, y_min, x_max, y_max]``; ``radius`` is a
          *     suggested point radius in coordinate units. ``units`` is ``"µm"`` when
-         *     ``microns_per_unit`` is known, otherwise ``"units"``. ``has_image`` says
-         *     whether ``/api/images/{sample}`` has a tissue image.
+         *     ``microns_per_unit`` is known, otherwise ``"units"``. ``images`` names
+         *     the tissue images that ``/api/images/{sample}`` has, the default first.
          */
         SampleInfo: {
             /** Sample */
@@ -1863,8 +1863,8 @@ export interface components {
             microns_per_unit: number | null;
             /** Radius */
             radius: number;
-            /** Has Image */
-            has_image: boolean;
+            /** Images */
+            images: string[];
         };
         /**
          * Selection
@@ -2954,7 +2954,10 @@ export interface operations {
     };
     image_info_api_images__sample__info_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description One of the sample's images; the default without. */
+                name?: string | null;
+            };
             header?: never;
             path: {
                 sample: string;
@@ -2985,7 +2988,10 @@ export interface operations {
     };
     image_tile_api_images__sample__tiles__level___col___row__get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description One of the sample's images; the default without. */
+                name?: string | null;
+            };
             header?: never;
             path: {
                 sample: string;

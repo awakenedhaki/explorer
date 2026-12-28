@@ -1,7 +1,7 @@
 import { Dropdown } from '@carbon/react';
 import { useEffect, useState } from 'react';
 
-import { fetchImageName } from '../api/client';
+import { fetchImageNames } from '../api/client';
 import { useImages } from '../state/images';
 
 const GLOBAL = 'global';
@@ -23,13 +23,13 @@ const show = (system: string | null) =>
 /** Choose what the coordinates of a file count. */
 export function CoordinateSystemPicker(props: Props) {
   const { id, title, help, sample, value, disabled, onChange } = props;
-  const [image, setImage] = useState<{ sample: string; name: string | null } | null>(null);
+  const [own, setOwn] = useState<{ sample: string; names: string[] } | null>(null);
   useEffect(() => {
     if (sample === null) return;
     let current = true;
-    fetchImageName(sample).then(
-      (name) => current && setImage({ sample, name }),
-      () => current && setImage({ sample, name: null }), // the step says what is wrong
+    fetchImageNames(sample).then(
+      (names) => current && setOwn({ sample, names }),
+      () => current && setOwn({ sample, names: [] }), // the step says what is wrong
     );
     return () => {
       current = false;
@@ -37,7 +37,7 @@ export function CoordinateSystemPicker(props: Props) {
   }, [sample]);
   const transforms = useImages((s) => s.transforms);
   const systems = new Set([GLOBAL, value]);
-  if (image?.sample === sample && image.name) systems.add(`image:${image.name}`);
+  if (own?.sample === sample) for (const name of own.names) systems.add(`image:${name}`);
   for (const t of transforms) if (t.sample === sample) systems.add(t.source);
   return (
     <Dropdown
