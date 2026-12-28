@@ -1,0 +1,26 @@
+{
+  "rows": [
+    {
+      "target": "S2",
+      "metric": "channel_range_fps",
+      "value": 59.23414439569206,
+      "unit": "fps",
+      "threshold": 30,
+      "better": "higher",
+      "met": true,
+      "scope": "the range of 4 channels changed every frame for 5 s, 864 x 804, 1 million cells",
+      "status": "measured",
+      "size": "small.h5ad",
+      "fixture": "benchmarks/fixtures/small.h5ad",
+      "timestamp": "2026-12-28T23:20:55+00:00",
+      "commit": "9834ba0",
+      "machine": {
+        "platform": "darwin-27.3.0-arm64",
+        "processor": "arm64",
+        "cpus": 8,
+        "memory_gib": 16,
+        "browser": "chromium (Playwright)"
+      }
+    }
+  ]
+}

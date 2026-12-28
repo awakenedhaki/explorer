@@ -25,6 +25,10 @@ All notable changes to this project are recorded here. The format follows
 
 ### Changed
 
+- An image with channels is drawn from its original values, up to 16 bits, where it was
+  drawn from compressed 8-bit pictures. The view, exported figures and placing by
+  landmarks draw it alike. More data is sent for each part of such an image, which shows
+  over a slow remote connection.
 - Prepared stores have a new format, version 3, which 0.2.0 cannot open. Stores from
   0.2.0 still open; prepare the dataset again to keep all channels of its images.
 

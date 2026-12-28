@@ -13,6 +13,7 @@ import { TileLayer, _Tileset2D as Tileset2D } from '@deck.gl/geo-layers';
 import { BitmapLayer } from '@deck.gl/layers';
 
 import { api } from '../api/client';
+import type { ImageDisplay } from '../lib/channels';
 import type { ShownImage } from '../lib/landmarks';
 import {
   imageBounds,
@@ -22,8 +23,10 @@ import {
   type ImageInfo,
   type Point,
 } from '../lib/imageTiles';
+import { channelLayer } from './channelLayer';
 
-interface Index {
+/** Where a tile is; `z` counts from the coarsest level. */
+export interface TileIndex {
   x: number;
   y: number;
   z: number;
@@ -39,7 +42,7 @@ function tilesetFor(info: ImageInfo): typeof Tileset2D {
   const level = (z: number) => levels - 1 - z;
 
   class ImageTileset extends Tileset2D {
-    getTileIndices({ viewport }: { viewport: Viewport }): Index[] {
+    getTileIndices({ viewport }: { viewport: Viewport }): TileIndex[] {
       const { width, height } = viewport;
       const corners = [
         [0, 0],
@@ -55,19 +58,19 @@ function tilesetFor(info: ImageInfo): typeof Tileset2D {
       }));
     }
 
-    getTileId({ x, y, z }: Index): string {
+    getTileId({ x, y, z }: TileIndex): string {
       return `${z}/${x}/${y}`;
     }
 
-    getTileZoom({ z }: Index): number {
+    getTileZoom({ z }: TileIndex): number {
       return z;
     }
 
-    getParentIndex({ x, y, z }: Index): Index {
+    getParentIndex({ x, y, z }: TileIndex): TileIndex {
       return { x: Math.floor(x / 2), y: Math.floor(y / 2), z: z - 1 };
     }
 
-    getTileMetadata({ x, y, z }: Index): Record<string, unknown> {
+    getTileMetadata({ x, y, z }: TileIndex): Record<string, unknown> {
       const corners = tileCorners(info, level(z), x, y);
       const xs = corners.map((p) => p[0]);
       const ys = corners.map((p) => p[1]);
@@ -107,10 +110,9 @@ function fetchTile(
   });
 }
 
-/** The image layer for a sample; draw it before the points. */
-export function imageLayer(info: ShownImage, opacity: number) {
-  const levels = info.levels.length;
-  return new TileLayer<ImageBitmap | null>({
+/** What the layers of any image have in common. */
+export function tiling(info: ShownImage) {
+  return {
     // A layer keeps its tiles, so an image placed elsewhere needs a new one.
     id: info.run
       ? `image-${info.source}-${info.to_sample.join()}`
@@ -120,6 +122,15 @@ export function imageLayer(info: ShownImage, opacity: number) {
     // whole tissue section usually sits.
     extent: imageBounds(info),
     minZoom: null,
+  };
+}
+
+/** The layer for an image; draw it before the points. */
+export function imageLayer(info: ShownImage, opacity: number, display?: ImageDisplay) {
+  if (info.kind === 'channels') return channelLayer(info, opacity, display);
+  const levels = info.levels.length;
+  return new TileLayer<ImageBitmap | null>({
+    ...tiling(info),
     opacity,
     getTileData: async ({ index, signal }) => {
       const level = levels - 1 - index.z;

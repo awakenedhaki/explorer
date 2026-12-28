@@ -8,14 +8,15 @@
  *
  * Rows are appended to benchmarks/reports/<date>.json, as benchmarks/run.py does.
  */
-import { execSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync, execSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
 import { expect, test } from './test';
 
 import { TOKEN } from '../playwright.config';
+import { serve } from './serve';
 
 const PAN_SECONDS = 5;
 // S1 to S3 are set for 1 million cells; above that, 30 s and 20 fps are
@@ -224,4 +225,81 @@ test('selecting every cell, request to highlighted frame', async ({ page }) => {
   console.log(`selection: ${times.map((t) => t.toFixed(3)).join(', ')} s`);
   const count = await page.evaluate(() => window.__tessellum!.selection().cells!.length);
   expect(count).toBe(cells);
+});
+
+test('S2 while the range of four full-screen channels changes', async ({ page }) => {
+  test.setTimeout(600_000);
+  const folder = mkdtempSync(path.join(os.tmpdir(), 'tessellum-bench-'));
+  const store = path.join(folder, 'stains.tessellum.zarr');
+  const settings = path.join(folder, 'settings.json');
+  writeFileSync(settings, '{"stains": {}, "decimals": {}}');
+  const size = ['3000', '4000', '1000000']; // height, width, cells
+  execFileSync('uv', ['run', 'python', 'e2e/channels.py', store, settings, folder, ...size]);
+  const server = await serve(store, 8838);
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`${server.url}/?token=${TOKEN}`);
+    await page.waitForFunction(() => window.__tessellum?.spatial().firstFrameAt != null);
+    await page.getByRole('button', { name: 'Maximise the spatial view' }).click();
+    const channels = ['DAPI', 'Boundary', 'Interior RNA', 'Interior protein'];
+    await page.evaluate(async (names) => {
+      const hook = window.__tessellum!;
+      await hook.spatial().setImage('stains');
+      for (const name of names) hook.channels().setChannel('stains', name, { visible: true });
+      // One pixel of the image to one of the screen: the most tiles.
+      const { target } = hook.spatial().camera!;
+      hook.spatial().setCamera({ target, zoom: -1 });
+    }, channels);
+    await page.waitForLoadState('networkidle');
+    await page.waitForTimeout(1000);
+    const found = await page.evaluate(
+      async ({ names, seconds }) => {
+        const hook = window.__tessellum!;
+        const gaps: number[] = [];
+        const start = performance.now();
+        let last = start;
+        while (last - start < seconds * 1000) {
+          const low = 100 * (gaps.length % 100);
+          for (const name of names)
+            hook.channels().setChannel('stains', name, { range: [low, 50_000] });
+          await new Promise(requestAnimationFrame);
+          const gl = document.querySelector<HTMLCanvasElement>(
+            '[data-testid=spatial-canvas] canvas',
+          )!;
+          // Reading a pixel waits until the graphics card is done.
+          gl.getContext('webgl2')!.readPixels(0, 0, 1, 1, 6408, 5121, new Uint8Array(4));
+          const now = performance.now();
+          gaps.push(now - last);
+          last = now;
+        }
+        const sorted = [...gaps].sort((a, b) => a - b);
+        const { width, height } = document
+          .querySelector('[data-testid=spatial-canvas]')!
+          .getBoundingClientRect();
+        return {
+          fps: (1000 * gaps.length) / (last - start),
+          p95: sorted[Math.floor(0.95 * sorted.length)]!,
+          size: `${Math.round(width)} x ${Math.round(height)}`,
+        };
+      },
+      { names: channels, seconds: PAN_SECONDS },
+    );
+    appendRow({
+      target: 'S2',
+      metric: 'channel_range_fps',
+      value: found.fps,
+      unit: 'fps',
+      threshold: 30,
+      better: 'higher',
+      met: found.fps >= 30,
+      scope: `the range of 4 channels changed every frame for ${PAN_SECONDS} s, ${found.size}, 1 million cells`,
+    });
+    console.log(
+      `channels: ${found.fps.toFixed(1)} fps, 95% of frames within ${found.p95.toFixed(1)} ms, ${found.size}`,
+    );
+    expect(found.fps).toBeGreaterThan(0);
+  } finally {
+    server.stop();
+    rmSync(folder, { recursive: true, force: true, maxRetries: 5 });
+  }
 });

@@ -7,6 +7,7 @@ import { useDataset } from './state/dataset';
 import { useImages } from './state/images';
 import { useLod } from './state/lod';
 import { useSelection } from './state/selection';
+import { useChannels } from './state/channels';
 import { useSession } from './state/session';
 import { useSpatial } from './state/spatial';
 import { useSummaries } from './state/summaries';
@@ -29,6 +30,7 @@ if (import.meta.env.MODE === 'e2e') {
     summaries: () => useSummaries.getState(),
     workflow: () => useWorkflow.getState(),
     images: () => useImages.getState(),
+    channels: () => useChannels.getState(),
     frames: () => frameCounter.count,
   };
 }

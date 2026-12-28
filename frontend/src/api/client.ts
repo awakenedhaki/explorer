@@ -114,12 +114,15 @@ type BinaryPath =
   | '/api/embeddings/{name}'
   | '/api/spatial/{sample}'
   | '/api/spatial/{sample}/indices'
-  | '/api/expression/{gene}';
+  | '/api/expression/{gene}'
+  | '/api/images/{sample}/raw/{level}/{col}/{row}'
+  | '/api/runs/{run}/images/{name}/raw/{level}/{col}/{row}';
 
 /** Fetch a binary route and decode it into a typed array. */
 export async function fetchArray<P extends BinaryPath>(
   path: P,
   params: Record<string, unknown>,
+  signal?: AbortSignal,
 ): Promise<DecodedArray> {
   // openapi-fetch types each path's params; the union here needs a cast.
   const { data, error, response } = await (
@@ -131,7 +134,7 @@ export async function fetchArray<P extends BinaryPath>(
       error?: unknown;
       response: Response;
     }>
-  )(path, { params, parseAs: 'arrayBuffer' });
+  )(path, { params, parseAs: 'arrayBuffer', signal });
   if (data === undefined) fail(response, error);
   return decodeArray(
     data,
