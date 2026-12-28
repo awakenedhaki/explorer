@@ -3,6 +3,7 @@
 import io
 import json
 from pathlib import Path
+from typing import Any
 
 import anndata as ad
 import numpy as np
@@ -180,22 +181,15 @@ def test_older_stores_are_refused(store: Path, tmp_path: Path) -> None:
         open_dataset(old)
 
 
-def test_spatialdata_multiscale_levels_are_reused(tmp_path: Path) -> None:
+def write_spatialdata(path: Path, images: dict[str, Any]) -> None:
+    """Write a store of 20 spots, in the region ``spots``, with these images."""
     import geopandas as gpd
     import pandas as pd
     import spatialdata as sd
-    from spatialdata.models import Image2DModel, ShapesModel, TableModel
-    from spatialdata.transformations import Identity, Scale
+    from spatialdata.models import ShapesModel, TableModel
+    from spatialdata.transformations import Identity
 
-    rng = np.random.default_rng(1)
-    pixels = rng.integers(0, 255, (3, 1300, 1100)).astype(np.uint8)
-    image = Image2DModel.parse(
-        pixels,
-        dims=("c", "y", "x"),
-        scale_factors=[2, 2],
-        transformations={"global": Scale([0.5, 0.5], axes=("x", "y"))},
-    )
-    xy = rng.random((20, 2)) * 500
+    xy = np.random.default_rng(1).random((20, 2)) * 500
     shapes = ShapesModel.parse(
         gpd.GeoDataFrame(
             {"radius": np.full(20, 2.0)}, geometry=gpd.points_from_xy(*xy.T)
@@ -208,12 +202,25 @@ def test_spatialdata_multiscale_levels_are_reused(tmp_path: Path) -> None:
     table = TableModel.parse(
         table, region="spots", region_key="region", instance_key="spot_id"
     )
-    path = tmp_path / "sd.zarr"
     sd.SpatialData(
-        images={"spots_hires_image": image, "other": image},
-        shapes={"spots": shapes},
-        tables={"table": table},
+        images=images, shapes={"spots": shapes}, tables={"table": table}
     ).write(path)
+
+
+def test_spatialdata_multiscale_levels_are_reused(tmp_path: Path) -> None:
+    from spatialdata.models import Image2DModel
+    from spatialdata.transformations import Scale
+
+    rng = np.random.default_rng(1)
+    pixels = rng.integers(0, 255, (3, 1300, 1100)).astype(np.uint8)
+    image = Image2DModel.parse(
+        pixels,
+        dims=("c", "y", "x"),
+        scale_factors=[2, 2],
+        transformations={"global": Scale([0.5, 0.5], axes=("x", "y"))},
+    )
+    path = tmp_path / "sd.zarr"
+    write_spatialdata(path, {"spots_hires_image": image, "other": image})
     with open_dataset(path) as ds:
         got = ds.image("spots")
         assert got is not None and got.name == "spots_hires_image"
@@ -227,3 +234,55 @@ def test_spatialdata_multiscale_levels_are_reused(tmp_path: Path) -> None:
         np.testing.assert_array_equal(
             tile(got, 0, 1, 2), np.moveaxis(pixels, 0, -1)[512:768, 256:512]
         )
+
+
+STAINS = ["DAPI", "Boundary", "Interior RNA", "Interior protein"]
+
+
+@pytest.mark.parametrize(
+    ("names", "n", "dtype", "colour"),
+    [
+        (STAINS, 4, np.uint16, False),
+        (STAINS[:3], 3, np.uint8, False),
+        (None, 4, np.uint16, False),
+        (None, 4, np.uint8, False),
+        (None, 3, np.uint16, False),
+        (None, 3, np.uint8, True),
+        (["r", "g", "b"], 3, np.uint8, True),
+        (["r", "g", "b", "a"], 4, np.uint8, True),
+    ],
+)
+def test_spatialdata_channels_are_not_drawn_as_colours(
+    tmp_path: Path, names: list[str] | None, n: int, dtype: Any, colour: bool
+) -> None:
+    from spatialdata.models import Image2DModel
+
+    # Each channel is brighter than the one before, which must not matter.
+    ramp = np.arange(60 * 50).reshape(60, 50) % 200
+    pixels = np.stack([ramp[:: (-1) ** k] + 10 * k for k in range(n)]).astype(dtype)
+    image = Image2DModel.parse(pixels, dims=("c", "y", "x"), c_coords=names)
+    write_spatialdata(tmp_path / "sd.zarr", {"spots_hires_image": image})
+    with open_dataset(tmp_path / "sd.zarr") as ds:
+        got = ds.image("spots")
+        assert got is not None
+        drawn = tile(got, 0, 0, 0)
+    if colour:
+        np.testing.assert_array_equal(drawn, np.moveaxis(pixels[:3], 0, -1))
+    else:
+        first = pixels[0]
+        expected = to_rgb8(first, cutoffs_for(first))
+        np.testing.assert_array_equal(drawn, expected)
+
+
+def test_scanpy_images_lose_only_their_transparency(
+    spots: ad.AnnData, tmp_path: Path
+) -> None:
+    copy = spots.copy()
+    images = copy.uns["spatial"]["s1"]["images"]
+    source = images["hires"]
+    images["hires"] = np.dstack([source, np.full(source.shape[:2], 128, np.uint8)])
+    copy.write_h5ad(tmp_path / "clear.h5ad")
+    with open_dataset(tmp_path / "clear.h5ad") as ds:
+        image = ds.image("s1")
+        assert image is not None
+        np.testing.assert_array_equal(tile(image, 0, 0, 0), source[:TILE, :TILE])

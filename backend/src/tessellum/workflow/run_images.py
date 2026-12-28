@@ -9,6 +9,7 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
+from xml.etree import ElementTree
 
 import numpy as np
 import zarr
@@ -21,6 +22,7 @@ from tessellum.data.images import (
     SampleImage,
     cutoffs_for,
     halve,
+    is_colour,
     region_reader,
     to_rgb8,
 )
@@ -68,8 +70,8 @@ def add_image(
     """Copy a TIFF or OME-TIFF into a run, as a pyramid.
 
     The file is read a band at a time and is not changed. Of an image with
-    several planes or series the first is taken; of one with channels, three
-    are red, green and blue, and otherwise the first is shown in grey.
+    several planes or series the first is taken. Of one whose channels are not
+    colours, such as stains, the first is shown in grey.
 
     Args:
         run: The run.
@@ -184,28 +186,40 @@ def _open_tiff(path: Path) -> Iterator[_Plane]:
                 offset=series.dataoffset,
                 shape=series.shape,
             )
-        yield _Plane(array, series.axes, path.name)
+        yield _Plane(array, series.axes, path.name, _channel_names(file))
+
+
+def _channel_names(file: Any) -> list[str]:
+    """The names of an OME-TIFF's channels; empty when the file has none."""
+    if not file.is_ome:
+        return []
+    pixels = ElementTree.fromstring(file.ome_metadata).find("{*}Image/{*}Pixels")
+    found = [] if pixels is None else pixels.findall("{*}Channel")
+    return [channel.get("Name", "") for channel in found]
 
 
 class _Plane:
     """Rows and columns of an image whose other axes may come in any order."""
 
-    def __init__(self, array: Any, axes: str, name: str):
+    def __init__(self, array: Any, axes: str, name: str, channels: list[str]):
         if "Y" not in axes or "X" not in axes:
             raise ValueError(f"{name}: not an image: its axes are {axes}")
         self._array, self._axes = array, axes
-        channels = next((a for a in "SC" if a in axes), None)
-        n = 1 if channels is None else array.shape[axes.index(channels)]
-        # Three channels are a colour image, and four have transparency too.
-        self._channels = channels if n in (3, 4) else None
+        # The samples of one pixel are its colour, and a fourth its transparency.
+        # Planes of their own may be stains instead.
+        axis = next((a for a in "SC" if a in axes), None)
+        n = 1 if axis is None else array.shape[axes.index(axis)]
+        names = channels if len(channels) == n else [""] * n
+        colour = n in (3, 4) if axis == "S" else is_colour(names, array.dtype)
+        self._colours = axis if colour else None
         self.height = int(array.shape[axes.index("Y")])
         self.width = int(array.shape[axes.index("X")])
 
     def read(self, rows: slice, cols: slice) -> np.ndarray:
-        at = {"Y": rows, "X": cols, self._channels: slice(None)}
+        at = {"Y": rows, "X": cols, self._colours: slice(3)}
         found = np.asarray(self._array[tuple(at.get(a, 0) for a in self._axes)])
         left = [a for a in self._axes if a in at]
-        order = [left.index(a) for a in ("Y", "X", self._channels) if a in left]
+        order = [left.index(a) for a in ("Y", "X", self._colours) if a in left]
         return found.transpose(order)
 
 

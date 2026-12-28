@@ -13,6 +13,11 @@ All notable changes to this project are recorded here. The format follows
 
 ### Fixed
 
+- Images with fluorescent stains are no longer drawn in false colour. Of an image
+  with four channels, the first three were taken for red, green and blue, and the
+  fourth was dropped. The first is now shown in grey. An image that was prepared
+  or added earlier keeps its colours: prepare the dataset again, or add the image
+  again under another name.
 - Drawing regions: on a slow computer, corners clicked just after choosing a tool
   were lost. A tool is now chosen only once it works.
 
