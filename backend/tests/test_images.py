@@ -32,6 +32,7 @@ from tessellum.data.images import (
 )
 from tessellum.data.store import default_output, write_store
 from tessellum.server.app import create_app
+from tessellum.server.binary import decode
 
 AUTH = {"Authorization": "Bearer t"}
 
@@ -605,3 +606,40 @@ def test_a_store_of_version_2_still_opens(
         np.testing.assert_array_equal(
             rgb8_tile(image, 0, 1, 0), source[:TILE, TILE : 2 * TILE]
         )
+
+
+@pytest.mark.parametrize("dtype", [np.uint8, np.uint16, np.float32])
+def test_raw_tiles_are_the_stored_values(tmp_path: Path, dtype: Any) -> None:
+    from spatialdata.models import Image2DModel
+
+    rng = np.random.default_rng(3)
+    highest = 200 if dtype == np.float32 else np.iinfo(dtype).max + 1
+    pixels = (rng.random((3, 300, 500)) * highest).astype(dtype)
+    pixels[2] = 7  # one that gzip makes smaller
+    image = Image2DModel.parse(pixels, dims=("c", "y", "x"), c_coords=STAINS[:3])
+    write_spatialdata(tmp_path / "sd.zarr", {"stains": image})
+    with open_dataset(tmp_path / "sd.zarr") as reader:
+        out = write_store(reader, tmp_path / "out.tessellum.zarr")
+    for path in (tmp_path / "sd.zarr", out):
+        with open_dataset(path) as ds:
+            client = TestClient(create_app(ds, "t"), headers=AUTH)
+            info = client.get("/api/images/spots/info").json()
+            for channel in range(3):
+                query = {"channel": channel, "name": "stains"}
+                got = client.get("/api/images/spots/raw/0/1/1", params=query)
+                headers = got.headers
+                assert headers["x-shape"] == "44,244"  # rows, columns
+                assert ("content-encoding" in headers) == (channel == 2)
+                assert "max-age" in headers["cache-control"]
+                assert "Accept-Encoding" in headers["vary"]
+                stored = decode(got.content, headers["x-dtype"], headers["x-shape"])
+                assert stored.dtype == (np.uint8 if dtype == np.uint8 else np.uint16)
+                scale, offset = (info["scaling"] or [(1, 0)] * 3)[channel]
+                source = pixels[channel, 256:, 256:]
+                off = np.abs(stored * scale + offset - source.astype(float)).max()
+                assert off <= (scale * 0.501 if info["scaling"] else 0)
+            for wrong in ({"channel": 3}, {"channel": -1}):
+                got = client.get("/api/images/spots/raw/0/0/0", params=wrong)
+                assert got.status_code == 404
+            got = client.get("/api/images/spots/raw/0/9/9", params={"channel": 0})
+            assert got.status_code == 404

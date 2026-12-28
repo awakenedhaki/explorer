@@ -179,6 +179,15 @@ Branch `p1c/03-channel-layer`. Depends on P1C-02. Covers IM-F4, IM-N3, IM-N4.
 
 **Done when.** The pixel test passes, and changing a range on four full-screen channels keeps the 30 frames per second of S2 on the reference laptop.
 
+**As built.**
+
+- Mean size of a tile of 256 by 256 pixels, on made-up stains with camera noise. One raw tile is sent for each visible channel:
+
+  | Image | Raw, 16 bits | Raw, 8 bits | JPEG |
+  | --- | --- | --- | --- |
+  | Sparse nuclei, dark background | 57 KB | 13 KB | 4 KB |
+  | Dense and bright | 112 KB | 41 KB | 9 KB |
+
 ### P1C-04 Channel panel
 
 Branch `p1c/04-channel-panel`. Depends on P1C-03. Covers IM-F5 to IM-F8, IM-F18 and IM-F19, and IM-F17 for channels.

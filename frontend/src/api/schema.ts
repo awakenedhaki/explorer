@@ -212,6 +212,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run}/images/{name}/raw/{level}/{col}/{row}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Run Image Raw Tile
+         * @description One channel of a tile of an added image, as stored: rows by columns.
+         */
+        get: operations["run_image_raw_tile_api_runs__run__images__name__raw__level___col___row__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/transforms/matrix": {
         parameters: {
             query?: never;
@@ -526,6 +546,26 @@ export interface paths {
          *     Of an image whose channels are not colours, the first is drawn in grey.
          */
         get: operations["image_tile_api_images__sample__tiles__level___col___row__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/images/{sample}/raw/{level}/{col}/{row}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Image Raw Tile
+         * @description One channel of a tile, as stored: rows by columns.
+         */
+        get: operations["image_raw_tile_api_images__sample__raw__level___col___row__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2495,6 +2535,45 @@ export interface operations {
             };
         };
     };
+    run_image_raw_tile_api_runs__run__images__name__raw__level___col___row__get: {
+        parameters: {
+            query: {
+                channel: number;
+            };
+            header?: never;
+            path: {
+                name: string;
+                level: number;
+                col: number;
+                row: number;
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Little-endian array; see the X-Dtype and X-Shape headers. */
+            200: {
+                headers: {
+                    "X-Dtype"?: "float32" | "int32" | "uint32" | "uint8" | "uint16";
+                    "X-Shape"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     parse_matrix_api_transforms_matrix_post: {
         parameters: {
             query?: never;
@@ -2645,7 +2724,7 @@ export interface operations {
             /** @description Little-endian array; see the X-Dtype and X-Shape headers. */
             200: {
                 headers: {
-                    "X-Dtype"?: "float32" | "int32" | "uint32";
+                    "X-Dtype"?: "float32" | "int32" | "uint32" | "uint8" | "uint16";
                     "X-Shape"?: string;
                     [name: string]: unknown;
                 };
@@ -2741,7 +2820,7 @@ export interface operations {
             /** @description Little-endian array; see the X-Dtype and X-Shape headers. */
             200: {
                 headers: {
-                    "X-Dtype"?: "float32" | "int32" | "uint32";
+                    "X-Dtype"?: "float32" | "int32" | "uint32" | "uint8" | "uint16";
                     "X-Shape"?: string;
                     [name: string]: unknown;
                 };
@@ -2768,7 +2847,7 @@ export interface operations {
             /** @description Little-endian array; see the X-Dtype and X-Shape headers. */
             200: {
                 headers: {
-                    "X-Dtype"?: "float32" | "int32" | "uint32";
+                    "X-Dtype"?: "float32" | "int32" | "uint32" | "uint8" | "uint16";
                     "X-Shape"?: string;
                     [name: string]: unknown;
                 };
@@ -2801,7 +2880,7 @@ export interface operations {
             /** @description Little-endian array; see the X-Dtype and X-Shape headers. */
             200: {
                 headers: {
-                    "X-Dtype"?: "float32" | "int32" | "uint32";
+                    "X-Dtype"?: "float32" | "int32" | "uint32" | "uint8" | "uint16";
                     "X-Shape"?: string;
                     [name: string]: unknown;
                 };
@@ -2834,7 +2913,7 @@ export interface operations {
             /** @description Little-endian array; see the X-Dtype and X-Shape headers. */
             200: {
                 headers: {
-                    "X-Dtype"?: "float32" | "int32" | "uint32";
+                    "X-Dtype"?: "float32" | "int32" | "uint32" | "uint8" | "uint16";
                     "X-Shape"?: string;
                     [name: string]: unknown;
                 };
@@ -2933,7 +3012,7 @@ export interface operations {
             /** @description Little-endian array; see the X-Dtype and X-Shape headers. */
             200: {
                 headers: {
-                    "X-Dtype"?: "float32" | "int32" | "uint32";
+                    "X-Dtype"?: "float32" | "int32" | "uint32" | "uint8" | "uint16";
                     "X-Shape"?: string;
                     [name: string]: unknown;
                 };
@@ -3023,6 +3102,46 @@ export interface operations {
             };
         };
     };
+    image_raw_tile_api_images__sample__raw__level___col___row__get: {
+        parameters: {
+            query: {
+                channel: number;
+                /** @description One of the sample's images; the default without. */
+                name?: string | null;
+            };
+            header?: never;
+            path: {
+                sample: string;
+                level: number;
+                col: number;
+                row: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Little-endian array; see the X-Dtype and X-Shape headers. */
+            200: {
+                headers: {
+                    "X-Dtype"?: "float32" | "int32" | "uint32" | "uint8" | "uint16";
+                    "X-Shape"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     select_api_select_post: {
         parameters: {
             query?: {
@@ -3042,7 +3161,7 @@ export interface operations {
             /** @description Little-endian array; see the X-Dtype and X-Shape headers. */
             200: {
                 headers: {
-                    "X-Dtype"?: "float32" | "int32" | "uint32";
+                    "X-Dtype"?: "float32" | "int32" | "uint32" | "uint8" | "uint16";
                     "X-Shape"?: string;
                     [name: string]: unknown;
                 };

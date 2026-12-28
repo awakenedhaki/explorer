@@ -492,6 +492,111 @@
         }
       }
     },
+    "/api/runs/{run}/images/{name}/raw/{level}/{col}/{row}": {
+      "get": {
+        "summary": "Run Image Raw Tile",
+        "description": "One channel of a tile of an added image, as stored: rows by columns.",
+        "operationId": "run_image_raw_tile_api_runs__run__images__name__raw__level___col___row__get",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          },
+          {
+            "name": "level",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Level"
+            }
+          },
+          {
+            "name": "col",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Col"
+            }
+          },
+          {
+            "name": "row",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Row"
+            }
+          },
+          {
+            "name": "run",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Channel"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Little-endian array; see the X-Dtype and X-Shape headers.",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "headers": {
+              "X-Dtype": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "float32",
+                    "int32",
+                    "uint32",
+                    "uint8",
+                    "uint16"
+                  ]
+                }
+              },
+              "X-Shape": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/transforms/matrix": {
       "post": {
         "summary": "Parse Matrix",
@@ -725,7 +830,9 @@
                   "enum": [
                     "float32",
                     "int32",
-                    "uint32"
+                    "uint32",
+                    "uint8",
+                    "uint16"
                   ]
                 }
               },
@@ -862,7 +969,9 @@
                   "enum": [
                     "float32",
                     "int32",
-                    "uint32"
+                    "uint32",
+                    "uint8",
+                    "uint16"
                   ]
                 }
               },
@@ -936,7 +1045,9 @@
                   "enum": [
                     "float32",
                     "int32",
-                    "uint32"
+                    "uint32",
+                    "uint8",
+                    "uint16"
                   ]
                 }
               },
@@ -994,7 +1105,9 @@
                   "enum": [
                     "float32",
                     "int32",
-                    "uint32"
+                    "uint32",
+                    "uint8",
+                    "uint16"
                   ]
                 }
               },
@@ -1052,7 +1165,9 @@
                   "enum": [
                     "float32",
                     "int32",
-                    "uint32"
+                    "uint32",
+                    "uint8",
+                    "uint16"
                   ]
                 }
               },
@@ -1211,7 +1326,9 @@
                   "enum": [
                     "float32",
                     "int32",
-                    "uint32"
+                    "uint32",
+                    "uint8",
+                    "uint16"
                   ]
                 }
               },
@@ -1374,6 +1491,120 @@
         }
       }
     },
+    "/api/images/{sample}/raw/{level}/{col}/{row}": {
+      "get": {
+        "summary": "Image Raw Tile",
+        "description": "One channel of a tile, as stored: rows by columns.",
+        "operationId": "image_raw_tile_api_images__sample__raw__level___col___row__get",
+        "parameters": [
+          {
+            "name": "sample",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Sample"
+            }
+          },
+          {
+            "name": "level",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Level"
+            }
+          },
+          {
+            "name": "col",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Col"
+            }
+          },
+          {
+            "name": "row",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Row"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Channel"
+            }
+          },
+          {
+            "name": "name",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "One of the sample's images; the default without.",
+              "title": "Name"
+            },
+            "description": "One of the sample's images; the default without."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Little-endian array; see the X-Dtype and X-Shape headers.",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "headers": {
+              "X-Dtype": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "float32",
+                    "int32",
+                    "uint32",
+                    "uint8",
+                    "uint16"
+                  ]
+                }
+              },
+              "X-Shape": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/select": {
       "post": {
         "summary": "Select",
@@ -1427,7 +1658,9 @@
                   "enum": [
                     "float32",
                     "int32",
-                    "uint32"
+                    "uint32",
+                    "uint8",
+                    "uint16"
                   ]
                 }
               },

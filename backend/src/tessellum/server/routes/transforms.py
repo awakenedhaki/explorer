@@ -10,8 +10,9 @@ from pydantic import BaseModel, Field
 
 from tessellum.data.images import TILE, rgb8_tile
 from tessellum.jobs import JobContext, JobRunner
+from tessellum.server.binary import BINARY_RESPONSE
 from tessellum.server.deps import DatasetDep, RunDep, read
-from tessellum.server.routes.images import CACHE, encode_jpeg
+from tessellum.server.routes.images import CACHE, encode_jpeg, raw_tile
 from tessellum.server.routes.summaries import JobStatus, status_of
 from tessellum.workflow import transforms as tf
 from tessellum.workflow.run import AnalysisRun
@@ -106,6 +107,25 @@ async def run_image_tile(
     return Response(body, media_type="image/jpeg", headers=CACHE)
 
 
+@router.get(
+    "/runs/{run}/images/{name}/raw/{level}/{col}/{row}",
+    response_class=Response,
+    responses=BINARY_RESPONSE,
+)
+async def run_image_raw_tile(
+    request: Request,
+    run: RunDep,
+    name: str,
+    level: int,
+    col: int,
+    row: int,
+    channel: int,
+) -> Response:
+    """One channel of a tile of an added image, as stored: rows by columns."""
+    at = (level, col, row, channel)
+    return await read(request, _raw, request, run, name, *at)
+
+
 @router.post("/transforms/matrix")
 async def parse_matrix(body: Annotated[MatrixText, Body()]) -> tf.FromMatrix:
     """Read a matrix from a file's text."""
@@ -149,3 +169,7 @@ async def save_transform(
 
 def _jpeg(run: AnalysisRun, name: str, level: int, col: int, row: int) -> bytes:
     return encode_jpeg(rgb8_tile(open_image(run, name), level, col, row))
+
+
+def _raw(request: Request, run: AnalysisRun, name: str, *at: int) -> Response:
+    return raw_tile(request, open_image(run, name), *at)
