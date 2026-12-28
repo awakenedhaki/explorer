@@ -51,6 +51,11 @@ class OpenRequest(BaseModel):
         description="Prepare it first if needed. Without, it opens as it is: "
         "slower by gene, but with every layer.",
     )
+    again: bool = Field(
+        default=False,
+        description="Prepare it even if there is an up-to-date copy, which is "
+        "replaced. Leave it out when opening the dataset after the job.",
+    )
 
 
 class Opened(BaseModel):
@@ -101,7 +106,7 @@ async def open_from_folder(
     opened: OpenDatasets = state.datasets
     if body.prepare:
         path = await read(request, ready_store, folder, data_dir(), body.path)
-        if path is None:
+        if path is None or body.again:
             job_id = state.jobs.submit_once(
                 f"prepare {resolve_inside(folder, body.path)}",
                 prepare_into,

@@ -315,6 +315,8 @@ def test_planes_first_ome_and_more_bits(run: AnalysisRun, tmp_path: Path) -> Non
     [
         (["DAPI", "Boundary", "RNA", "Protein"], 4, np.uint16, False),
         (["DAPI", "Boundary", "RNA"], 3, np.uint8, False),
+        (["405", "488", "561", "640"], 4, np.uint16, False),
+        (["488", "561", "640"], 3, np.uint8, False),
         (None, 4, np.uint16, False),
         (None, 4, np.uint8, False),
         (None, 3, np.uint16, False),
@@ -358,16 +360,19 @@ def test_an_added_image_keeps_every_channel(
     run: AnalysisRun, tmp_path: Path, n: int, dtype: Any
 ) -> None:
     rng = np.random.default_rng(3)
-    planes = (rng.random((n, 1100, 1030)) * 200).astype(dtype)
+    planes = rng.random((n, 1100, 1030)) * 200
+    planes[0] /= 50  # faint beside the others
+    planes = planes.astype(dtype)
     about = {"axes": "CYX", "Channel": {"Name": [f"stain {k}" for k in range(n)]}}
     file = tmp_path / "c.ome.tif"
     tifffile.imwrite(file, planes, photometric="minisblack", metadata=about)
     info = add_image(run, file, "c")
     image = open_image(run, "c")
     levels = [lv.read(slice(None), slice(None)) for lv in image.levels]
-    step = 0 if image.scaling is None else image.scaling[0]
+    steps = [scale for scale, _ in image.scaling or [(0.0, 0.0)] * n]
     values = to_source(levels[0], image.scaling)
-    assert np.abs(values - planes.transpose(1, 2, 0)).max() <= step * 0.501
+    off = np.abs(values - planes.transpose(1, 2, 0)).max(axis=(0, 1))
+    assert (off <= np.multiply(steps, 0.501)).all()
     assert (levels[1] == halve(levels[0])).all()
     assert run_images(run) == [info]
     assert len(info.channels) == n

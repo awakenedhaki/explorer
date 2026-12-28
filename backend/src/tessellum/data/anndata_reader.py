@@ -377,7 +377,7 @@ class AnnDataReader:
             pixels = pixels[:, :, None]
         kind: Kind = "colour" if pixels.shape[2] in (3, 4) else "channels"
         pixels = pixels[:, :, : 3 if kind == "colour" else 1]
-        scaling = scaling_for(pixels.dtype, [pixels], kind)
+        scaling = scaling_for(pixels.dtype, [(ALL, pixels)], pixels.shape[2], kind)
         stored = to_stored(pixels, scaling)
         height, width = stored.shape[:2]
         levels = pyramid(height, width, region_reader(stored))

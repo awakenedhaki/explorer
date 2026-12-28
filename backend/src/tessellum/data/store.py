@@ -557,7 +557,7 @@ class PreparedStore:
                 levels, affine, name, channels, "colour", cutoffs=cutoffs
             )
         channels = [Channel.model_validate(channel) for channel in info["channels"]]
-        scaling = info["scaling"] and tuple(info["scaling"])
+        scaling = info["scaling"] and [tuple(one) for one in info["scaling"]]
         return SampleImage(levels, affine, name, channels, info["kind"], scaling)
 
     def lod_order(self) -> np.ndarray:

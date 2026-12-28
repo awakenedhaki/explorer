@@ -13,12 +13,14 @@ from PIL import Image
 
 from tessellum.data.dataset import open_dataset
 from tessellum.data.images import (
+    ALL,
     COARSEST,
     TILE,
     Kind,
     SampleImage,
     describe_channels,
     halve,
+    is_colour,
     name_channels,
     pyramid,
     region_reader,
@@ -131,7 +133,7 @@ def test_scale_factor_places_an_image_without_an_explicit_affine(
 
 def image_of(pixels: np.ndarray, kind: Kind) -> SampleImage:
     """An image with one level."""
-    scaling = scaling_for(pixels.dtype, [pixels], kind)
+    scaling = scaling_for(pixels.dtype, [(ALL, pixels)], pixels.shape[2], kind)
     stored = to_stored(pixels, scaling)
     names = name_channels([""] * pixels.shape[2], kind)
     channels = describe_channels(stored, names, scaling)
@@ -161,23 +163,25 @@ def test_stored_values_lead_back_to_the_source(dtype: str) -> None:
     pixels = (rng.random((50, 40, 4)) * 30000).astype(dtype)
     if dtype == "int16":
         pixels -= 9000
-    scaling = scaling_for(pixels.dtype, [pixels[:20], pixels[20:]], "channels")
+    scaling = scaling_for(
+        pixels.dtype, [(ALL, pixels[:20]), (ALL, pixels[20:])], 4, "channels"
+    )
     stored = to_stored(pixels, scaling)
     assert stored.dtype in (np.uint8, np.uint16) and stored.dtype.isnative
     off = np.abs(to_source(stored, scaling) - pixels.astype(np.float64)).max()
     if dtype == "float32":
-        assert scaling is not None and off <= scaling[0] * 0.501
+        assert scaling is not None and off <= max(scale for scale, _ in scaling) * 0.501
     else:
         assert off == 0
 
 
 def test_missing_and_constant_values_can_be_stored() -> None:
     pixels = np.array([[[np.nan], [2.0], [np.inf], [5.0]]], np.float32)
-    scaling = scaling_for(pixels.dtype, [pixels], "channels")
+    scaling = scaling_for(pixels.dtype, [(ALL, pixels)], 1, "channels")
     back = to_source(to_stored(pixels, scaling), scaling)
     np.testing.assert_allclose(back.ravel(), [2, 2, 5, 5])
     for flat in (np.full((3, 3, 1), 7.5), np.full((3, 3, 1), np.nan)):
-        scaling = scaling_for(flat.dtype, [flat], "channels")
+        scaling = scaling_for(flat.dtype, [(ALL, flat)], 1, "channels")
         [channel] = describe_channels(to_stored(flat, scaling), ["a"], scaling)
         assert channel.limits in ((7.5, 7.5), (0, 0))
 
@@ -187,10 +191,54 @@ def test_every_channel_has_a_name_of_its_own() -> None:
     assert name_channels(names, "channels") == [
         "DAPI",
         "Channel 2",
-        "Channel 3",
+        "1",
         "DAPI (2)",
         "18S",
     ]
+    for kept in (["405", "488", "561", "640"], ["Channel 0", "Channel 1"]):
+        assert name_channels(kept, "channels") == kept
+
+
+@pytest.mark.parametrize(
+    ("names", "colour"),
+    [
+        (["", "", ""], True),
+        (["0", "1", "2"], True),
+        (["Channel 1", "Channel 2", "Channel 3"], True),
+        (["Channel:0:0", "Channel:0:1", "Channel:0:2"], True),
+        (["488", "561", "640"], False),
+        (["Channel 488", "Channel 561", "Channel 640"], False),
+        (["2", "1", "0"], False),
+        (["", "1", "DAPI"], False),
+    ],
+)
+def test_only_numbers_that_count_the_planes_say_nothing(
+    names: list[str], colour: bool
+) -> None:
+    assert is_colour(names, np.dtype(np.uint8)) == colour
+
+
+@pytest.mark.parametrize("dtype", [np.float32, np.int64])
+def test_a_bright_channel_takes_no_detail_from_a_faint_one(dtype: Any) -> None:
+    faint = np.arange(4000).reshape(50, 80)
+    pixels = np.stack([faint, faint * 10**6], axis=2).astype(dtype)
+    parts = [(slice(c, c + 1), pixels[:, :, c : c + 1]) for c in (0, 1)]
+    scaling = scaling_for(pixels.dtype, parts, 2, "channels")
+    assert scaling is not None
+    stored = to_stored(pixels, scaling)
+    assert len(np.unique(stored[..., 0])) == 4000
+    off = np.abs(to_source(stored, scaling) - pixels).max(axis=(0, 1))
+    assert (off <= [scale * 0.501 for scale, _ in scaling]).all()
+    # One channel alone is converted by its own scaling.
+    np.testing.assert_array_equal(
+        to_stored(pixels[..., 1:], scaling[1:]), stored[..., 1:]
+    )
+
+
+def test_colours_share_one_scaling() -> None:
+    pixels = np.dstack([np.full((4, 4), v) for v in (1.0, 20.0, 300.0)])
+    scaling = scaling_for(pixels.dtype, [(ALL, pixels)], 3, "colour")
+    assert scaling is not None and len(scaling) == 3 and len(set(scaling)) == 1
 
 
 def test_routes(path: Path, spots: ad.AnnData) -> None:
@@ -337,7 +385,7 @@ def test_spatialdata_channels_are_not_drawn_as_colours(
         np.testing.assert_array_equal(kept, np.moveaxis(pixels, 0, -1))
         assert (drawn[..., 0] == drawn[..., 1]).all()
         assert (drawn[..., 0] == drawn[..., 2]).all()
-        expected = names or [f"Channel {k + 1}" for k in range(n)]
+        expected = names or [str(k) for k in range(n)]  # as SpatialData does
         assert [channel.name for channel in channels] == expected
 
 
@@ -361,7 +409,9 @@ def test_a_store_keeps_every_channel(tmp_path: Path, n: int, dtype: Any) -> None
     from spatialdata.models import Image2DModel
 
     rng = np.random.default_rng(2)
-    pixels = (rng.random((n, 1100, 700)) * 200).astype(dtype)
+    pixels = rng.random((n, 1100, 700)) * 200
+    pixels[0] /= 50  # faint beside the others
+    pixels = pixels.astype(dtype)
     names = [f"stain {k}" for k in range(n)]
     image = Image2DModel.parse(pixels, dims=("c", "y", "x"), c_coords=names)
     write_spatialdata(tmp_path / "sd.zarr", {"spots_hires_image": image})
@@ -376,8 +426,9 @@ def test_a_store_keeps_every_channel(tmp_path: Path, n: int, dtype: Any) -> None
         everything = (slice(None), slice(None))
         source = np.moveaxis(pixels, 0, -1)
         values = to_source(got.levels[0].read(*everything), got.scaling)
-        step = 0 if got.scaling is None else got.scaling[0]
-        assert np.abs(values - source.astype(float)).max() <= step * 0.501
+        steps = [scale for scale, _ in got.scaling or [(0.0, 0.0)] * n]
+        off = np.abs(values - source.astype(float)).max(axis=(0, 1))
+        assert (off <= np.multiply(steps, 0.501)).all()
         one = tile(got, 0, 1, 2, slice(n - 1, n))
         np.testing.assert_array_equal(one, tile(got, 0, 1, 2)[..., -1:])
         finest = got.levels[0].read(*everything)

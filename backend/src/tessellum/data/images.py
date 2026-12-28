@@ -1,7 +1,8 @@
 """Tissue images: pyramids of the source's channels, and where they sit.
 
 ``uint8`` and ``uint16`` pixels are kept as they are. Other types are stored as
-``uint16`` with a linear scaling, so that ``value = stored * scale + offset``.
+``uint16`` with a linear scaling per channel, so that
+``value = stored * scale + offset``.
 
 Pixel coordinates here are pixel edges: pixel ``(col, row)`` covers
 ``[col, col + 1) x [row, row + 1)``, so its centre is at ``(col + 0.5,
@@ -36,12 +37,14 @@ ALL = slice(None)
 
 Kind = Literal["colour", "channels"]
 Scaling = tuple[float, float]
+"""Scale and offset, from stored to source values."""
 UNIT: Scaling = (1 / 65535, 0.0)
 """The scaling of colours that the source has as fractions, from 0 to 1."""
 
 COLOURS = [["r", "g", "b"], ["red", "green", "blue"]]
-UNNAMED = re.compile(r"(channel)?[\s:_-]*[\d:]*")
-"""Names that say nothing, such as ``0`` or ``Channel 1``, in lower case."""
+UNNAMED = re.compile(r"(?:channel)?[\s:_-]*(?:\d+:)*(\d*)")
+"""Names that may only number the planes, such as ``0``, ``Channel 1`` or
+``channel:0:2``, in lower case. The group is the plane's number."""
 
 
 class Read(Protocol):
@@ -90,8 +93,8 @@ class SampleImage:
     """Which source image this is, such as ``hires``."""
     channels: list[Channel]
     kind: Kind
-    scaling: Scaling | None = None
-    """Scale and offset from stored to source values; None when they are equal."""
+    scaling: list[Scaling] | None = None
+    """One per channel, from stored to source values; None when they are equal."""
     cutoffs: list[float] | None = None
     """The values that version 0.2.0 or earlier mapped to 0 and 255, when it
     reduced a source with more bits. None when the values were kept."""
@@ -122,13 +125,17 @@ def is_colour(names: Sequence[str], dtype: np.dtype) -> bool:
 
     Returns:
         True if the planes are named red, green and blue, with or without
-        transparency, or if they are three 8-bit planes without names.
+        transparency, or if they are three 8-bit planes without names. Names
+        that only count the planes, from 0 or 1, are none; other numbers, such
+        as wavelengths, are names.
     """
     plain = [name.strip().lower() for name in names]
     if plain[:3] in COLOURS and plain[3:] in ([], ["a"], ["alpha"]):
         return True
-    unnamed = all(UNNAMED.fullmatch(name) for name in plain)
-    return len(plain) == 3 and dtype == np.uint8 and unnamed
+    if len(plain) != 3 or dtype != np.uint8:
+        return False
+    numbers = [m[1] for name in plain if (m := UNNAMED.fullmatch(name))]
+    return numbers in (["", "", ""], ["0", "1", "2"], ["1", "2", "3"])
 
 
 def name_channels(names: Sequence[str], kind: Kind) -> list[str]:
@@ -140,15 +147,14 @@ def name_channels(names: Sequence[str], kind: Kind) -> list[str]:
 
     Returns:
         ``Red``, ``Green`` and ``Blue`` for a colour image. For others, the
-        names in the source, with ``Channel 1`` and so on for those that say
-        nothing, and a number after one that is taken.
+        names in the source, with ``Channel 1`` and so on for those that are
+        empty, and a number after one that is taken.
     """
     if kind == "colour":
         return ["Red", "Green", "Blue"]
     found: list[str] = []
     for i, name in enumerate(names, 1):
-        plain = name.strip()
-        base = f"Channel {i}" if UNNAMED.fullmatch(plain.lower()) else plain
+        base = name.strip() or f"Channel {i}"
         unique, n = base, 2
         while unique in found:
             unique, n = f"{base} ({n})", n + 1
@@ -157,21 +163,21 @@ def name_channels(names: Sequence[str], kind: Kind) -> list[str]:
 
 
 def describe_channels(
-    coarsest: np.ndarray, names: Sequence[str], scaling: Scaling | None
+    coarsest: np.ndarray, names: Sequence[str], scaling: list[Scaling] | None
 ) -> list[Channel]:
     """Describe each channel from the coarsest level.
 
     Args:
         coarsest: Its pixels as stored, ``(h, w, c)``.
         names: The channels' names.
-        scaling: From stored to source values.
+        scaling: From stored to source values, for each channel.
 
     Returns:
         The channels.
     """
     found = []
-    for name, stored in zip(names, np.moveaxis(coarsest, -1, 0), strict=True):
-        values = to_source(stored, scaling)
+    planes = np.moveaxis(to_source(coarsest, scaling), -1, 0)
+    for name, values in zip(names, planes, strict=True):
         low, high = np.percentile(values, AUTO_PERCENTILES)
         found.append(
             Channel(
@@ -185,28 +191,41 @@ def describe_channels(
 
 
 def scaling_for(
-    dtype: np.dtype, bands: Iterable[np.ndarray], kind: Kind
-) -> Scaling | None:
+    dtype: np.dtype, parts: Iterable[tuple[slice, np.ndarray]], n: int, kind: Kind
+) -> list[Scaling] | None:
     """Choose how values are stored in 16 bits; look at all of them if needed.
 
     Args:
         dtype: The type of the source's pixels.
-        bands: All its pixels, a part at a time. Not read for ``uint8`` and
-            ``uint16``, which are stored as they are.
-        kind: What the image is. Fractions of a colour are of 1, not of the
-            brightest pixel.
+        parts: All its pixels, a part ``(h, w, c)`` at a time, each with the
+            channels it holds. Not read for ``uint8`` and ``uint16``, which are
+            stored as they are.
+        n: How many channels there are.
+        kind: What the image is. Each channel has a scaling of its own, so that
+            a bright one takes no detail from a faint one. Colours share one.
+            Fractions of a colour are of 1, not of the brightest pixel.
 
     Returns:
-        Scale and offset, or None when values are stored as they are. Whole
-        numbers that span no more than 16 bits are stored exactly.
+        Scale and offset of each channel, or None when values are stored as
+        they are. Whole numbers of a channel that span no more than 16 bits are
+        stored exactly.
     """
     if dtype.kind == "u" and dtype.itemsize <= 2:
         return None
-    low, high = np.inf, -np.inf
-    for band in bands:
-        found = band[np.isfinite(band)]
-        if found.size:
-            low, high = min(low, float(found.min())), max(high, float(found.max()))
+    low, high = [np.inf] * n, [-np.inf] * n
+    for channels, part in parts:
+        planes = np.moveaxis(part, -1, 0)
+        for c, plane in zip(range(n)[channels], planes, strict=True):
+            found = plane[np.isfinite(plane)]
+            if found.size:
+                low[c] = min(low[c], float(found.min()))
+                high[c] = max(high[c], float(found.max()))
+    if kind == "colour":
+        low, high = [min(low)] * n, [max(high)] * n
+    return [_scaling(dtype, *ends, kind) for ends in zip(low, high, strict=True)]
+
+
+def _scaling(dtype: np.dtype, low: float, high: float, kind: Kind) -> Scaling:
     if low > high:
         return (1.0, 0.0)  # nothing but missing values
     if dtype.kind == "f" and kind == "colour" and low >= 0 and high <= 1:
@@ -216,12 +235,13 @@ def scaling_for(
     return ((high - low) / 65535 or 1.0, low)
 
 
-def to_stored(pixels: np.ndarray, scaling: Scaling | None) -> np.ndarray:
+def to_stored(pixels: np.ndarray, scaling: list[Scaling] | None) -> np.ndarray:
     """Convert source values to the ones that are stored.
 
     Args:
-        pixels: Source values.
-        scaling: From stored to source values; None to keep them.
+        pixels: Source values, ``(h, w, c)``.
+        scaling: From stored to source values, for each of these channels; None
+            to keep them.
 
     Returns:
         ``uint8`` or ``uint16``, in this computer's byte order. Missing values
@@ -229,23 +249,26 @@ def to_stored(pixels: np.ndarray, scaling: Scaling | None) -> np.ndarray:
     """
     if scaling is None:
         return pixels.astype(pixels.dtype.newbyteorder("="), copy=False)
-    scale, offset = scaling
+    scale, offset = np.asarray(scaling, np.float64).T
     found = (pixels.astype(np.float64) - offset) / scale
     found = np.nan_to_num(found, nan=0.0, posinf=65535.0, neginf=0.0)
     return np.clip(np.rint(found), 0, 65535).astype(np.uint16)
 
 
-def to_source(stored: np.ndarray, scaling: Scaling | None) -> np.ndarray:
+def to_source(stored: np.ndarray, scaling: list[Scaling] | None) -> np.ndarray:
     """Convert stored values back to those of the source.
 
     Args:
-        stored: Pixels as stored.
-        scaling: Scale and offset, or None.
+        stored: Pixels as stored, ``(h, w, c)``.
+        scaling: Scale and offset of each of these channels, or None.
 
     Returns:
         Source values.
     """
-    return stored if scaling is None else stored * scaling[0] + scaling[1]
+    if scaling is None:
+        return stored
+    scale, offset = np.asarray(scaling, np.float64).T
+    return np.asarray(stored * scale + offset)
 
 
 def halve(pixels: np.ndarray) -> np.ndarray:
@@ -426,9 +449,10 @@ def rgb8_tile(image: SampleImage, level: int, col: int, row: int) -> np.ndarray:
     if out.dtype != np.uint8:
         ranges = [channel.auto for channel in image.channels[shown]]
         low, high = min(r[0] for r in ranges), max(r[1] for r in ranges)
-        if image.kind == "colour" and image.scaling == UNIT:
+        scaling = image.scaling and image.scaling[shown]
+        if image.kind == "colour" and scaling and scaling[0] == UNIT:
             low, high = 0.0, 1.0
         span = max(high - low, 1e-12)
-        scaled = (to_source(out, image.scaling) - low) / span * 255.0
+        scaled = (to_source(out, scaling) - low) / span * 255.0
         out = np.clip(np.rint(scaled), 0, 255).astype(np.uint8)
     return np.repeat(out, 3, axis=2) if out.shape[2] == 1 else np.ascontiguousarray(out)

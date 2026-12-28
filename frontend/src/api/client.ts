@@ -83,11 +83,16 @@ export async function fetchDatasets(): Promise<DatasetEntry[]> {
 
 /**
  * Open a dataset of the folder; every later request is then about it.
- * Returns the job that prepares it when that has to be waited for.
+ * Returns the job that prepares it when that has to be waited for. `again`
+ * prepares it even if there is a copy already.
  */
-export async function openDataset(path: string, prepare: boolean): Promise<JobStatus | null> {
+export async function openDataset(
+  path: string,
+  prepare: boolean,
+  again = false,
+): Promise<JobStatus | null> {
   const { data, error, response } = await api.POST('/api/datasets/open', {
-    body: { path, prepare },
+    body: { path, prepare, again },
   });
   if (data === undefined) fail(response, error);
   if (data.dataset) datasetId = data.dataset;

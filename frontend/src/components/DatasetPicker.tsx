@@ -111,6 +111,18 @@ function Row({ entry, disabled }: { entry: DatasetEntry; disabled: boolean }) {
               Open as it is
             </Button>
           )}
+          {prepared && entry.kind !== 'prepared' && (
+            <Button
+              size="sm"
+              kind="ghost"
+              disabled={disabled}
+              aria-label={`Prepare again: ${path}`}
+              title="Replaces the copy in the workspace, for example after an update of Tessellum"
+              onClick={() => void open(path, true, true)}
+            >
+              Prepare again
+            </Button>
+          )}
           <Button
             size="sm"
             kind="tertiary"
