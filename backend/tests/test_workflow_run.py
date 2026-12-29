@@ -1,5 +1,6 @@
 """Tests of analysis runs, step execution and the overlay."""
 
+import shutil
 from collections.abc import Iterator
 from dataclasses import replace
 from pathlib import Path
@@ -125,10 +126,17 @@ def test_stale_marks_follow_the_chain(dataset: Dataset, run: AnalysisRun) -> Non
 
     execute_step(run, dataset, a, NoopParams())
     assert [run.status(s) for s in "abcd"] == ["done", "stale", "stale", "not run"]
-    with pytest.raises(ValueError, match="'b' is stale"):
+    with pytest.raises(ValueError, match="'b' is out of date"):
         execute_step(run, dataset, c, NoopParams())
+    # Both are out of date because of the first, not of each other.
+    assert [run.changed_inputs(s) for s in "abc"] == [[], ["a"], ["a"]]
     execute_step(run, dataset, b, NoopParams())
     assert [run.status(s) for s in "abc"] == ["done", "done", "stale"]
+    assert run.changed_inputs("c") == ["b"]
+    execute_step(run, dataset, a, NoopParams())
+    assert run.changed_inputs("c") == ["b"]
+    shutil.rmtree(run.path / "steps" / "b")
+    assert run.changed_inputs("c") == ["b"]
 
 
 def test_a_failed_step_changes_nothing(dataset: Dataset, run: AnalysisRun) -> None:

@@ -311,6 +311,28 @@ class AnalysisRun:
         )
         return "done" if current else "stale"
 
+    def changed_inputs(self, step: str) -> list[str]:
+        """Say why a step is stale.
+
+        Args:
+            step: A step that has been run.
+
+        Returns:
+            What it read, directly or not, that was made again or is gone since:
+            steps, and transforms with ``transform:`` before their name.
+
+        Raises:
+            KeyError: If the step has not been run.
+        """
+        changed: dict[str, None] = {}  # in order, each once
+        for name, recorded in self.record(step).inputs.items():
+            status = self.status(name)
+            if status == "not run" or self.record_hash(name) != recorded:
+                changed[name] = None
+            elif status == "stale":
+                changed |= dict.fromkeys(self.changed_inputs(name))
+        return list(changed)
+
     def record_hash(self, step: str) -> str:
         """Return the SHA-256 of a step's record.
 
@@ -337,7 +359,9 @@ class AnalysisRun:
         for step in steps:
             status = self.status(step)
             if status != "done":
-                problem = "has not been run" if status == "not run" else "is stale"
+                problem = (
+                    "has not been run" if status == "not run" else "is out of date"
+                )
                 raise ValueError(f"step {step!r} {problem}; run it first")
         return {step: self.record_hash(step) for step in steps}
 
@@ -713,7 +737,7 @@ def create_run(
     if source == path.resolve() or source in path.resolve().parents:
         raise ValueError(f"{path}: a run must not be inside the dataset {source}")
     if path.exists():
-        raise FileExistsError(f"{path}: there is already a run of that name")
+        raise FileExistsError(f"{path}: there is already an analysis of that name")
     info = RunInfo(
         schema_version=SCHEMA_VERSION,
         dataset_path=str(source),

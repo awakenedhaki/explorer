@@ -18,6 +18,7 @@ export const LIMITS: Record<Size, readonly [number, number]> = {
 
 export const DEFAULT_LAYOUT: Layout = {
   left_tab: 'project',
+  right_tab: 'view',
   centre: 'map',
   step: null,
   left_width: 226,

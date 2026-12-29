@@ -88,7 +88,7 @@ def test_runs_are_created_and_listed(client: TestClient, tmp_path: Path) -> None
     assert Path(runs[0]["path"]).parent == tmp_path / "small"
     again = client.post("/api/runs", json={"name": "first"})
     assert again.status_code == 409
-    assert "already a run" in again.json()["detail"]
+    assert "already an analysis" in again.json()["detail"]
     assert client.post("/api/runs", json={"name": "../up"}).status_code == 422
     assert client.get("/api/runs/none").status_code == 404
 
@@ -102,6 +102,7 @@ def test_a_step_runs_and_its_outputs_show(client: TestClient) -> None:
     wait(client, start(client, groups=3), "done")
     state = noop_state(client)
     assert (state["status"], state["outputs"]) == ("done", "done")
+    assert state["changed_inputs"] == []
     assert [flag["code"] for flag in state["flags"]] == ["noop"]
     record = client.get("/api/runs/first/steps/noop/record").json()
     assert record["parameters"] == {"seconds": 0.0, "groups": 3}

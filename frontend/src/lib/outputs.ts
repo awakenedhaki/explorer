@@ -20,7 +20,7 @@ export function columnStep(info: DatasetInfo | null, name: string | null): strin
 /** An output's name for a picker, saying so when it is out of date. */
 export function outputLabel(name: string, step: string | null, run: RunState | null): string {
   const stale = step !== null && run?.steps.find((s) => s.name === step)?.outputs === 'stale';
-  return stale ? `${name} (stale)` : name;
+  return stale ? `${name} (out of date)` : name;
 }
 
 /** Steps whose outputs differ between two states of a run. */

@@ -13,7 +13,7 @@ cells that passed quality control. **Show changes** lists every label that was g
 altered or removed when the step was run, with the time.
 
 Labels belong to the groups of one column. If you run the clustering again, group 3
-may hold other cells than before. The labels are then marked stale, and when you run
+may hold other cells than before. The labels are then marked out of date, and when you run
 the step again a warning names the groups whose cells changed. Check those labels.
 
 ## Parameters

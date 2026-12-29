@@ -117,6 +117,7 @@ layouts = st.fixed_dictionaries(
     {},
     optional={
         "left_tab": st.sampled_from(["project", "workflow", "sets"]),
+        "right_tab": st.sampled_from(["step", "view"]),
         "centre": st.sampled_from(["plots", "both", "map"]),
         "step": st.none() | names,
         "left_width": pixels,

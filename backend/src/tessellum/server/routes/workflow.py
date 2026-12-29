@@ -67,11 +67,14 @@ class StepState(BaseModel):
 
     ``outputs`` says whether there are outputs to show, which there can be
     while the step is ``running`` again or after a rerun ``failed``.
+    ``changed_inputs`` is what stale ones read that was made again since: steps,
+    and transforms with ``transform:`` before the image's name.
     """
 
     name: str
     status: Literal["not run", "running", "done", "stale", "failed"]
     outputs: Literal["done", "stale"] | None
+    changed_inputs: list[str]
     flags: list[Flag]
     finished: dt.datetime | None
     job: JobStatus | None = Field(description="The step's last job since launch.")
@@ -318,6 +321,7 @@ def _step_state(run: AnalysisRun, step: str, job: StepJob | None) -> StepState:
         name=step,
         status=status,
         outputs=None if outputs == "not run" else outputs,
+        changed_inputs=run.changed_inputs(step) if outputs == "stale" else [],
         flags=[] if record is None else record.flags,
         finished=None if record is None else record.finished,
         job=None if job is None else step_status(job),
