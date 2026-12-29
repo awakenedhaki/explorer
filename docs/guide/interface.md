@@ -69,6 +69,9 @@ An image with several stains lists its channels below the switches. For each one
 - **Gamma** below 1 brings out faint signal, and above 1 holds it back. The brightness is
   then no longer in proportion to the signal.
 - **Auto** goes back to the automatic range and to gamma 1.
+- The coloured square opens its colour: presets, a wheel with a brightness, and a field for a
+  hex code such as `#0080FF` or `08F`. On the wheel, the left and right arrow keys change the
+  hue, and up and down the saturation. Hold Shift for smaller steps.
 
 **Palette** gives all channels a colour at once. By default, the first four channels are shown
 in colours chosen for colour blindness. Further channels start hidden and take the same

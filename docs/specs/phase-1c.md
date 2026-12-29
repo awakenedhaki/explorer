@@ -279,7 +279,8 @@ The last column is the CIEDE2000 difference between the two most similar colours
 
 - Up to four channels are shown at first, where P1C-04 showed one. An image with one channel stays grey.
 - A palette with fewer colours than the image has channels gives them in turn. The note then says so if two that are shown get the same one. It names a palette only when that palette helps.
-- `lib/colour.ts` has the difference. It agrees with scikit-image to 0.01.
+- `lib/colour.ts` has the conversions and the difference. Its values agree with scikit-image to 0.01.
+- The picker opens in the row rather than over the page. While it is open, the note is below it, so that it does not move the wheel under the pointer.
 - Carbon's slider reports values that were set elsewhere, one render late. Two of these in quick succession made it and the panel answer each other without end, and the page went blank. `components/SettledSlider.tsx` prevents this, also for point size and opacity.
 - Split in three, because it passes 600 lines: `p1c/05a-settled-sliders`, `p1c/05b-palettes`, then `p1c/05-channel-colours` for the picker and the wheel.
 

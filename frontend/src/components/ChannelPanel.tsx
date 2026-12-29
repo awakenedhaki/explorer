@@ -1,4 +1,5 @@
 import { Button, Checkbox, Dropdown, NumberInput, Toggle } from '@carbon/react';
+import { useState } from 'react';
 
 import {
   colourAt,
@@ -16,6 +17,7 @@ import {
 import { formatValue } from '../lib/continuous';
 import type { ShownImage } from '../lib/landmarks';
 import { displayOf, recolour, toggleChannel, useChannels } from '../state/channels';
+import { ColourPicker } from './ColourPicker';
 import { SettledSlider } from './SettledSlider';
 
 const STEPS = 1000;
@@ -145,6 +147,8 @@ function ChannelSettings({
 /** What each channel of an image shows, and how. */
 export function ChannelPanel({ id, image }: { id: string; image: ShownImage | null }) {
   const state = useChannels();
+  /** The channel whose colour is being chosen. */
+  const [picking, setPicking] = useState<string | null>(null);
   if (image === null || image.kind !== 'channels') return null;
   const display = displayOf(state, image);
   const names = image.channels.map(({ name }) => name);
@@ -188,9 +192,9 @@ export function ChannelPanel({ id, image }: { id: string; image: ShownImage | nu
           onChange={({ selectedItem }) => selectedItem && recolour(image, selectedItem)}
         />
       )}
-      {note}
+      {picking === null && note}
       {names.map((name, i) => {
-        const { visible } = settings[i] as ChannelDisplay;
+        const { visible, colour } = settings[i] as ChannelDisplay;
         const purpose = labels[i];
         return (
           <div key={name} className="channel" role="group" aria-label={name}>
@@ -203,6 +207,17 @@ export function ChannelPanel({ id, image }: { id: string; image: ShownImage | nu
                 disabled={full && !visible}
                 onChange={() => toggleChannel(image, i)}
               />
+              <Button
+                size="sm"
+                kind="ghost"
+                className="colour-swatch"
+                aria-label={`Colour of ${name}, ${colour}`}
+                aria-expanded={picking === name}
+                title="Choose a colour"
+                onClick={() => setPicking(picking === name ? null : name)}
+              >
+                <span style={{ background: colour }} />
+              </Button>
               <Button
                 size="sm"
                 kind={solo === name ? 'secondary' : 'ghost'}
@@ -222,6 +237,18 @@ export function ChannelPanel({ id, image }: { id: string; image: ShownImage | nu
                 Auto
               </Button>
             </div>
+            {picking === name && (
+              <>
+                <ColourPicker
+                  id={`${id}-channel-${i}`}
+                  name={name}
+                  colour={colour}
+                  onChange={(to) => state.setChannel(image.source, name, { colour: to })}
+                />
+                {/* Not above, where it would move the wheel from under the pointer. */}
+                {note}
+              </>
+            )}
             {(solo === null ? visible : solo === name) && (
               <ChannelSettings
                 id={`${id}-channel-${i}`}
