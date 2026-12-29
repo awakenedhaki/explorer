@@ -47,13 +47,18 @@ class EmbeddingState(_Strict):
     camera: Camera | None
 
 
-class ChannelDisplay(_Strict):
-    """How a channel is drawn. A null is the default, such as the automatic range."""
+class StainDisplay(_Strict):
+    """How a separated stain is drawn. A null is the default."""
 
-    visible: bool | None = None
     colour: Annotated[str, Field(pattern="^#[0-9A-Fa-f]{6}$")] | None = None
     range: tuple[Finite, Finite] | None = None
     gamma: Annotated[float, Field(ge=0.1, le=5)] | None = None
+
+
+class ChannelDisplay(StainDisplay):
+    """How a channel is drawn. A null is the default, such as the automatic range."""
+
+    visible: bool | None = None
 
 
 class ImageDisplay(_Strict):
@@ -61,12 +66,17 @@ class ImageDisplay(_Strict):
 
     ``channels`` has the channels whose settings were changed. ``solo`` is the
     only one shown, if any. A null ``opacity`` is that of the spatial view.
+    ``image_type``, ``view`` and ``stains`` are for colour images. ``stains``
+    has the stains whose settings were changed, by name, and the residual.
     """
 
     channels: dict[str, ChannelDisplay] = {}
     solo: str | None = None
     per_sample: bool = False
     opacity: Fraction | None = None
+    image_type: Literal["fluorescence", "h&e", "h-dab"] = "h&e"
+    view: Literal["original", "stain-1", "stain-2", "residual"] = "original"
+    stains: dict[str, StainDisplay] = {}
 
 
 class ImageKey(_Strict):

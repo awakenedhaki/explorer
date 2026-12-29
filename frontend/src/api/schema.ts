@@ -1135,8 +1135,6 @@ export interface components {
          * @description How a channel is drawn. A null is the default, such as the automatic range.
          */
         ChannelDisplay: {
-            /** Visible */
-            visible?: boolean | null;
             /** Colour */
             colour?: string | null;
             /** Range */
@@ -1146,6 +1144,8 @@ export interface components {
             ] | null;
             /** Gamma */
             gamma?: number | null;
+            /** Visible */
+            visible?: boolean | null;
         };
         /**
          * ColouringState
@@ -1539,6 +1539,8 @@ export interface components {
          *
          *     ``channels`` has the channels whose settings were changed. ``solo`` is the
          *     only one shown, if any. A null ``opacity`` is that of the spatial view.
+         *     ``image_type``, ``view`` and ``stains`` are for colour images. ``stains``
+         *     has the stains whose settings were changed, by name, and the residual.
          */
         ImageDisplay: {
             /**
@@ -1557,6 +1559,25 @@ export interface components {
             per_sample: boolean;
             /** Opacity */
             opacity?: number | null;
+            /**
+             * Image Type
+             * @default h&e
+             * @enum {string}
+             */
+            image_type: "fluorescence" | "h&e" | "h-dab";
+            /**
+             * View
+             * @default original
+             * @enum {string}
+             */
+            view: "original" | "stain-1" | "stain-2" | "residual";
+            /**
+             * Stains
+             * @default {}
+             */
+            stains: {
+                [key: string]: components["schemas"]["StainDisplay"];
+            };
         };
         /**
          * ImageInfo
@@ -2095,6 +2116,21 @@ export interface components {
              * @enum {string}
              */
             cells: "colour" | "neutral" | "hidden";
+        };
+        /**
+         * StainDisplay
+         * @description How a separated stain is drawn. A null is the default.
+         */
+        StainDisplay: {
+            /** Colour */
+            colour?: string | null;
+            /** Range */
+            range?: [
+                number,
+                number
+            ] | null;
+            /** Gamma */
+            gamma?: number | null;
         };
         /**
          * StartStep

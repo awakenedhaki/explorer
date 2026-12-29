@@ -6,6 +6,7 @@ import path from 'node:path';
 
 import { MARGIN, TITLE_HEIGHT } from '../src/lib/figure';
 import { TOKEN } from '../playwright.config';
+import { difference } from './pixels';
 import { serve, type Server } from './serve';
 import { expect, test, type Page } from './test';
 
@@ -43,6 +44,7 @@ test.afterAll(() => {
 });
 
 type Name = keyof typeof SETTINGS;
+const expected = (name: Name) => path.join(folder, `${name}.f32`);
 
 /** Show an image with the settings above, 4 screen pixels to one of its own. */
 async function show(page: Page, name: Name) {
@@ -64,70 +66,6 @@ async function show(page: Page, name: Name) {
   await page.waitForTimeout(500);
 }
 
-/** How far a picture of a view is from what Python computed, of 255. */
-async function difference(
-  page: Page,
-  png: Buffer,
-  name: Name,
-  { left = 0, top = 0, view = 'spatial' as 'spatial' | 'image' } = {},
-) {
-  const box = (await page.getByTestId(`${view}-canvas`).boundingBox())!;
-  expect([box.x, box.width].map((n) => n % 1)).toEqual([0, 0]);
-  return page.evaluate(
-    async ({ png, expected, view, left, top, width, height, columns }) => {
-      const bytes = (text: string) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
-      const wanted = new Float32Array(bytes(expected).buffer);
-      const bitmap = await createImageBitmap(new Blob([bytes(png)]));
-      const ctx = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d')!;
-      ctx.drawImage(bitmap, 0, 0);
-      const { data } = ctx.getImageData(0, 0, bitmap.width, bitmap.height);
-      const hook = window.__tessellum!;
-      const { camera } = view === 'image' ? hook.images() : hook.spatial();
-      // An image being placed is drawn in its own pixels.
-      const matrix =
-        view === 'image'
-          ? [
-              [1, 0, 0],
-              [0, 1, 0],
-            ]
-          : hook.spatial().image!.to_sample;
-      const [[a, b, c], [d, e, f]] = matrix as [[number, number, number], [number, number, number]];
-      const k = 2 ** camera!.zoom;
-      let worst = 0;
-      let checked = 0;
-      // The middle, away from the scale bar and the buttons.
-      for (let sy = Math.ceil(height * 0.2); sy < height * 0.8; sy++) {
-        for (let sx = Math.ceil(width * 0.2); sx < width * 0.8; sx++) {
-          const x = camera!.target[0] + (sx + 0.5 - width / 2) / k - c;
-          const y = camera!.target[1] + (sy + 0.5 - height / 2) / k - f;
-          const u = (e * x - b * y) / (a * e - b * d);
-          const v = (a * y - d * x) / (a * e - b * d);
-          // Edges of tiles are smoothed, and those of pixels may round either way.
-          const edge = (t: number, every: number) => Math.abs(t / every - Math.round(t / every)) * every; // prettier-ignore
-          if (Math.min(edge(u, 1), edge(v, 1)) < 0.05) continue;
-          if (Math.min(edge(u, 256), edge(v, 256)) < 0.5) continue;
-          const at = 4 * ((sy + top) * bitmap.width + sx + left);
-          const from = 3 * (Math.floor(v) * columns + Math.floor(u));
-          for (let i = 0; i < 3; i++)
-            worst = Math.max(worst, Math.abs(data[at + i]! - wanted[from + i]!));
-          checked++;
-        }
-      }
-      return { worst, checked };
-    },
-    {
-      png: png.toString('base64'),
-      expected: readFileSync(path.join(folder, `${name}.f32`)).toString('base64'),
-      view,
-      left,
-      top,
-      width: box.width,
-      height: box.height,
-      columns: WIDTH,
-    },
-  );
-}
-
 async function open(page: Page) {
   // Of this width, the canvas starts and ends on whole pixels. Otherwise the
   // browser smooths it.
@@ -141,7 +79,7 @@ for (const name of ['stains', 'decimals'] as const) {
     await open(page);
     await show(page, name);
     const png = await page.getByTestId('spatial-canvas').screenshot();
-    const { worst, checked } = await difference(page, png, name);
+    const { worst, checked } = await difference(page, png, expected(name), WIDTH);
     console.log(`${name}: ${checked} pixels, worst ${worst.toFixed(2)} of 255`);
     expect(checked).toBeGreaterThan(20_000);
     expect(worst).toBeLessThanOrEqual(2);
@@ -156,7 +94,10 @@ test('an exported figure is drawn the same way', async ({ page }) => {
   const downloading = page.waitForEvent('download');
   await page.getByRole('menuitem', { name: 'PNG, 1×' }).click();
   const png = readFileSync(await (await downloading).path());
-  const { worst } = await difference(page, png, 'stains', { left: MARGIN, top: TITLE_HEIGHT });
+  const { worst } = await difference(page, png, expected('stains'), WIDTH, {
+    left: MARGIN,
+    top: TITLE_HEIGHT,
+  });
   expect(worst).toBeLessThanOrEqual(2);
 });
 
@@ -234,7 +175,9 @@ test('an added image is drawn the same way while it is placed', async ({ page })
   await page.waitForLoadState('networkidle');
   await page.waitForTimeout(500);
   const png = await page.getByTestId('image-canvas').screenshot();
-  const { worst, checked } = await difference(page, png, 'stains', { view: 'image' });
+  const { worst, checked } = await difference(page, png, expected('stains'), WIDTH, {
+    view: 'image',
+  });
   expect(checked).toBeGreaterThan(20_000);
   expect(worst).toBeLessThanOrEqual(2);
 });
