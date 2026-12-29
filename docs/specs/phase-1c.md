@@ -49,7 +49,7 @@ An image is stored with its own channels and values. How it is drawn is decided 
 class Channel:
     name: str                       # from the file, or "Channel 1"
     limits: tuple[float, float]     # lowest and highest value
-    auto: tuple[float, float]       # 0.5th and 99.5th percentiles, or the limits
+    auto: tuple[float, float]       # 0.5th and 99.5th percentiles above the lowest value, or the limits
     histogram: list[int]            # 256 bins from lowest to highest
 
 @dataclass(frozen=True)
@@ -63,7 +63,7 @@ class SampleImage:                  # changes to the existing class
 ```
 
 - `uint8` and `uint16` are stored unchanged. Any other type is stored as `uint16`, with a linear scaling recorded for each channel, so that the interface can show the source's values and a bright channel takes no detail from a faint one. The colours of a colour image share one scaling.
-- The percentiles and the histogram come from the coarsest level.
+- The percentiles and the histogram come from the coarsest level. The percentiles leave out the pixels of the lowest value, which is what scanners fill the empty part of an image with (owner, 2026-12-28).
 
 ### Colour image or channels
 
@@ -149,8 +149,8 @@ Branch `p1c/02-channel-store`. Depends on P1C-01. Covers IM-F2, IM-F3, IM-N1, IM
 - `info` has no new field for the name: `source` is the name.
 - Peak memory while adding a four-channel, 16-bit image of 20,000 by 16,000 pixels (2.4 GiB): 0.40 GiB, of which 0.20 GiB before it started.
 - Checked on the Xenium example output of 10x Genomics (`Xenium_Prime_MultiCellSeg_Mouse_Ileum_tiny`, 11.9 MB, SHA-256 in `benchmarks/public_images.json`): all four channels equal the source.
-- When the two percentiles are equal, as with signal in fewer than 1 pixel in 200, `auto` is the limits. It is empty only for a channel of one value, which is drawn at 0. P1C-03 must not divide by it.
-- To settle in P1C-04: in an image that is nearly all empty, such as that example, the 99.5th percentile is 2 of 9,589, so the automatic range is far too narrow.
+- When the two percentiles are equal, as in a channel of only two values, `auto` is the limits. It is empty only for a channel of one value, which is drawn at 0. P1C-03 must not divide by it.
+- In an image that is nearly all empty, such as that example, the 99.5th percentile of all pixels is 2 of 9,589, so the automatic range was far too narrow. Settled in P1C-04.
 
 ### P1C-03 Drawing channels on the graphics card (high-risk)
 
@@ -225,6 +225,12 @@ Branch `p1c/04-channel-panel`. Depends on P1C-03. Covers IM-F5 to IM-F8, IM-F18 
 **Tests.** Playwright: with two images, turning one on turns the other off, both can be off, and the camera and each image's settings stay; an image that is off makes no request. Each control, by mouse and by keyboard; a session round trip; the shared range over two samples; the legend of an exported figure; a channel hidden in the landmark pane, with landmarks and residuals unchanged. Axe finds no fault in the panel.
 
 **Done when.** The tests pass, with screenshots of a four-channel image in light and dark.
+
+**As built.**
+
+- Split in three, because it passes 600 lines: `p1c/04a-automatic-range`, `p1c/04b-channel-panel`, then `p1c/04-channel-panel` for the session, the figure legend, the landmark pane and the cells.
+- The automatic range leaves out the pixels of a channel's lowest value. In the Xenium example, 99% of the pixels are empty, and the top of the nuclei's range went from 2 to 8,855, of 9,589. A made-up dense tissue kept its ranges. The 99.9th percentile of all pixels still washed the Xenium stains out, and leaving out the commonest of 256 levels turned 32 to 70% of the dense tissue black.
+- The range is kept with the image, so one prepared or added since P1C-02 must be prepared or added again. No release has written them.
 
 ### P1C-05 Channel colours
 

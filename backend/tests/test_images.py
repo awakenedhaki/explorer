@@ -149,7 +149,7 @@ def test_more_than_8_bits_are_drawn_between_percentiles() -> None:
     drawn = rgb8_tile(image_of(deep, "channels"), 0, 0, 0)
     assert drawn.shape == (40, 30, 3) and drawn.dtype == np.uint8
     first = deep[..., 0]
-    low, high = np.percentile(first, [0.5, 99.5])
+    low, high = np.percentile(first[first > first.min()], [0.5, 99.5])
     expected = np.clip(np.rint((first - low) / (high - low) * 255), 0, 255)
     np.testing.assert_array_equal(drawn[:, :, 1], expected)
     fractions = (rng.random((5, 5, 3)) * 0.5).astype(np.float32)
@@ -189,15 +189,30 @@ def test_missing_and_constant_values_can_be_stored() -> None:
 
 
 @pytest.mark.parametrize("background", [0, 100])
-def test_a_nearly_empty_channel_keeps_its_detail(background: int) -> None:
+def test_the_empty_part_of_an_image_does_not_set_its_range(background: int) -> None:
+    signal = np.random.default_rng(0).integers(500, 4000, (20, 20)).astype(np.uint16)
+    pixels = np.full((200, 200, 1), background, np.uint16)
+    pixels[:20, :20, 0] = signal  # 1 pixel in 100, as in Xenium's example
+    image = image_of(pixels, "channels")
+    [channel] = image.channels
+    low, high = np.percentile(signal, [0.5, 99.5])
+    assert channel.auto == pytest.approx((low, high))
+    assert channel.limits == (background, signal.max())
+    drawn = rgb8_tile(image, 0, 0, 0)[..., 0]
+    expected = np.clip(np.rint((signal - low) / (high - low) * 255), 0, 255)
+    np.testing.assert_array_equal(drawn[:20, :20], expected)
+    assert not drawn[20:].any()
+
+
+@pytest.mark.parametrize("background", [0, 7])
+def test_a_channel_of_two_values_is_drawn_between_them(background: int) -> None:
     pixels = np.full((100, 100, 1), background, np.uint16)
-    pixels[0, :4, 0] = [500, 1000, 2000, 4000]
+    pixels[0, :4, 0] = 4000
     image = image_of(pixels, "channels")
     [channel] = image.channels
     assert channel.auto == channel.limits == (background, 4000)
-    expected = (pixels[0, :5, 0] - float(background)) / (4000 - background) * 255
     drawn = rgb8_tile(image, 0, 0, 0)[0, :5, 0]
-    np.testing.assert_array_equal(drawn, np.rint(expected))
+    np.testing.assert_array_equal(drawn, [255, 255, 255, 255, 0])
     # Images stored before had an empty range.
     stored = channel.model_dump() | {"auto": (background, background)}
     assert Channel.model_validate(stored) == channel
@@ -608,7 +623,8 @@ def test_a_store_keeps_every_channel(tmp_path: Path, n: int, dtype: Any) -> None
         for k, channel in enumerate(got.channels):
             found = coarsest[..., k]
             assert channel.limits == (found.min(), found.max())
-            assert channel.auto == pytest.approx(np.percentile(found, [0.5, 99.5]))
+            signal = found[found > found.min()]
+            assert channel.auto == pytest.approx(np.percentile(signal, [0.5, 99.5]))
             assert channel.histogram == np.histogram(found, 256)[0].tolist()
         info = TestClient(create_app(ds, "t")).get(
             "/api/images/spots/info", headers=AUTH

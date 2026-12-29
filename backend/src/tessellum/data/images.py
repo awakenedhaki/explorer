@@ -61,8 +61,9 @@ class Channel(BaseModel, frozen=True):
     Attributes:
         name: Its name in the source, or ``Channel 1`` and so on.
         limits: Lowest and highest value.
-        auto: The range to show it at first: the 0.5th and 99.5th percentiles,
-            or the limits when those are equal, as in a nearly empty image.
+        auto: The range to show it at first: the 0.5th and 99.5th percentiles
+            of the pixels above the lowest value, which is that of empty ones.
+            The limits when those are equal, as with only two values.
         histogram: Pixels in each of 256 equal bins between the limits.
     """
 
@@ -187,16 +188,24 @@ def describe_channels(
     found = []
     planes = np.moveaxis(to_source(coarsest, scaling), -1, 0)
     for name, values in zip(names, planes, strict=True):
-        low, high = np.percentile(values, AUTO_PERCENTILES)
+        low, high = _automatic_range(values)
         found.append(
             Channel(
                 name=name,
                 limits=(float(values.min()), float(values.max())),
-                auto=(float(low), float(high)),
+                auto=(low, high),
                 histogram=_histogram(values),
             )
         )
     return found
+
+
+def _automatic_range(values: np.ndarray) -> tuple[float, float]:
+    # Scanners fill what they did not scan with one value, often most of the
+    # image. Counted in, it would leave the tissue no room between the two.
+    signal = values[values > values.min()]
+    low, high = np.percentile(signal if signal.size else values, AUTO_PERCENTILES)
+    return float(low), float(high)
 
 
 def _histogram(values: np.ndarray) -> list[int]:
