@@ -6,7 +6,7 @@ import { ColourWheel } from './ColourWheel';
 import { SettledSlider } from './SettledSlider';
 
 /** The colours of the palettes. */
-const PRESETS = [
+const PRESETS: readonly (readonly [name: string, colour: string])[] = [
   ['Blue', '#0060FF'],
   ['Light blue', '#0080FF'],
   ['Cyan', '#00FFFF'],
@@ -18,13 +18,14 @@ const PRESETS = [
   ['Red', '#FF0000'],
   ['Magenta', '#FF00FF'],
   ['White', '#FFFFFF'],
-] as const;
+];
 
 /** Choose any colour: a preset, on a wheel with a brightness, or by its hex code. */
 export function ColourPicker({
   id,
   name,
   colour,
+  presets = PRESETS,
   onChange,
 }: {
   id: string;
@@ -32,6 +33,7 @@ export function ColourPicker({
   name: string;
   /** `#RRGGBB`. */
   colour: string;
+  presets?: typeof PRESETS;
   onChange: (colour: string) => void;
 }) {
   // Kept because grey has no hue, and black has no saturation either.
@@ -53,7 +55,7 @@ export function ColourPicker({
   return (
     <div className="colour-picker" role="group" aria-label={`Colour of ${name}`}>
       <div className="colour-presets">
-        {PRESETS.map(([label, hex]) => (
+        {presets.map(([label, hex]) => (
           <Button
             key={hex}
             kind="ghost"

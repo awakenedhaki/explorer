@@ -14,6 +14,7 @@ import { ImageControls } from './ImageControls';
 import { Legend } from './Legend';
 import { SelectionPanel } from './SelectionPanel';
 import { SettledSlider } from './SettledSlider';
+import { StainPanel } from './StainPanel';
 
 const number = new Intl.NumberFormat();
 const NONE = '(none)';
@@ -92,6 +93,7 @@ export function ViewControls() {
       )}
       <ImageControls id="view" />
       <ChannelPanel id="view" image={image} />
+      <StainPanel id="view" image={image} />
       <SelectionPanel />
       <Legend />
       <ContinuousLegend />

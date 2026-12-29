@@ -277,10 +277,15 @@ body,
   display: flex;
   align-items: flex-start;
 
-  .cds--checkbox-wrapper {
+  .cds--checkbox-wrapper,
+  .stain-name {
     flex: 1;
     min-width: 0;
     overflow-wrap: anywhere;
+  }
+
+  .stain-name {
+    align-self: center;
   }
 
   .cds--btn {
