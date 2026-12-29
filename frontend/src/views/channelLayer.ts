@@ -3,9 +3,10 @@ import { TileLayer } from '@deck.gl/geo-layers';
 
 import { fetchArray } from '../api/client';
 import { lruCache } from '../lib/cache';
-import { channelStyles, type ImageDisplay } from '../lib/channels';
+import { channelStyles, type ChannelStyle, type ImageDisplay } from '../lib/channels';
 import { tileCorners, type Point } from '../lib/imageTiles';
 import type { ShownImage } from '../lib/landmarks';
+import { eightBit, stainStyle } from '../lib/stains';
 import { ChannelTileLayer, type ChannelPixels } from './channelTile';
 import { tiling, type TileIndex } from './imageLayer';
 
@@ -42,16 +43,27 @@ async function fetchChannel(
   return pixels;
 }
 
-/** The layer for an image with channels; draw it before the points. */
+/** The colours of an image, from the light that the original draws at 0 to that at 255. */
+function inEightBits(info: ShownImage, styles: ChannelStyle[], tiles: Map<number, ChannelPixels>) {
+  const wide = [...tiles.values()].some(({ data }) => data instanceof Uint16Array);
+  const ranges = eightBit(info, wide ? 16 : 8);
+  return styles.map((style) => ({ ...style, range: ranges[style.channel] ?? style.range }));
+}
+
+/** The layer for an image with channels, or for a separated stain; draw it before the points. */
 export function channelLayer(info: ShownImage, opacity: number, display?: ImageDisplay) {
-  const styles = channelStyles(info, display);
+  const stain = display ? stainStyle(info, display) : null;
+  // A stain is separated from the three colours, whatever their settings.
+  const styles: ChannelStyle[] = stain
+    ? [0, 1, 2].map((channel) => ({ channel, colour: [1, 1, 1], range: [0, 255], gamma: 1 }))
+    : channelStyles(info, display);
   const position = ({ x, y, z }: TileIndex) => ({
     level: info.levels.length - 1 - z,
     col: x,
     row: y,
   });
   return new TileLayer<Map<number, ChannelPixels>>({
-    ...tiling(info),
+    ...tiling(info, stain ? '-stains' : ''),
     opacity,
     getTileData: async ({ index, signal }) => {
       const at = position(index);
@@ -67,7 +79,7 @@ export function channelLayer(info: ShownImage, opacity: number, display?: ImageD
     updateTriggers: {
       // Only another choice of channels needs other tiles.
       getTileData: styles.map(({ channel }) => channel).join(),
-      renderSubLayers: JSON.stringify(styles),
+      renderSubLayers: JSON.stringify([styles, stain]),
     },
     renderSubLayers: ({ id, data, opacity: alpha, tile }) => {
       if (!data) return null;
@@ -77,7 +89,8 @@ export function channelLayer(info: ShownImage, opacity: number, display?: ImageD
       return new ChannelTileLayer({
         id,
         pixels: ready.map(({ channel }) => data.get(channel) as ChannelPixels),
-        styles: ready,
+        styles: stain ? inEightBits(info, ready, data) : ready,
+        stain,
         bounds: tileCorners(info, level, col, row) as [Point, Point, Point, Point],
         opacity: alpha,
       });

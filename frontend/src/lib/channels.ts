@@ -2,6 +2,7 @@
 import { difference, rgbOf } from './colour';
 import type { LegendEntry } from './figure';
 import type { ImageInfo } from './imageTiles';
+import { stainLegend, type ImageType, type StainDisplay, type StainView } from './stains';
 
 /** More channels than this are not drawn at once. */
 export const MAX_CHANNELS = 8;
@@ -28,9 +29,21 @@ export interface ImageDisplay {
   solo: string | null;
   /** Automatic ranges over all samples, by channel name; null for those of the image. */
   shared: Readonly<Record<string, Range>> | null;
+  /** Of a colour image: what it is, and which of its stains is shown. */
+  type: ImageType;
+  view: StainView;
+  /** The settings that were changed, by the name of a stain, and of the residual. */
+  stains: Readonly<Record<string, Partial<StainDisplay>>>;
 }
 
-export const DEFAULT_DISPLAY: ImageDisplay = { channels: {}, solo: null, shared: null };
+export const DEFAULT_DISPLAY: ImageDisplay = {
+  channels: {},
+  solo: null,
+  shared: null,
+  type: 'h&e',
+  view: 'original',
+  stains: {},
+};
 
 /** One visible channel, as the graphics card needs it. */
 export interface ChannelStyle {
@@ -155,9 +168,9 @@ export const isMixed = (name: string) => markers(name).filter((s) => s !== '').l
 /** As many digits as the panel shows. */
 const digits = new Intl.NumberFormat(undefined, { maximumSignificantDigits: 6 });
 
-/** Each channel that is drawn, with its colour and settings, for a figure. */
+/** Each channel or stain that is drawn, with its colour and settings, for a figure. */
 export function channelLegend(info: ImageInfo, display = DEFAULT_DISPLAY): LegendEntry[] {
-  if (info.kind !== 'channels') return [];
+  if (info.kind !== 'channels') return stainLegend(info, display);
   const labels = purposes(info.channels.map(({ name }) => name));
   return channelStyles(info, display).map(({ channel, colour }) => {
     const { range, gamma } = settingsOf(info, channel, display);

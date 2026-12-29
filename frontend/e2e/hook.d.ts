@@ -125,10 +125,17 @@ declare global {
       channels: () => {
         images: Record<
           string,
-          { channels: Record<string, Record<string, unknown>>; solo: string | null }
+          {
+            channels: Record<string, Record<string, unknown>>;
+            solo: string | null;
+            stains: Record<string, { colour?: string; range?: [number, number] }>;
+          }
         >;
         opacities: Record<string, number>;
         setChannel: (image: string, channel: string, change: object) => void;
+        setType: (image: string, type: string) => void;
+        setView: (image: string, view: string) => void;
+        setStain: (image: string, stain: string, change: object) => void;
       };
       frames: () => number;
     };
