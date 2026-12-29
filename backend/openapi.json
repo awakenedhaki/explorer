@@ -4798,6 +4798,91 @@
         "title": "LandmarksToWrite",
         "description": "Landmarks as they are now, saved or not, and the file to write."
       },
+      "Layout": {
+        "properties": {
+          "left_tab": {
+            "type": "string",
+            "enum": [
+              "project",
+              "workflow",
+              "sets"
+            ],
+            "title": "Left Tab",
+            "default": "project"
+          },
+          "centre": {
+            "type": "string",
+            "enum": [
+              "plots",
+              "both",
+              "map"
+            ],
+            "title": "Centre",
+            "default": "map"
+          },
+          "step": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step"
+          },
+          "left_width": {
+            "type": "integer",
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Left Width",
+            "default": 226
+          },
+          "right_width": {
+            "type": "integer",
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Right Width",
+            "default": 300
+          },
+          "code_height": {
+            "type": "integer",
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Code Height",
+            "default": 160
+          },
+          "left_open": {
+            "type": "boolean",
+            "title": "Left Open",
+            "default": true
+          },
+          "right_open": {
+            "type": "boolean",
+            "title": "Right Open",
+            "default": true
+          },
+          "code_open": {
+            "type": "boolean",
+            "title": "Code Open",
+            "default": false
+          },
+          "theme": {
+            "type": "string",
+            "enum": [
+              "system",
+              "light",
+              "dark"
+            ],
+            "title": "Theme",
+            "default": "system"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "Layout",
+        "description": "Which parts of the window are open, and their sizes in pixels.\n\n``left_tab`` is the open tab of the left panel, and ``step`` the workflow\nstep that is open. The interface has narrower limits for the sizes."
+      },
       "MarkerRow": {
         "properties": {
           "gene": {
@@ -5709,6 +5794,20 @@
             "type": "array",
             "maxItems": 50,
             "title": "Sets"
+          },
+          "layout": {
+            "$ref": "#/components/schemas/Layout",
+            "default": {
+              "left_tab": "project",
+              "centre": "map",
+              "left_width": 226,
+              "right_width": 300,
+              "code_height": 160,
+              "left_open": true,
+              "right_open": true,
+              "code_open": false,
+              "theme": "system"
+            }
           }
         },
         "additionalProperties": false,
@@ -5725,7 +5824,7 @@
           "sets"
         ],
         "title": "Session",
-        "description": "One dataset's views, colouring and selections.\n\n``app_version`` and ``saved_at`` are set by the backend when it saves.\n``run`` names the analysis run whose outputs are shown, if any.\n``selection`` is the bitmask of the cells selected now, or null."
+        "description": "One dataset's views, colouring, selections and window.\n\n``app_version`` and ``saved_at`` are set by the backend when it saves.\n``run`` names the analysis run whose outputs are shown, if any.\n``selection`` is the bitmask of the cells selected now, or null."
       },
       "SpatialState": {
         "properties": {

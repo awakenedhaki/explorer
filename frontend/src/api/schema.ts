@@ -1836,6 +1836,65 @@ export interface components {
             form: "json" | "csv";
         };
         /**
+         * Layout
+         * @description Which parts of the window are open, and their sizes in pixels.
+         *
+         *     ``left_tab`` is the open tab of the left panel, and ``step`` the workflow
+         *     step that is open. The interface has narrower limits for the sizes.
+         */
+        Layout: {
+            /**
+             * Left Tab
+             * @default project
+             * @enum {string}
+             */
+            left_tab: "project" | "workflow" | "sets";
+            /**
+             * Centre
+             * @default map
+             * @enum {string}
+             */
+            centre: "plots" | "both" | "map";
+            /** Step */
+            step?: string | null;
+            /**
+             * Left Width
+             * @default 226
+             */
+            left_width: number;
+            /**
+             * Right Width
+             * @default 300
+             */
+            right_width: number;
+            /**
+             * Code Height
+             * @default 160
+             */
+            code_height: number;
+            /**
+             * Left Open
+             * @default true
+             */
+            left_open: boolean;
+            /**
+             * Right Open
+             * @default true
+             */
+            right_open: boolean;
+            /**
+             * Code Open
+             * @default false
+             */
+            code_open: boolean;
+            /**
+             * Theme
+             * @default system
+             * @enum {string}
+             */
+            theme: "system" | "light" | "dark";
+        };
+        /**
          * MarkerRow
          * @description One gene in one group, against the other groups. Effect sizes only.
          *
@@ -2206,7 +2265,7 @@ export interface components {
         };
         /**
          * Session
-         * @description One dataset's views, colouring and selections.
+         * @description One dataset's views, colouring, selections and window.
          *
          *     ``app_version`` and ``saved_at`` are set by the backend when it saves.
          *     ``run`` names the analysis run whose outputs are shown, if any.
@@ -2237,6 +2296,20 @@ export interface components {
             selection: string | null;
             /** Sets */
             sets: components["schemas"]["CellSet"][];
+            /**
+             * @default {
+             *       "left_tab": "project",
+             *       "centre": "map",
+             *       "left_width": 226,
+             *       "right_width": 300,
+             *       "code_height": 160,
+             *       "left_open": true,
+             *       "right_open": true,
+             *       "code_open": false,
+             *       "theme": "system"
+             *     }
+             */
+            layout: components["schemas"]["Layout"];
         };
         /**
          * SpatialState

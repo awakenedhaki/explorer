@@ -1,7 +1,7 @@
 """Session files: what the interface shows, saved apart from the source data.
 
-A session holds the views, the colouring and the selections of one dataset,
-named by its checksum. It is one JSON file in the user data directory, never
+A session holds the views, the colouring, the selections and the window of one
+dataset, named by its checksum. It is one JSON file in the user data directory, never
 beside the source. Sets of cells are stored as bitmasks, one bit per cell.
 """
 
@@ -29,6 +29,7 @@ Finite = Annotated[float, Field(allow_inf_nan=False)]
 Fraction = Annotated[float, Field(ge=0, le=1)]
 Density = Annotated[float, Field(ge=0, le=10)]
 Light = Annotated[float, Field(ge=1, le=255)]
+Pixels = Annotated[int, Field(ge=0, le=10_000)]
 
 
 class _Strict(BaseModel):
@@ -141,8 +142,27 @@ class CellSet(_Strict):
     cells: str
 
 
+class Layout(_Strict):
+    """Which parts of the window are open, and their sizes in pixels.
+
+    ``left_tab`` is the open tab of the left panel, and ``step`` the workflow
+    step that is open. The interface has narrower limits for the sizes.
+    """
+
+    left_tab: Literal["project", "workflow", "sets"] = "project"
+    centre: Literal["plots", "both", "map"] = "map"
+    step: str | None = None
+    left_width: Pixels = 226
+    right_width: Pixels = 300
+    code_height: Pixels = 160
+    left_open: bool = True
+    right_open: bool = True
+    code_open: bool = False
+    theme: Literal["system", "light", "dark"] = "system"
+
+
 class Session(_Strict):
-    """One dataset's views, colouring and selections.
+    """One dataset's views, colouring, selections and window.
 
     ``app_version`` and ``saved_at`` are set by the backend when it saves.
     ``run`` names the analysis run whose outputs are shown, if any.
@@ -161,6 +181,7 @@ class Session(_Strict):
     opacity: Fraction
     selection: str | None
     sets: list[CellSet] = Field(max_length=MAX_SETS)
+    layout: Layout = Layout()
 
 
 class ChecksumMismatchError(ValueError):

@@ -18,6 +18,7 @@ import { downloadBlob, fileName } from '../lib/download';
 import { restoreDisplays, savedDisplays, useChannels } from './channels';
 import { useDataset } from './dataset';
 import { useImages } from './images';
+import { useLayout } from './layout';
 import { imageOn, keyOf } from './imageSwitch';
 import { useSelection, type SelectionSet } from './selection';
 import { useSpatial } from './spatial';
@@ -32,6 +33,8 @@ interface SessionState {
   offered: Session | null;
   /** When the session was last saved or restored, as an ISO time. */
   savedAt: string | null;
+  /** Whether there are changes that are not saved yet. */
+  unsaved: boolean;
   error: string | null;
   /** Look for a session saved for this dataset, and offer it. */
   start: () => Promise<void>;
@@ -97,6 +100,7 @@ async function snapshot(): Promise<Session> {
     opacity: view.opacity,
     selection: cells && (await encodeCells(cells, n_obs)),
     sets: await encodeSets(sets, n_obs),
+    layout: useLayout.getState().layout,
   };
 }
 
@@ -109,6 +113,7 @@ async function apply(session: Session): Promise<void> {
   );
   // First, since the views may show the run's outputs.
   await useWorkflow.getState().open(session.run ?? null);
+  if (session.layout) useLayout.getState().change(session.layout);
   const { image, images } = session.spatial;
   if (image?.added) await useImages.getState().load();
   useImages.getState().show(image?.added ? image.name : null);
@@ -135,7 +140,7 @@ function watched(): unknown[] {
     ...[spatial.sample, spatial.camera, spatial.showImage, spatial.imageOpacity],
     ...[spatial.image?.source, spatial.cellStyle, useImages.getState().shown],
     ...[channels.images, channels.opacities],
-    ...[cells, sets],
+    ...[cells, sets, useLayout.getState().layout],
   ];
 }
 
@@ -157,7 +162,8 @@ export const useSession = create<SessionState>((set, get) => {
     window.clearTimeout(timer);
     timer = undefined;
     const saved = await putSession(await snapshot());
-    set({ savedAt: saved.saved_at ?? null, error: null });
+    // A change made meanwhile has started the timer again.
+    set({ savedAt: saved.saved_at ?? null, unsaved: timer !== undefined, error: null });
     return saved;
   }
 
@@ -168,6 +174,7 @@ export const useSession = create<SessionState>((set, get) => {
     const changed = last !== null && now.some((value, i) => !Object.is(value, last?.[i]));
     last = now;
     if (!changed) return;
+    set({ unsaved: true });
     window.clearTimeout(timer);
     timer = window.setTimeout(() => void attempt(save), AUTOSAVE_MS);
   }
@@ -177,6 +184,7 @@ export const useSession = create<SessionState>((set, get) => {
   useChannels.subscribe(noticeChanges);
   useImages.subscribe(noticeChanges);
   useSelection.subscribe(noticeChanges);
+  useLayout.subscribe(noticeChanges);
 
   async function attempt(action: () => Promise<unknown>) {
     set({ error: null });
@@ -190,7 +198,7 @@ export const useSession = create<SessionState>((set, get) => {
   async function restore(session: Session) {
     window.clearTimeout(timer);
     timer = undefined;
-    set({ status: 'restoring', offered: null, savedAt: session.saved_at ?? null });
+    set({ status: 'restoring', offered: null, savedAt: session.saved_at ?? null, unsaved: false });
     try {
       await apply(session);
     } finally {
@@ -203,6 +211,7 @@ export const useSession = create<SessionState>((set, get) => {
     status: 'checking',
     offered: null,
     savedAt: null,
+    unsaved: false,
     error: null,
     attempt,
 
