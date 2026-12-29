@@ -189,3 +189,24 @@ def test_tables_are_kept_and_never_replaced(client: TestClient, tmp_path: Path) 
     assert client.post(url, json={**table, "text": "a\n1"}).status_code == 409
     for name in ("../samples.csv", "samples.xlsx"):
         assert client.post(url, json={**table, "name": name}).status_code == 422
+
+
+def test_a_step_is_marked_as_reviewed_until_it_runs_again(client: TestClient) -> None:
+    review = "/api/runs/first/steps/noop/review"
+    assert client.put(review).status_code == 404
+    wait(client, start(client), "done")
+    record = client.get("/api/runs/first/steps/noop/record").content
+    assert noop_state(client)["reviewed"] is None
+
+    saved = client.put(review)
+    assert saved.status_code == 200
+    state = noop_state(client)
+    assert state["reviewed"] == saved.json()["reviewed"]
+    assert (state["status"], len(state["flags"])) == ("done", 1)
+    assert client.get("/api/runs/first/steps/noop/record").content == record
+
+    assert client.delete(review).status_code == 204
+    assert noop_state(client)["reviewed"] is None
+    client.put(review)
+    wait(client, start(client), "done")
+    assert noop_state(client)["reviewed"] is None

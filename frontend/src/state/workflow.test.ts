@@ -31,6 +31,8 @@ const state = (): RunState =>
         outputs: job === 'done' ? 'done' : null,
         finished: job === 'done' ? `${name} done` : null,
         flags: [],
+        reviewed: null,
+        unreviewed_inputs: [],
         changed_inputs: [],
         job: job && { id: name, state: job },
       };

@@ -97,6 +97,18 @@ class StepRecord(BaseModel):
     flags: list[Flag]
 
 
+class StepReview(BaseModel):
+    """That someone looked at a step's flags. It is kept apart from the record.
+
+    Attributes:
+        reviewed: When, UTC.
+        record: Hash of the record it is about. It counts for no other one.
+    """
+
+    reviewed: dt.datetime
+    record: str
+
+
 class RunBusyError(RuntimeError):
     """Another step is running in this run."""
 
@@ -364,6 +376,85 @@ class AnalysisRun:
                 )
                 raise ValueError(f"step {step!r} {problem}; run it first")
         return {step: self.record_hash(step) for step in steps}
+
+    # Reviews ------------------------------------------------------------------
+
+    def review(self, step: str) -> StepReview | None:
+        """Return the review of a step's present results.
+
+        Args:
+            step: The step.
+
+        Returns:
+            The review; None without one, or when the step was run again since.
+
+        Raises:
+            KeyError: If the step has not been run.
+        """
+        current = self.record_hash(step)
+        file = self._review_file(step)
+        if not file.is_file():
+            return None
+        found = StepReview.model_validate_json(file.read_text("utf-8"))
+        return found if found.record == current else None
+
+    def save_review(self, step: str) -> StepReview:
+        """Note that a step's flags were looked at. The record is not touched.
+
+        Args:
+            step: The step.
+
+        Returns:
+            The review.
+
+        Raises:
+            KeyError: If the step has not been run.
+        """
+        review = StepReview(
+            reviewed=dt.datetime.now(dt.UTC), record=self.record_hash(step)
+        )
+        file = self._review_file(step)
+        file.parent.mkdir(exist_ok=True)
+        _replace_text(file, review.model_dump_json(indent=2) + "\n")
+        return review
+
+    def delete_review(self, step: str) -> None:
+        """Take a review back. Without one, nothing happens.
+
+        Args:
+            step: The step.
+
+        Raises:
+            KeyError: If the step has not been run.
+        """
+        self.record_hash(step)
+        self._review_file(step).unlink(missing_ok=True)
+
+    def unreviewed_inputs(self, step: str, depends_on: Iterable[str]) -> list[str]:
+        """Return the steps a step reads whose flags nobody has reviewed.
+
+        Args:
+            step: The step.
+            depends_on: Steps it always reads. Those that it read through a
+                chosen column are in its record, once it has been run.
+
+        Returns:
+            Names of steps.
+        """
+        read = dict.fromkeys(depends_on)
+        if self.status(step) != "not run":
+            read |= dict.fromkeys(self.record(step).inputs)
+        return [
+            name
+            for name in read
+            if not name.startswith(TRANSFORM)
+            and self.status(name) != "not run"
+            and self.record(name).flags
+            and self.review(name) is None
+        ]
+
+    def _review_file(self, step: str) -> Path:
+        return self.path / "reviews" / f"{step}.json"
 
     # Outputs ------------------------------------------------------------------
 
@@ -669,9 +760,7 @@ class AnalysisRun:
         try:
             with self.lock().acquire(timeout=1):
                 path.parent.mkdir(parents=True, exist_ok=True)
-                tmp = path.with_name(f".{name}.tmp-{uuid.uuid4().hex[:8]}")
-                tmp.write_text(saved.model_dump_json(indent=2) + "\n", "utf-8")
-                tmp.replace(path)
+                _replace_text(path, saved.model_dump_json(indent=2) + "\n")
         except Timeout as error:
             raise RunBusyError(f"run {self.name!r}: a step is running") from error
         return saved
@@ -712,6 +801,13 @@ class AnalysisRun:
         if name not in arrays:
             raise KeyError(f"run {self.name!r}: step {step!r} has no {kind} {name!r}")
         return arrays[name]
+
+
+def _replace_text(path: Path, text: str) -> None:
+    """Write a file so that it is never seen half written."""
+    tmp = path.with_name(f".{path.stem}.tmp-{uuid.uuid4().hex[:8]}")
+    tmp.write_text(text, "utf-8")
+    tmp.replace(path)
 
 
 def create_run(

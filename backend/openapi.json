@@ -2662,6 +2662,95 @@
         }
       }
     },
+    "/api/runs/{run}/steps/{step}/review": {
+      "put": {
+        "summary": "Review Step",
+        "description": "Mark the flags of a step's present results as reviewed.",
+        "operationId": "review_step_api_runs__run__steps__step__review_put",
+        "parameters": [
+          {
+            "name": "step",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Step"
+            }
+          },
+          {
+            "name": "run",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepReview"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete Review",
+        "description": "Take the review of a step back.",
+        "operationId": "delete_review_api_runs__run__steps__step__review_delete",
+        "parameters": [
+          {
+            "name": "step",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Step"
+            }
+          },
+          {
+            "name": "run",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/runs/{run}/markers": {
       "get": {
         "summary": "Markers",
@@ -6289,6 +6378,26 @@
         "title": "StepRecord",
         "description": "How a step's outputs were made.\n\nAttributes:\n    step: The step's name.\n    method: The method chosen, or the step's name when it has only one.\n    parameters: Every parameter, defaults included.\n    seed: The seed given to the step.\n    memory_budget_bytes: Memory it planned for, which sets the size of the\n        chunks. None in records made before this was kept.\n    versions: Version by package; None for one that is not installed.\n    started: Start time, UTC.\n    finished: End time, UTC.\n    inputs: Hash of the record of each step this one read.\n    flags: What the diagnostic advised."
       },
+      "StepReview": {
+        "properties": {
+          "reviewed": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Reviewed"
+          },
+          "record": {
+            "type": "string",
+            "title": "Record"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reviewed",
+          "record"
+        ],
+        "title": "StepReview",
+        "description": "That someone looked at a step's flags. It is kept apart from the record.\n\nAttributes:\n    reviewed: When, UTC.\n    record: Hash of the record it is about. It counts for no other one."
+      },
       "StepState": {
         "properties": {
           "name": {
@@ -6335,6 +6444,25 @@
             "type": "array",
             "title": "Flags"
           },
+          "reviewed": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewed"
+          },
+          "unreviewed_inputs": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Unreviewed Inputs"
+          },
           "finished": {
             "anyOf": [
               {
@@ -6366,11 +6494,13 @@
           "outputs",
           "changed_inputs",
           "flags",
+          "reviewed",
+          "unreviewed_inputs",
           "finished",
           "job"
         ],
         "title": "StepState",
-        "description": "How a step stands.\n\n``outputs`` says whether there are outputs to show, which there can be\nwhile the step is ``running`` again or after a rerun ``failed``.\n``changed_inputs`` is what stale ones read that was made again since: steps,\nand transforms with ``transform:`` before the image's name."
+        "description": "How a step stands.\n\n``outputs`` says whether there are outputs to show, which there can be\nwhile the step is ``running`` again or after a rerun ``failed``.\n``changed_inputs`` is what stale ones read that was made again since: steps,\nand transforms with ``transform:`` before the image's name. ``reviewed`` is\nwhen its flags were marked as reviewed, and ``unreviewed_inputs`` the steps it\nreads whose flags were not."
       },
       "Table": {
         "properties": {

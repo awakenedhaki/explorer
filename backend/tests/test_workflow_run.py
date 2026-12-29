@@ -218,3 +218,57 @@ def test_the_test_step_is_hidden_from_users(monkeypatch: pytest.MonkeyPatch) -> 
         get_step("noop")
     monkeypatch.setenv("TESSELLUM_TEST_STEPS", "1")
     assert get_step("noop") is NOOP
+
+
+def files_of(run: AnalysisRun) -> dict[str, bytes]:
+    found = (p for p in (run.path / "steps").rglob("*") if p.is_file())
+    return {str(p.relative_to(run.path)): p.read_bytes() for p in found}
+
+
+def test_a_review_changes_nothing_else(dataset: Dataset, run: AnalysisRun) -> None:
+    later = chained("later", "noop")
+    execute_step(run, dataset, NOOP, NoopParams())
+    execute_step(run, dataset, later, NoopParams())
+    before = files_of(run)
+    assert run.review("noop") is None
+    assert run.unreviewed_inputs("later", ["noop"]) == ["noop"]
+
+    saved = run.save_review("noop")
+    assert open_run(run.path).review("noop") == saved  # kept on disk
+    assert files_of(run) == before
+    assert (run.status("noop"), run.status("later")) == ("done", "done")
+    assert run.unreviewed_inputs("later", ["noop"]) == []
+    assert [p.name for p in (run.path / "reviews").iterdir()] == ["noop.json"]
+
+    run.delete_review("noop")
+    run.delete_review("noop")
+    assert run.review("noop") is None
+    assert files_of(run) == before
+
+
+def test_running_again_clears_a_review(dataset: Dataset, run: AnalysisRun) -> None:
+    execute_step(run, dataset, NOOP, NoopParams())
+    run.save_review("noop")
+    execute_step(run, dataset, NOOP, NoopParams())  # the same settings
+    assert run.review("noop") is None
+
+
+def test_an_input_that_was_chosen_counts_too(
+    dataset: Dataset, run: AnalysisRun
+) -> None:
+    def reads(context: StepContext, params: NoopParams) -> None:
+        context.column("noop_group")
+
+    execute_step(run, dataset, NOOP, NoopParams())
+    chooses = replace(chained("chooses"), run=reads)
+    assert run.unreviewed_inputs("chooses", []) == []  # nothing chosen yet
+    execute_step(run, dataset, chooses, NoopParams())
+    assert run.unreviewed_inputs("chooses", []) == ["noop"]
+
+
+@pytest.mark.parametrize("name", ["noop", "../run"])
+def test_only_a_finished_step_is_reviewed(run: AnalysisRun, name: str) -> None:
+    for action in (run.review, run.save_review, run.delete_review):
+        with pytest.raises(KeyError, match="has not been run"):
+            action(name)
+    assert not (run.path / "reviews").exists()

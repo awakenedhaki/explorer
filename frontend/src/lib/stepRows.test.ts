@@ -34,7 +34,17 @@ type Mark = 'none' | 'done' | 'stale' | 'failed' | 'running';
 const state = (name: string, mark: Mark): StepState => {
   const outputs = mark === 'done' || mark === 'stale' ? mark : null;
   const status = mark === 'none' ? 'not run' : mark;
-  return { name, status, outputs, flags: [], changed_inputs: [], finished: null, job: null };
+  return {
+    name,
+    status,
+    outputs,
+    flags: [],
+    reviewed: null,
+    unreviewed_inputs: [],
+    changed_inputs: [],
+    finished: null,
+    job: null,
+  };
 };
 /** Steps as "done", or "done*" when their settings were changed. */
 const standing = (marks: Record<string, Mark | `${Mark}*`>): Standing[] =>
