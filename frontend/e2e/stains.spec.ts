@@ -1,8 +1,10 @@
-/** Separated stains on the graphics card, against `data/stains.py`. */
+/** Separated stains on the graphics card, against `data/stains.py`; and their controls. */
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+
+import AxeBuilder from '@axe-core/playwright';
 
 import { TOKEN } from '../playwright.config';
 import { difference } from './pixels';
@@ -93,4 +95,97 @@ test('every pixel of a stain equals the reference in Python', async ({ page }) =
     expect(checked).toBeGreaterThan(20_000);
     expect(worst).toBeLessThanOrEqual(2);
   }
+});
+
+test('stains are chosen by keyboard, fetch nothing again, and are saved', async ({ page }) => {
+  await page.unroute('**/api/session'); // save on the server, which no other test here does
+  await open(page);
+  await zoomIn(page, 'slide');
+  const panel = page.getByRole('group', { name: 'Stains', exact: true });
+  const view = (name: string) => panel.getByRole('radio', { name });
+  await expect(view('Original')).toBeChecked();
+  const fetched: string[] = [];
+  page.on('request', (r) => /\/(raw|tiles)\//.test(r.url()) && fetched.push(r.url()));
+
+  const canvas = page.getByRole('group', { name: /^Tissue\./ });
+  await canvas.focus();
+  await page.keyboard.press('2');
+  await expect(view('Hematoxylin')).toBeChecked();
+  await settle(page);
+  expect(fetched.length).toBeGreaterThan(0);
+  expect(fetched.filter((url) => !url.includes('/raw/'))).toEqual([]);
+
+  // Another stain, type, colour, range or gamma needs no other tiles.
+  fetched.length = 0;
+  await page.keyboard.press('4');
+  await expect(view('Residual')).toBeChecked();
+  await page.keyboard.press('3');
+  await expect(view('Eosin')).toBeChecked();
+  await panel.getByRole('combobox', { name: 'Image type' }).click();
+  await page.getByRole('option', { name: 'H-DAB' }).click();
+  await expect(view('DAB')).toBeChecked();
+  await panel.getByRole('slider', { name: 'Maximum of DAB' }).focus();
+  await page.keyboard.press('ArrowRight');
+  await panel.getByRole('button', { name: /^Colour of DAB/ }).click();
+  await panel.getByRole('button', { name: /^Black/ }).click();
+  await expect(panel.getByText('for looking at, not for measuring')).toBeVisible();
+  const { violations } = await new AxeBuilder({ page }).include('.channel-panel').analyze();
+  expect(violations.map((v) => v.id)).toEqual([]);
+  await settle(page);
+  expect(fetched).toEqual([]);
+
+  const settings = () => page.evaluate(() => window.__tessellum!.channels().images.slide);
+  const before = await settings();
+  expect(before).toMatchObject({ type: 'h-dab', view: 'stain-2' });
+  expect(before?.stains.DAB?.colour).toBe('#000000');
+  expect(before?.stains.DAB?.range?.[1]).toBeCloseTo(1.003);
+  await page.waitForResponse(
+    (r) =>
+      r.url().includes('/api/session') &&
+      r.request().method() === 'PUT' &&
+      (r.request().postData() ?? '').includes('#000000'),
+  );
+  await open(page);
+  await page.getByRole('button', { name: 'Restore' }).click();
+  await page.waitForFunction(() => window.__tessellum!.session().status === 'on');
+  expect(await settings()).toEqual(before);
+  await expect(view('DAB')).toBeChecked();
+
+  await panel.getByRole('button', { name: 'Reset DAB' }).click();
+  await expect(panel.getByRole('button', { name: 'Colour of DAB, #89452B' })).toBeVisible();
+  // An image of fluorescence has no stains to separate.
+  await panel.getByRole('combobox', { name: 'Image type' }).click();
+  await page.getByRole('option', { name: 'Fluorescence' }).click();
+  await expect(panel.getByRole('radio')).toHaveCount(0);
+});
+
+test('hematoxylin is shown while an image is placed', async ({ page }) => {
+  await open(page);
+  await page.getByRole('tab', { name: 'Workflow' }).click();
+  await page.getByLabel('New run').fill('stains');
+  await page.getByRole('button', { name: 'Create' }).click();
+  await page.getByRole('button', { name: /^Regions/ }).click();
+  await page.getByLabel('Add an image').fill(path.join(folder, 'slide.tif'));
+  await page.getByLabel('Name for it').fill('added');
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(page.getByText('Not placed yet.')).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('button', { name: 'Place by landmarks' }).click();
+  await page.waitForFunction(() => window.__tessellum!.images().camera != null);
+  const pane = page.locator('[data-pane=image]');
+  await pane.getByRole('button', { name: 'Stains' }).click();
+  await expect(pane.getByRole('radio', { name: 'Original' })).toBeChecked();
+  await pane.getByRole('group', { name: /^Image to place\./ }).focus();
+  await page.keyboard.press('2');
+  await expect(pane.getByRole('radio', { name: 'Hematoxylin' })).toBeChecked();
+  await pane.getByRole('button', { name: 'Stains' }).click();
+  await page.evaluate(() =>
+    window.__tessellum!.images().setCamera({ target: [500, 500, 0], zoom: 2 }),
+  );
+  await settle(page);
+  const png = await page.getByTestId('image-canvas').screenshot();
+  const { worst, checked } = await difference(page, png, expected('hematoxylin'), WIDTH, {
+    view: 'image',
+  });
+  expect(checked).toBeGreaterThan(20_000);
+  expect(worst).toBeLessThanOrEqual(2);
 });

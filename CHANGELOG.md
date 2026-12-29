@@ -27,6 +27,9 @@ All notable changes to this project are recorded here. The format follows
 - A colour for each channel, from presets, a colour wheel or a hex code. By default, up to four
   channels are shown at once, in a palette friendly to colour blindness. A note names two
   channels whose colours are hard to tell apart.
+- Stain separation of colour images, for H&E and H-DAB: show hematoxylin, eosin or DAB alone,
+  or the residual, which is what the stains do not explain. The keys 1 to 4 choose the view.
+  Separated stains are for looking at, not for measuring.
 - An image that is placed by landmarks has its own channel settings, beside those of the image
   under the cells.
 - The session keeps which image is on, also an added one, and the settings of every image. The

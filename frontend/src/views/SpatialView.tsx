@@ -114,7 +114,7 @@ export function SpatialView(maximising: Maximising) {
           ref={ref}
           data-testid="spatial-canvas"
           role="group"
-          aria-label="Tissue. Keys 1 to 8 show or hide channels, I goes to the image before."
+          aria-label="Tissue. Keys 1 to 8 show or hide channels, or choose a stain. I goes to the image before."
           tabIndex={0}
           onKeyDown={onKey}
         >

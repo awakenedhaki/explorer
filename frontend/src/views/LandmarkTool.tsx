@@ -4,6 +4,7 @@ import DeckGL from '@deck.gl/react';
 import { useMemo, useState } from 'react';
 
 import { ChannelPanel } from '../components/ChannelPanel';
+import { StainPanel } from '../components/StainPanel';
 import { LandmarkMarkers } from '../components/LandmarkMarkers';
 import { placeImage } from '../lib/landmarks';
 import type { Point } from '../lib/imageTiles';
@@ -37,30 +38,29 @@ export function LandmarkTool({ placing, run }: { placing: Placing; run: string }
     <section className="view-pane" data-pane="image" aria-label="Image to place">
       <div className="view-pane-header">
         <h2>{image.name}</h2>
-        {image.kind === 'channels' && (
-          <Button
-            kind="ghost"
-            size="sm"
-            aria-expanded={open}
-            aria-controls="image-pane-channels"
-            onClick={() => setOpen(!open)}
-          >
-            Channels
-          </Button>
-        )}
+        <Button
+          kind="ghost"
+          size="sm"
+          aria-expanded={open}
+          aria-controls="image-pane-channels"
+          onClick={() => setOpen(!open)}
+        >
+          {image.kind === 'channels' ? 'Channels' : 'Stains'}
+        </Button>
         <IconButton kind="ghost" size="sm" label="Reset view" align="left" onClick={reset}>
           <Reset />
         </IconButton>
       </div>
       <div id="image-pane-channels" className="pane-channels" hidden={!open}>
         {open && <ChannelPanel id="image-pane" image={info} />}
+        {open && <StainPanel id="image-pane" image={info} />}
       </div>
       <div
         className="view-canvas"
         ref={ref}
         data-testid="image-canvas"
         role="group"
-        aria-label="Image to place. Keys 1 to 8 show or hide channels."
+        aria-label={`Image to place. ${image.kind === 'channels' ? 'Keys 1 to 8 show or hide channels.' : 'Keys 1 to 4 choose a stain.'}`}
         tabIndex={0}
         onKeyDown={(event) => onChannelKey(event, info)}
       >

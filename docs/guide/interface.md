@@ -93,6 +93,26 @@ The four stains of Xenium's cell segmentation are named by what they are for: nu
 boundary, interior RNA and interior protein. Some channels mix several markers. Their
 signal does not say which marker is present.
 
+### Stains
+
+A colour image, such as an H&E, can be split into its stains. Separated stains are for looking
+at, **not for measuring**, and DAB least of all: its colour is not in proportion to the amount
+of protein.
+
+- **Image type** says which stains the image has: H&E, H-DAB, or fluorescence, which has none
+  to separate. An image starts as H&E, so correct this for another. It changes only the display.
+- **Show** chooses the original, one stain, or the residual. The keys 1 to 4 do the same when
+  the view has the focus.
+- The residual is what the two stains do not explain, such as pigment, folds or a wrong image
+  type. It should be nearly white.
+- The slider sets the optical densities drawn as white and in full colour. It starts from 0 to 1
+  for every stain and image, so a faint stain looks faint. Its colour and gamma work as for
+  channels, and **Reset** undoes all three. Black gives a picture in grey.
+
+The colours of each stain are typical ones. Your scanner and stains differ from them, so a
+little of one stain can show in the view of another. Zoom in to judge a stain: when zoomed out,
+the pixels are averages, and separating an average is not quite the same.
+
 ## Large datasets
 
 A view draws at most 2 million points at once. Above that it draws a random

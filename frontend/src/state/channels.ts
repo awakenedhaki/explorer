@@ -11,7 +11,13 @@ import {
   type ChannelDisplay,
   type ImageDisplay,
 } from '../lib/channels';
-import type { ImageType, StainDisplay, StainView } from '../lib/stains';
+import {
+  IMAGE_TYPES,
+  VIEWS,
+  type ImageType,
+  type StainDisplay,
+  type StainView,
+} from '../lib/stains';
 import type { ShownImage } from '../lib/landmarks';
 import { useDataset } from './dataset';
 
@@ -122,11 +128,19 @@ export function recolour({ source, channels }: ShownImage, palette: Palette): vo
   channels.forEach(({ name }, i) => setChannel(source, name, { colour: colourAt(palette, i) }));
 }
 
-/** Keys 1 to 8 show and hide the channels of the image in the pane with the focus. */
+/**
+ * Keys for the image in the pane with the focus: 1 to 8 show and hide its
+ * channels, or 1 to 4 choose the view of its stains.
+ */
 export function onChannelKey(event: KeyboardEvent, image: ShownImage | null): void {
   const { key, ctrlKey, metaKey, altKey, repeat } = event;
-  if (ctrlKey || metaKey || altKey || repeat || image?.kind !== 'channels') return;
-  if (/^[1-8]$/.test(key)) toggleChannel(image, Number(key) - 1);
+  if (ctrlKey || metaKey || altKey || repeat || !image || !/^[1-8]$/.test(key)) return;
+  const place = Number(key) - 1;
+  if (image.kind === 'channels') return toggleChannel(image, place);
+  const state = useChannels.getState();
+  const view = VIEWS[place];
+  if (view && IMAGE_TYPES[displayOf(state, image).type].stains.length > 0)
+    state.setView(image.source, view);
 }
 
 type Saved = Session['spatial']['images'];

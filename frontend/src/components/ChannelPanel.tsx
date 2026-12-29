@@ -1,4 +1,4 @@
-import { Button, Checkbox, Dropdown, NumberInput, Toggle } from '@carbon/react';
+import { Button, Checkbox, Dropdown, Toggle } from '@carbon/react';
 import { useState } from 'react';
 
 import {
@@ -14,13 +14,11 @@ import {
   type ChannelDisplay,
   type ImageDisplay,
 } from '../lib/channels';
-import { formatValue } from '../lib/continuous';
 import type { ShownImage } from '../lib/landmarks';
 import { displayOf, recolour, toggleChannel, useChannels } from '../state/channels';
 import { ColourPicker } from './ColourPicker';
-import { SettledSlider } from './SettledSlider';
+import { RangeSettings } from './RangeSettings';
 
-const STEPS = 1000;
 /** The histogram is drawn on this many units, and stretched to the panel. */
 const WIDTH = 1000;
 const HEIGHT = 40;
@@ -80,14 +78,6 @@ function ChannelSettings({
   // A range can go beyond the sample's values, when it is shared or typed.
   const from = Math.min(limits[0] as number, low);
   const to = Math.max(limits[1] as number, high);
-  const step = (to - from) / STEPS || 1;
-  const change = (to: Partial<ChannelDisplay>) => setChannel(image.source, name, to);
-  const typed = (which: 0 | 1, text: string | number | undefined) => {
-    const value = Number(text);
-    if (text === '' || !Number.isFinite(value)) return;
-    const next = which === 0 ? ([value, high] as const) : ([low, value] as const);
-    if (next[0] < next[1] && value !== Number(range[which].toPrecision(6))) change({ range: next });
-  };
   return (
     <>
       <ChannelHistogram
@@ -97,48 +87,13 @@ function ChannelSettings({
         domain={[from, to]}
         range={range}
       />
-      <SettledSlider
-        className="channel-range"
-        id={`${id}-range`}
-        labelText={`Range of ${name}`}
-        hideLabel
-        ariaLabelInput={`Minimum of ${name}`}
-        unstable_ariaLabelInputUpper={`Maximum of ${name}`}
-        formatLabel={formatValue}
-        min={from}
-        max={to}
-        step={step}
-        value={low}
-        unstable_valueUpper={high}
-        onChange={({ value, valueUpper = high }) =>
-          value < valueUpper && change({ range: [value, valueUpper] })
-        }
-      />
-      <div className="range-inputs">
-        {(['Minimum', 'Maximum'] as const).map((label, which) => (
-          <NumberInput
-            // Remount when the range changes elsewhere, so the field shows it.
-            key={`${label}-${range[which]}`}
-            id={`${id}-${label}`}
-            label={label}
-            size="sm"
-            hideSteppers
-            allowEmpty
-            step={0.000001}
-            defaultValue={Number((range[which] as number).toPrecision(6))}
-            onBlur={(_, value) => typed(which as 0 | 1, value)}
-          />
-        ))}
-      </div>
-      <SettledSlider
-        id={`${id}-gamma`}
-        labelText="Gamma"
-        ariaLabelInput={`Gamma of ${name}`}
-        min={0.1}
-        max={5}
-        step={0.1}
-        value={gamma}
-        onChange={({ value }) => change({ gamma: value })}
+      <RangeSettings
+        id={id}
+        name={name}
+        range={range}
+        domain={[from, to]}
+        gamma={gamma}
+        onChange={(change) => setChannel(image.source, name, change)}
       />
     </>
   );
