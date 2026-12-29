@@ -6,8 +6,9 @@ import { fetchScript } from '../api/client';
 import { restart } from '../api/token';
 import { chooseFile, downloadBlob } from '../lib/download';
 import { isShortcut } from '../lib/shortcuts';
+import { rowGroups } from '../lib/stepRows';
 import { useDataset } from './dataset';
-import { useLayout, type Layout } from './layout';
+import { openStep, useLayout, type Layout } from './layout';
 import { usePicking } from './picking';
 import { useSelection, type Tool } from './selection';
 import { useSession } from './session';
@@ -85,6 +86,7 @@ export function commands(): Command[] {
   const { run, steps } = useWorkflow.getState();
   const { cells, sets, tool, clear } = useSelection.getState();
   const saved = status === 'on';
+  const rows = rowGroups(steps).flatMap((g) => g.rows);
   const outputs = run?.steps.map((s) => s.outputs) ?? [];
   const idle = useWindow.getState().saving === null;
   return [
@@ -172,12 +174,12 @@ export function commands(): Command[] {
       choice: 'Theme',
       run: () => change({ theme }),
     })),
-    ...steps.map((step): Command => ({
-      id: `step-${step.name}`,
-      title: step.title,
+    ...rows.map((row): Command => ({
+      id: `step-${row.name}`,
+      title: row.title,
       menu: 'Analyse',
       enabled: true,
-      run: () => change({ left_open: true, left_tab: 'workflow', step: step.name }),
+      run: () => openStep(row.steps[0] ?? row.name),
     })),
     ...TOOLS.map(({ tool: name, title }): Command => ({
       id: `tool-${name}`,

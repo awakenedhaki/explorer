@@ -3,14 +3,13 @@ import { copyFileSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'no
 import os from 'node:os';
 import path from 'node:path';
 
-import AxeBuilder from '@axe-core/playwright';
 // Not from './test', which hides sessions.
 import { expect, type Page } from '@playwright/test';
 
 import { TOKEN } from '../playwright.config';
 import { test } from './policy';
 import { serve, type Server } from './serve';
-import { command, openTab } from './window';
+import { checkStep, command, openTab } from './window';
 
 // The tests share a server that offers the test step, and run in order.
 test.describe.configure({ mode: 'serial' });
@@ -74,7 +73,7 @@ test('a step runs, shows progress, cancels and runs again', async ({ page }) => 
   const progress = page.getByTestId('job-progress');
   // Losing the server for a moment is reported, and does not end the updates.
   await page.route('**/api/runs/first', (route) => route.abort(), { times: 1 });
-  await expect(page.locator('.side-panel.left .cds--inline-notification--error')).toBeVisible();
+  await expect(page.locator('.step-head .cds--inline-notification--error')).toBeVisible();
   await expect(progress).toContainText(/tick \d+ of 20/, { timeout: 20_000 });
   await expect(page.getByLabel('Seconds')).toBeDisabled();
   // The views still answer while the step runs.
@@ -88,25 +87,14 @@ test('a step runs, shows progress, cancels and runs again', async ({ page }) => 
 
   await page.getByLabel('Seconds').fill('0');
   await choose(page, '#step-noop-groups', '3');
+  await page.getByRole('button', { name: 'Advanced' }).click();
   await page.locator('#step-noop-seed').fill('5');
   await page.getByRole('button', { name: 'Run', exact: true }).click();
   await expect(step(page)).toContainText('done', { timeout: 20_000 });
   await expect(page.getByText('This step only tests the app.')).toBeVisible();
   expect(stepFolders()).toEqual(['noop']);
 
-  // Nothing in the panel is cut off at its edge.
-  const overflow = await page
-    .locator('.side-panel.left')
-    .evaluate((panel) => panel.scrollWidth - panel.clientWidth);
-  expect(overflow).toBe(0);
-  // Its colour fades in as it is enabled; contrast is measured after that.
-  await page.mouse.move(0, 0);
-  await expect(page.getByRole('button', { name: 'Run again' })).toHaveCSS(
-    'background-color',
-    'rgb(15, 98, 254)',
-  );
-  const { violations } = await new AxeBuilder({ page }).include('.side-panel.left').analyze();
-  expect(violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
+  await checkStep(page);
   await page.screenshot({ path: 'test-results/workflow-panel.png' });
 });
 
@@ -174,13 +162,17 @@ test('a session brings back the run it was showing', async ({ page }) => {
   await expect(page.locator('.session-error')).toBeHidden();
 });
 
-test('stale outputs are labelled, and errors are explained', async ({ page }) => {
-  // The test step reads no other, so the server cannot make it stale.
+test('outputs that are out of date are labelled, and errors are explained', async ({ page }) => {
+  // The test step reads no other, so the server cannot put it out of date.
   await page.route('**/api/runs/first', async (route) => {
     const response = await route.fetch();
     const json = (await response.json()) as { steps: Record<string, unknown>[] };
     const noop = json.steps.find((s) => s.name === 'noop');
-    Object.assign(noop ?? {}, { status: 'stale', outputs: 'stale' });
+    Object.assign(noop ?? {}, {
+      status: 'stale',
+      outputs: 'stale',
+      changed_inputs: ['transform:he'],
+    });
     await route.fulfill({ json });
   });
   await open(page);
@@ -189,9 +181,11 @@ test('stale outputs are labelled, and errors are explained', async ({ page }) =>
   await page.getByRole('tab', { name: 'Project' }).click();
   await choose(page, '#run-picker', 'first');
   await page.getByRole('tab', { name: 'Workflow' }).click();
-  await expect(step(page)).toContainText('stale');
+  await expect(step(page)).toContainText('out of date');
   await step(page).click();
-  await expect(page.locator('.workflow-stale')).toContainText('out of date');
+  await expect(page.getByTestId('out-of-date')).toContainText(
+    'Changed since then: the placement of image “he”.',
+  );
   await choose(page, '#colour-by', 'noop_group (out of date)');
   await expect(page.locator('#colour-by')).toContainText('noop_group (out of date)');
 

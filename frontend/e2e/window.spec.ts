@@ -94,7 +94,6 @@ test('tabs and switches work by keyboard', async ({ page }) => {
   await open(page);
   await page.getByRole('tab', { name: 'Project' }).focus();
   await page.keyboard.press('ArrowRight');
-  await expect(page.getByLabel('Memory for each step (GB)')).toBeHidden(); // no analysis yet
   await expect(page.getByRole('button', { name: 'Go to analyses' })).toBeVisible();
   await page.keyboard.press('ArrowRight');
   await expect(page.getByText('None yet.')).toBeVisible();

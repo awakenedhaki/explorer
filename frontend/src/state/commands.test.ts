@@ -55,6 +55,8 @@ test('a step opens from the menu, whatever was open', () => {
   expect(useLayout.getState().layout).toMatchObject({
     left_open: true,
     left_tab: 'workflow',
+    right_tab: 'step',
+    centre: 'both',
     step: 'pca',
   });
 });

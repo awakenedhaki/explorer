@@ -9,6 +9,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { TOKEN } from '../playwright.config';
 import { serve, type Server } from './serve';
 import { expect, test, type Page } from './test';
+import { openTab } from './window';
 
 const SPOTS = path.resolve(import.meta.dirname, '../../benchmarks/fixtures/spots.h5ad');
 let stains: Server;
@@ -258,13 +259,14 @@ test('an added image that is not placed is listed, and says why it is off', asyn
   await page.getByLabel('Name for it').fill('slide');
   await page.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(page.getByText('Not placed yet.')).toBeVisible({ timeout: 20_000 });
+  await openTab(page, 'View');
   await expect(page.locator('#right-panel').getByRole('switch', { name: 'slide' })).toBeDisabled();
   await expect(
     page.locator('.view-controls').getByText('Not placed on this sample.'),
   ).toBeVisible();
 
   // While it is placed, it has its own channels, apart from the image under the cells.
-  await page.getByRole('tab', { name: 'Workflow' }).click();
+  await openTab(page, 'Step');
   await page.getByRole('button', { name: 'Place by landmarks' }).click();
   await page.waitForFunction(() => window.__tessellum!.images().camera != null);
   await page.evaluate(() => {

@@ -54,12 +54,16 @@ export function UmapReport({ data: { facts } }: { data: UmapData }) {
         {number.format(facts.cells)} cells placed. Choose {facts.embedding} in the embedding view to
         see them. {compared}
       </p>
-      {both ? (
+      {/* With both, the button is once, under the second. */}
+      {both && facts.embedding === 'X_umap_b' && (
         <Button size="sm" kind="tertiary" onClick={() => setOpen(true)}>
           Compare A and B
         </Button>
-      ) : (
-        <p className="summary-hint">Run both UMAP steps to compare two settings side by side.</p>
+      )}
+      {!both && (
+        <p className="summary-hint">
+          To compare two settings side by side, change those of the other UMAP and run it.
+        </p>
       )}
       {open && run && <CompareUmaps run={run} onClose={() => setOpen(false)} />}
     </div>

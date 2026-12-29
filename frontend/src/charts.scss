@@ -254,7 +254,7 @@
 }
 
 // In a narrow panel a long gene name wraps, so that the numbers stay in view.
-.side-panel .marker-table {
+.plots .marker-table {
   th[scope='row'],
   .cds--btn {
     inline-size: auto; // Carbon's is as wide as its text

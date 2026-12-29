@@ -1,8 +1,9 @@
-import { InlineNotification, Tab, TabList, TabPanel, TabPanels, Tabs } from '@carbon/react';
+import { Tab, TabList, TabPanel, TabPanels, Tabs } from '@carbon/react';
 
 import { AnalysisPicker } from '../components/AnalysisPicker';
 import { CellSets } from '../components/CellSets';
 import { DatasetSummary } from '../components/DatasetSummary';
+import { WorkflowError } from '../components/WorkflowError';
 import { useLayout, type Layout } from '../state/layout';
 import { useWorkflow } from '../state/workflow';
 import { WorkflowPanel } from './WorkflowPanel';
@@ -18,18 +19,9 @@ export function LeftPanel() {
   const left_tab = useLayout((s) => s.layout.left_tab);
   const change = useLayout((s) => s.change);
   const hasSteps = useWorkflow((s) => s.steps.length > 0);
-  const error = useWorkflow((s) => s.error);
   return (
     <>
-      {error && (
-        <InlineNotification
-          kind="error"
-          lowContrast
-          title="Error"
-          subtitle={error}
-          onCloseButtonClick={() => useWorkflow.setState({ error: null })}
-        />
-      )}
+      <WorkflowError panel="left" />
       <Tabs
         selectedIndex={TABS.findIndex((t) => t.tab === left_tab)}
         onChange={({ selectedIndex }) => change({ left_tab: TABS[selectedIndex]?.tab })}

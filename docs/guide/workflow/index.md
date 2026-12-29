@@ -3,21 +3,40 @@
 The **Workflow** tab, in the left panel, takes a dataset from raw counts to
 differential expression, one step at a time:
 
-1. [Sample metadata](sample-metadata.md)
-2. [Regions](regions.md)
-3. [Quality control](quality-control.md)
-4. [Normalisation](normalisation.md)
-5. [Feature selection](feature-selection.md)
-6. [Principal components](principal-components.md)
-7. [Neighbour graph](neighbour-graph.md)
-8. [UMAP](umap.md)
-9. [Clustering](clustering.md)
-10. [Cluster markers](markers.md)
-11. [Cell labels](labels.md)
-12. [Differential expression](differential-expression.md)
+| Group | Steps |
+| --- | --- |
+| Prepare | [Sample metadata](sample-metadata.md), [Regions](regions.md), [Quality control](quality-control.md), [Normalisation](normalisation.md), [Variable genes](feature-selection.md) |
+| Structure | [Principal components](principal-components.md), Graph and clusters ([neighbour graph](neighbour-graph.md) and [clustering](clustering.md)), [UMAP](umap.md) |
+| Interpret | Markers and labels ([cluster markers](markers.md) and [cell labels](labels.md)), [Compare conditions](differential-expression.md) |
 
 Sample metadata and regions are optional. Each later step uses the ones before it, and
 says which. Every parameter is shown, can be changed and is recorded.
+
+## Run a step
+
+Choose a step to open it. Its settings are on the right, in the **Step** tab, and its results
+in the centre. Any step can be opened at any time. To run one, the steps it needs must be up to
+date: if one is not, **Run** cannot be pressed, and a link opens the step to run first.
+
+The list says how each step stands:
+
+| State | What it means |
+| --- | --- |
+| not run | There are no results yet |
+| settings changed | The results come from earlier settings. **Go back to those settings** undoes your changes |
+| running | You can keep using the rest of the window. **Cancel** stops it, and changes nothing |
+| done | The results are up to date |
+| out of date | Something it uses was made again since. The old results stay until you run the step again |
+| failed | The reason is under the button. Earlier results, if any, are kept |
+
+A number of flags beside the state counts the notes and warnings in its results.
+
+Some entries hold two steps, such as the graph and its clusters. Their button runs those whose
+settings you changed and those that read them, in order, and says which. If the first fails, the
+second does not start. Of the two UMAPs, only A runs at first; change a setting of B to have both.
+
+Under **Advanced** are the memory a step plans for and the random seed. Their values show
+while it is closed.
 
 On a laptop with an M1 Pro chip and 16 GB of memory, all steps with default settings took
 6 minutes for 100,000 cells. For 1 million cells they took 34 minutes, with both UMAPs
@@ -49,8 +68,8 @@ The steps are in the **Analyse** menu too, which opens the one you choose.
 
 ## Read and share an analysis
 
-Each result has a note, **How to read this**, that says what it shows, what to look
-for and what it cannot tell.
+Under its settings, each step has a note, **How to read this**, that says what it shows,
+what to look for and what it cannot tell.
 
 **Save report**, in the **File** menu, gives one HTML file with every result, its notes and
 warnings, and every parameter and seed. It opens in any browser, without the app or a

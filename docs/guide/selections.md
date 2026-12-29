@@ -25,7 +25,8 @@ Esc key, ends the selection.
 
 ## Summaries
 
-Choose **Plots** or **Both** in the toolbar for summaries of your selection.
+Open **Cell sets** in the left panel, and choose **Plots** or **Both** in the toolbar, for
+summaries of your selection.
 
 **Composition** compares the selection with all cells, by any categorical
 column.

@@ -76,7 +76,7 @@ Each setting is an option or an environment variable. The option wins.
 - The **workspace** holds prepared copies, analysis runs and sessions. The **cache** holds
   compiled code, and can be deleted at any time.
 - A workflow step plans for half of the **memory** limit, or 4 GB if there is none. You can
-  change it in the **Workflow** tab.
+  change it under **Advanced**, below the settings of a step.
 - The **base path** is for a proxy that serves Tessellum below a path, such as
   `/node/c12/8080`. It works whether or not the proxy removes the path.
 

@@ -7,8 +7,8 @@
 | Menus | Every command, with its keyboard shortcut |
 | Toolbar | Tools for selecting, what the centre shows, and what colours the cells |
 | Left panel | **Project**: your analyses and what is in the dataset. **Workflow**: the steps. **Cell sets**: saved selections |
-| Centre | **Map**: the two views. **Plots**: summaries of your selection. **Both**: side by side |
-| Right panel | How the views draw: points, images, channels and the legend |
+| Centre | **Map**: the two views. **Plots**: the results of the open step, or summaries of your selection. **Both**: side by side |
+| Right panel | **Step**: the settings of the open step. **View**: how the views draw, with points, images, channels and the legend |
 | Code | The script of the analysis. Closed at first |
 | Status bar | Whether the analysis engine answers, what is running, and whether your changes are saved |
 
@@ -16,6 +16,10 @@ Drag the edge of a panel to resize it, or go to the edge with Tab and use the ar
 Home and End go to the limits. The buttons at the ends of the toolbar, and the **View** menu,
 hide and show the panels. **View** also has the light and dark themes; the system's is used until
 you choose one. The layout is saved with [your session](sessions-export.md).
+
+**Plots** follows the left panel. With **Cell sets** open, it shows
+[summaries](selections.md#summaries) of your selection. Otherwise it shows the step that is
+open in the [workflow](workflow/index.md), or the summaries if none is.
 
 **Help > Keyboard shortcuts** lists the keys. In the menus, the left and right arrows go from
 one to the next.
@@ -56,9 +60,11 @@ zeros.
 
 Cells with higher values are drawn on top. This makes a rare signal visible, but
 it can also make a gene look more widespread than it is. Check with the
-**Expression** tab under **Plots**, which counts every cell.
+**Expression** summary under **Plots**, with **Cell sets** open, which counts every cell.
 
 ## Points and images
+
+These are in the **View** tab of the right panel, with the legend.
 
 **Point size** and **Opacity** apply to both views. Each tissue image of the sample has
 a switch. One image is on at a time, so turning one on turns the other off, and turning it

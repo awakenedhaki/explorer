@@ -48,6 +48,19 @@ export const useLayout = create<LayoutState>((set, get) => ({
   },
 }));
 
+/** Open a step: its settings on the right, and its plots in the centre. */
+export function openStep(step: string): void {
+  const { layout, change } = useLayout.getState();
+  change({
+    left_open: true,
+    left_tab: 'workflow',
+    right_open: true,
+    right_tab: 'step',
+    centre: layout.centre === 'map' ? 'both' : layout.centre,
+    step,
+  });
+}
+
 /** What the centre shows. Drawing on the tissue needs the map, whatever was chosen. */
 export function shownCentre(
   centre: Layout['centre'],

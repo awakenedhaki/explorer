@@ -9,7 +9,6 @@ import { SessionError, SessionPrompt } from './components/SessionControls';
 import { ShortcutsDialog } from './components/ShortcutsDialog';
 import { StatusBar } from './components/StatusBar';
 import { Toolbar } from './components/Toolbar';
-import { ViewControls } from './components/ViewControls';
 import { defaultColumn, defaultEmbedding } from './lib/outputs';
 import { useShortcuts } from './state/commands';
 import { useDataset } from './state/dataset';
@@ -20,6 +19,7 @@ import { useView } from './state/view';
 import { useWorkflow } from './state/workflow';
 import { Centre } from './views/Centre';
 import { LeftPanel } from './views/LeftPanel';
+import { RightPanel } from './views/RightPanel';
 
 const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
 
@@ -90,10 +90,7 @@ export function App() {
               size="right_width"
               className="side-panel right"
             >
-              <div className="dock-header">
-                <h2>View settings</h2>
-              </div>
-              <ViewControls />
+              <RightPanel />
             </Dock>
           </div>
           <Dock
