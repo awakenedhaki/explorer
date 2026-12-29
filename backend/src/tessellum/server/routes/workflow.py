@@ -17,6 +17,7 @@ from tessellum.workflow.registry import get_step, steps
 from tessellum.workflow.run import (
     AnalysisRun,
     StepRecord,
+    StepReview,
     create_run,
     list_runs,
     table_of,
@@ -68,7 +69,9 @@ class StepState(BaseModel):
     ``outputs`` says whether there are outputs to show, which there can be
     while the step is ``running`` again or after a rerun ``failed``.
     ``changed_inputs`` is what stale ones read that was made again since: steps,
-    and transforms with ``transform:`` before the image's name.
+    and transforms with ``transform:`` before the image's name. ``reviewed`` is
+    when its flags were marked as reviewed, and ``unreviewed_inputs`` the steps it
+    reads whose flags were not.
     """
 
     name: str
@@ -76,6 +79,8 @@ class StepState(BaseModel):
     outputs: Literal["done", "stale"] | None
     changed_inputs: list[str]
     flags: list[Flag]
+    reviewed: dt.datetime | None
+    unreviewed_inputs: list[str]
     finished: dt.datetime | None
     job: JobStatus | None = Field(description="The step's last job since launch.")
 
@@ -229,6 +234,18 @@ async def step_record(run: RunDep, step: str) -> StepRecord:
     return run.record(step)
 
 
+@router.put("/runs/{run}/steps/{step}/review")
+async def review_step(request: Request, run: RunDep, step: str) -> StepReview:
+    """Mark the flags of a step's present results as reviewed."""
+    return await read(request, run.save_review, step)
+
+
+@router.delete("/runs/{run}/steps/{step}/review", status_code=204)
+async def delete_review(request: Request, run: RunDep, step: str) -> None:
+    """Take the review of a step back."""
+    await read(request, run.delete_review, step)
+
+
 @router.get("/runs/{run}/markers")
 async def markers(
     request: Request,
@@ -312,6 +329,7 @@ def _step_state(run: AnalysisRun, step: str, job: StepJob | None) -> StepState:
     state = None if job is None else job.state
     outputs = run.status(step)
     record = None if outputs == "not run" else run.record(step)
+    review = None if record is None else run.review(step)
     status: Literal["not run", "running", "done", "stale", "failed"] = outputs
     if state in ACTIVE:
         status = "running"
@@ -323,6 +341,8 @@ def _step_state(run: AnalysisRun, step: str, job: StepJob | None) -> StepState:
         outputs=None if outputs == "not run" else outputs,
         changed_inputs=run.changed_inputs(step) if outputs == "stale" else [],
         flags=[] if record is None else record.flags,
+        reviewed=None if review is None else review.reviewed,
+        unreviewed_inputs=run.unreviewed_inputs(step, get_step(step).depends_on),
         finished=None if record is None else record.finished,
         job=None if job is None else step_status(job),
     )

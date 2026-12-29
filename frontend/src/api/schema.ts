@@ -989,6 +989,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run}/steps/{step}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Review Step
+         * @description Mark the flags of a step's present results as reviewed.
+         */
+        put: operations["review_step_api_runs__run__steps__step__review_put"];
+        post?: never;
+        /**
+         * Delete Review
+         * @description Take the review of a step back.
+         */
+        delete: operations["delete_review_api_runs__run__steps__step__review_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run}/markers": {
         parameters: {
             query?: never;
@@ -2537,13 +2561,32 @@ export interface components {
             flags: components["schemas"]["Flag"][];
         };
         /**
+         * StepReview
+         * @description That someone looked at a step's flags. It is kept apart from the record.
+         *
+         *     Attributes:
+         *         reviewed: When, UTC.
+         *         record: Hash of the record it is about. It counts for no other one.
+         */
+        StepReview: {
+            /**
+             * Reviewed
+             * Format: date-time
+             */
+            reviewed: string;
+            /** Record */
+            record: string;
+        };
+        /**
          * StepState
          * @description How a step stands.
          *
          *     ``outputs`` says whether there are outputs to show, which there can be
          *     while the step is ``running`` again or after a rerun ``failed``.
          *     ``changed_inputs`` is what stale ones read that was made again since: steps,
-         *     and transforms with ``transform:`` before the image's name.
+         *     and transforms with ``transform:`` before the image's name. ``reviewed`` is
+         *     when its flags were marked as reviewed, and ``unreviewed_inputs`` the steps it
+         *     reads whose flags were not.
          */
         StepState: {
             /** Name */
@@ -2559,6 +2602,10 @@ export interface components {
             changed_inputs: string[];
             /** Flags */
             flags: components["schemas"]["Flag"][];
+            /** Reviewed */
+            reviewed: string | null;
+            /** Unreviewed Inputs */
+            unreviewed_inputs: string[];
             /** Finished */
             finished: string | null;
             /** @description The step's last job since launch. */
@@ -4341,6 +4388,68 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["StepRecord"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    review_step_api_runs__run__steps__step__review_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                step: string;
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepReview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_review_api_runs__run__steps__step__review_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                step: string;
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
