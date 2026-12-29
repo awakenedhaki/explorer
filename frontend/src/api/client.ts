@@ -495,6 +495,38 @@ export async function parseMatrix(
   return data;
 }
 
+type LandmarksToWrite = components['schemas']['LandmarksToWrite'];
+export type TextFile = components['schemas']['TextFile'];
+export type OpenedLandmarks = components['schemas']['OpenedLandmarks'];
+
+/** Landmarks of an image as a file to share, saved or not. */
+export async function writeLandmarks(
+  run: string,
+  name: string,
+  body: LandmarksToWrite,
+): Promise<TextFile> {
+  const { data, error, response } = await api.POST('/api/runs/{run}/images/{name}/landmarks/file', {
+    params: { path: { run, name } },
+    body,
+  });
+  if (data === undefined) fail(response, error);
+  return data;
+}
+
+/** Read a file of landmarks, checked against an image; nothing is saved. */
+export async function readLandmarks(
+  run: string,
+  name: string,
+  body: components['schemas']['LandmarksToRead'],
+): Promise<OpenedLandmarks> {
+  const { data, error, response } = await api.POST('/api/runs/{run}/images/{name}/landmarks/open', {
+    params: { path: { run, name } },
+    body,
+  });
+  if (data === undefined) fail(response, error);
+  return data as OpenedLandmarks; // openapi-fetch widens tuples to number[]
+}
+
 /** Fit a transform to landmarks, without saving it. */
 export async function fitLandmarks(
   body: components['schemas']['FromLandmarks'],

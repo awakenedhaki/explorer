@@ -409,6 +409,18 @@ Branch `p1c/08-landmark-files`. Depends on P1B-13 only, so it can be done at any
 
 **Done when.** A second run places the image with an identical matrix from the exported JSON file alone.
 
+**As built.**
+
+- `workflow/landmark_files.py` writes, reads and checks the files. `POST /api/runs/{run}/images/{name}/landmarks/file` gives one, and `.../landmarks/open` checks one and gives its pairs. Neither saves anything.
+- A landmark outside the image is refused on export too, with the pair's number, so that the user who can move it finds out.
+- The dataset checksum includes the modification time of the file, so another user's copy of the same file often has another one. The warning therefore says that it may be another dataset or another copy. A prepared store keeps the checksum of its source, so passing on the store gives no warning. A checksum of the contents alone would settle it, but sessions and runs use the same one.
+- `result` is null while there is no fit, such as with one pair. The pairs can be shared all the same.
+- Numbers in JSON must be numbers: `"12"` is refused. The columns of a CSV file may be in any order, with others among them.
+- **Open landmarks** is in the landmark panel only, where the kind of fit is chosen. The file is checked before the question about replacing the pairs.
+- `api.read_landmarks` has no image or dataset to check against, and says so. For a CSV file it takes the kind of fit.
+- Xenium Explorer's keypoints file (IM-F22) is left out, because there is no real file to go by.
+- Split in two, because it passes 600 lines: `p1c/08a-landmark-files` for the files and routes, then `p1c/08-landmark-files` for the controls and the guide.
+
 ## Out of scope for Phase 1C
 
 - Calling pixels or cells positive by a threshold, which would be a recorded workflow step.

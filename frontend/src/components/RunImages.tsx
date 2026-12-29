@@ -8,6 +8,7 @@ import { useSpatial } from '../state/spatial';
 import { useWorkflow } from '../state/workflow';
 import { ImageControls } from './ImageControls';
 import { JobProgress } from './JobProgress';
+import { ExportLandmarks } from './LandmarkFiles';
 import { LandmarkPanel } from './LandmarkPanel';
 
 /** A name made from a file's, of the characters that names can have. */
@@ -146,6 +147,9 @@ export function RunImages({ id }: { id: string }) {
             <p className="summary-hint">
               Only its matrix is known. That is enough for regions; add the image to check it.
             </p>
+          )}
+          {transform?.origin.kind === 'landmarks' && images.some((i) => i.name === name) && (
+            <ExportLandmarks image={name} sample={transform.sample} origin={transform.origin} />
           )}
           {matrix(name, 'Place by a matrix', false)}
           {transform && <MatrixOptions key={transform.created} id={id} transform={transform} />}

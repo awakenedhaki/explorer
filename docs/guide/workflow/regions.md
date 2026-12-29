@@ -51,6 +51,27 @@ This changes only what you see, not the landmarks.
   Use it only when the two images are truly out of proportion.
 - No choice here corrects tissue that is torn or folded.
 
+**Share landmarks.** Another user can repeat your placement from a file:
+
+1. Under **Export landmarks**, choose **JSON**. The buttons are below the landmarks, and also
+   beside an image that is already placed. Pairs that are not complete are left out.
+2. Send the file. It holds the landmarks, the kind of fit, the sample's name and the image's
+   file name, but no folder names. The image is not in it, so the other user needs the same
+   image file.
+3. The other user adds the image, chooses **Place by landmarks**, and then **Open landmarks**.
+   Nothing is saved until they choose **Save**, so they can check and adjust the pairs first.
+
+A file for an image of another size, or with a landmark outside the image, is refused. If the
+file may be from another dataset, you are warned. Copying or downloading a dataset can cause the
+same warning, because the date of its file changes; a prepared store that is passed on does not.
+Then look at the image under the cells: the errors at the landmarks cannot show that a file
+belongs to something else.
+
+**CSV** holds the pairs alone, for other programs: `pair, image_x, image_y, sample_x, sample_y`.
+Places in the image are in pixels, and places in the sample in the units of the cell positions.
+It can be opened too, but it does not say which image or kind of fit it is for, so set those
+yourself. The keypoints file of Xenium Explorer cannot be opened yet.
+
 **Place by a matrix.** Choose a file with a 3 × 3 or 2 × 3 matrix, as CSV or JSON. For the
 alignment file that Xenium Explorer saves, set **Pixel size** to 0.2125 if your cells are in
 micrometres. Look at the image under the cells: if it is not there, choose **Invert**.

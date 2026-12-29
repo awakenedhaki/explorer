@@ -875,11 +875,18 @@ body,
 
 .landmark-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
 
   .cds--btn {
     min-width: 0;
     padding-inline: 0.75rem 1.5rem;
+  }
+
+  span {
+    flex-basis: 100%;
+    font-size: 0.75rem;
+    color: var(--cds-text-secondary);
   }
 }
 

@@ -271,3 +271,93 @@ test('a slide is placed by a matrix, inverted if need be', async ({ page }) => {
   expect(await panel.evaluate((p) => p.scrollWidth - p.clientWidth)).toBe(0);
   await useOutlines(page);
 });
+
+test('landmarks are exported from one run, and repeat the placement in another', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  const panel = page.getByTestId('landmark-panel');
+  const exported = page.getByRole('group', { name: 'Export landmarks' });
+  const input = panel.locator('input[type=file]');
+  const errors = page.locator('.workflow-panel');
+  const matrix = () =>
+    page.evaluate(() => window.__tessellum!.images().transforms[0]?.matrix ?? null);
+  const pairs = () => page.evaluate(() => window.__tessellum!.images().placing!.pairs);
+  const add = (places: { image?: XY; sample?: XY }[]) =>
+    page.evaluate((all) => {
+      for (const { image, sample } of all) {
+        if (image) window.__tessellum!.images().addPoint('image', image);
+        if (sample) window.__tessellum!.images().addPoint('sample', sample);
+      }
+    }, places);
+  const download = async (form: 'JSON' | 'CSV') => {
+    const saving = page.waitForEvent('download');
+    await exported.getByRole('button', { name: form }).click();
+    const file = await saving;
+    return { name: file.suggestedFilename(), text: readFileSync((await file.path())!, 'utf8') };
+  };
+  const open = (name: string, text: string) =>
+    input.setInputFiles({ name, mimeType: 'text/plain', buffer: Buffer.from(text) });
+  const placing = async (run: string) => {
+    await start(page, run);
+    await addSlide(page);
+    await page.getByRole('button', { name: 'Place by landmarks' }).click();
+    await expect(panel).toBeVisible();
+  };
+
+  await placing('sender');
+  await expect(exported.getByRole('button', { name: 'JSON' })).toBeDisabled();
+  await page.getByText('The image is a mirror image').click();
+  const whole = ['A1', 'A4', 'C1', 'C4'].map((name, i) => {
+    const [x, y] = centre(name);
+    return { image: toImage([x, y]), sample: [x + i / 3, y] as XY };
+  });
+  await add([...whole, { image: [5, 5] }]); // the last pair is not complete
+  const { name, text } = await download('JSON');
+  expect(name).toBe('he-landmarks.json');
+  expect(text).not.toContain(folder);
+  expect((JSON.parse(text) as { landmarks: unknown }).landmarks).toEqual(whole);
+  const csv = await download('CSV');
+  expect(csv.text.trim().split('\n')).toHaveLength(5);
+  await panel.getByRole('button', { name: 'Delete pair 5' }).click();
+  await expect(panel.getByTestId('landmark-rms')).toBeVisible();
+  await panel.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('Placed on this sample by 4 landmarks.')).toBeVisible();
+  const sent = await matrix();
+  const beside = JSON.parse((await download('JSON')).text) as { result: { matrix: unknown } };
+  expect(beside.result.matrix).toEqual(sent);
+
+  await placing('receiver');
+  await open('other.json', text.replace(`"width": ${WIDTH}`, '"width": 99999'));
+  await expect(errors).toContainText('99,999 by 950 pixels, and he has 1,150 by 950');
+  expect(await pairs()).toEqual([]);
+  await open(name, text);
+  await expect(panel.getByRole('row')).toHaveCount(5);
+  await expect(errors).not.toContainText('99,999');
+  await expect(panel).not.toContainText('From the file');
+  expect(await matrix()).toBeNull(); // not saved yet
+  await accessible(page, '.landmark-panel');
+  await panel.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('Placed on this sample by 4 landmarks.')).toBeVisible();
+  expect(await matrix()).toEqual(sent);
+
+  // Pairs that are there are replaced only if the user says so.
+  await page.getByRole('button', { name: 'Adjust landmarks' }).click();
+  await expect(panel.getByRole('row')).toHaveCount(5);
+  const three = csv.text.trim().split('\n').slice(0, 4).join('\n');
+  const dialog = page.getByRole('dialog', { name: 'Replace the landmarks?' });
+  await open('pairs.csv', three);
+  await expect(dialog).toContainText('The file has 3 pairs. They would replace the 4 pairs here.');
+  await dialog.getByRole('button', { name: 'Keep' }).click();
+  await expect(dialog).toBeHidden();
+  expect(await pairs()).toHaveLength(4);
+  await open('pairs.csv', three);
+  await dialog.getByRole('button', { name: 'Replace' }).click();
+  await expect(panel.getByRole('row')).toHaveCount(4);
+  await expect(panel).toContainText('A CSV file does not say which image');
+  await expect(page.getByRole('switch', { name: 'The image is a mirror image' })).toBeChecked();
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: 'test-results/landmark-files.png' });
+  const side = page.locator('.side-panel.left');
+  expect(await side.evaluate((p) => p.scrollWidth - p.clientWidth)).toBe(0);
+});
