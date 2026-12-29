@@ -24,6 +24,7 @@ from tessellum.session import CellSet, encode_mask
 from tessellum.workflow import execute, registry, run_images
 from tessellum.workflow import run as runs
 from tessellum.workflow.geojson import parse_features
+from tessellum.workflow.landmark_files import read_file
 from tessellum.workflow.rerun import check_files, version_differences
 from tessellum.workflow.run import AnalysisRun, StepRecord
 from tessellum.workflow.step import MEMORY_BUDGET, StepParams
@@ -58,6 +59,7 @@ from tessellum.workflow.transforms import (
     FromLandmarks,
     FromMatrix,
     Landmark,
+    Model,
     Transform,
     fit,
     read_matrix,
@@ -110,6 +112,7 @@ __all__ = [
     "pca",
     "place_image",
     "qc",
+    "read_landmarks",
     "regions",
     "run_step",
     "sample_metadata",
@@ -296,6 +299,34 @@ def matrix_file(
     matrix = read_matrix(path.read_text("utf-8"), path.name)
     return FromMatrix(
         file=path.name, matrix=matrix, inverted=inverted, pixel_size=pixel_size
+    )
+
+
+def read_landmarks(
+    path: str | Path, *, model: Model = "similarity", mirrored: bool = False
+) -> FromLandmarks:
+    """Read landmarks from a file that the interface exported.
+
+    Whether they belong to an image and a dataset is not checked here; the
+    interface does so when it opens the file.
+
+    Args:
+        path: A ``.json`` or ``.csv`` file.
+        model: The kind of fit, for a CSV file, which does not say.
+        mirrored: Whether the image is a mirror image, for a CSV file.
+
+    Returns:
+        What ``place_image`` takes.
+
+    Raises:
+        ValueError: If it is not such a file.
+    """
+    path = Path(path)
+    file = read_file(path.read_text("utf-8"), path.name)
+    if isinstance(file, list):
+        return FromLandmarks(model=model, mirrored=mirrored, landmarks=file)
+    return FromLandmarks(
+        model=file.model, mirrored=file.mirrored, landmarks=file.landmarks
     )
 
 
