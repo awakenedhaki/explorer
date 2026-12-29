@@ -293,6 +293,57 @@ body,
   }
 }
 
+.channel-panel .cds--accordion__content {
+  padding-inline: 0;
+}
+
+// Seen on any tissue: the outline is light around and dark within.
+.box-overlay polygon {
+  stroke-dasharray: none;
+  filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff);
+}
+
+.stain-inputs .cds--number,
+.stain-inputs .cds--number input {
+  min-inline-size: 0;
+  inline-size: 100%;
+}
+
+.stain-inputs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin-block: 0.25rem 0.5rem;
+}
+
+.stain-colour {
+  padding-block: 0.5rem;
+  border-block-start: 1px solid var(--cds-border-subtle);
+}
+
+.stain-add {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.stain-error {
+  color: var(--cds-text-error);
+}
+
+.box-hint {
+  position: absolute;
+  inset: auto 1rem 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.5rem 0.5rem 0.5rem 1rem;
+  background: var(--cds-layer-01);
+  border: 1px solid var(--cds-border-strong-01);
+}
+
 // Any colour, on both themes, needs an outline to be seen.
 .colour-swatch {
   min-inline-size: 0;

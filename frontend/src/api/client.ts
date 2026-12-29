@@ -64,6 +64,23 @@ export function runQuery(run: string | null): { run?: string } {
   return run === null ? {} : { run };
 }
 
+export type StainBox = components['schemas']['StainBox'];
+
+/** A stain's vector, or the background from 1 to 255, in a box on an image. */
+export async function readBox(
+  { run, source: name, sample }: { run?: string; source: string; sample: string },
+  body: StainBox,
+): Promise<[number, number, number]> {
+  const { data, error, response } = await (run === undefined
+    ? api.POST('/api/images/{sample}/stain', {
+        params: { path: { sample }, query: { name } },
+        body,
+      })
+    : api.POST('/api/runs/{run}/images/{name}/stain', { params: { path: { run, name } }, body }));
+  if (data === undefined) fail(response, error);
+  return data.colour as [number, number, number];
+}
+
 export type ServerInfo = components['schemas']['ServerInfo'];
 export type DatasetEntry = components['schemas']['DatasetEntry'];
 

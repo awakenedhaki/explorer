@@ -30,6 +30,9 @@ All notable changes to this project are recorded here. The format follows
 - Stain separation of colour images, for H&E and H-DAB: show hematoxylin, eosin or DAB alone,
   or the residual, which is what the stains do not explain. The keys 1 to 4 choose the view.
   Separated stains are for looking at, not for measuring.
+- The colour of each stain, and of the background, can be set from a box that you draw on a clean
+  area, typed, or reset. A note says when two stains are too alike. Other brightfield images can
+  have two or three stains that you name.
 - An image that is placed by landmarks has its own channel settings, beside those of the image
   under the cells.
 - The session keeps which image is on, also an added one, and the settings of every image. The

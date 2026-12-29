@@ -8,7 +8,9 @@ import { ExportMenu } from '../components/ExportMenu';
 import { LandmarkMarkers } from '../components/LandmarkMarkers';
 import { LodBadge } from '../components/LodBadge';
 import { MaximiseButton, type Maximising } from '../components/MaximiseButton';
+import { BoxOverlay } from '../components/BoxOverlay';
 import { SelectionOverlay } from '../components/SelectionOverlay';
+import { usePicking, whilePicking } from '../state/picking';
 import { Tooltip } from '../components/Tooltip';
 import type { Point } from '../lib/imageTiles';
 import { scaleBar } from '../lib/scalebar';
@@ -47,6 +49,7 @@ export function SpatialView(maximising: Maximising) {
   );
   const regions = useRegionLayers(sample);
   const channels = useChannels();
+  const target = usePicking((s) => s.target);
   const image = imageOn(spatial, added);
   const { loadRanges } = channels;
   const shares = image?.kind === 'channels' && image.run === undefined ? image.source : null;
@@ -59,7 +62,7 @@ export function SpatialView(maximising: Maximising) {
       info,
       image,
       opacityOf(image, channels, spatial),
-      image ? displayOf(channels, image) : undefined,
+      image ? whilePicking(displayOf(channels, image), image, target) : undefined,
       spatial.cellStyle,
     ),
     ...regions.layers,
@@ -150,6 +153,7 @@ export function SpatialView(maximising: Maximising) {
           )}
           {error && <div className="view-error">{error}</div>}
           <SelectionOverlay space="spatial" name={sample} deck={deck} />
+          <BoxOverlay image={image} camera={camera} size={size} />
           <Tooltip view="spatial" />
           <LodBadge view="spatial" />
         </div>

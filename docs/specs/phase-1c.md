@@ -352,6 +352,19 @@ Branch `p1c/07-stain-picking`. Depends on P1C-06. Covers IM-F15, IM-F16.
 
 **Done when.** The tests pass, and the owner has tried the public H&E slide and IHC image.
 
+**As built.**
+
+- `POST /api/images/{sample}/stain` and `POST /api/runs/{run}/images/{name}/stain` read a box, for the images of a sample and those added to a run. `data/stains.py` does it. The box is four corners in the image's own pixels, so on a turned image it is a turned box, and only pixels with their centre inside count. The limit of 1,000 applies to the pixels it spans along each side of the image.
+- The optical density that must reach 0.15 is the length of the median over the three colours. A colour lighter than the background counts as 0.
+- The vectors, the background and the names of other stains are display settings like the rest: they belong to the image name, and are saved with the session. A stain that is not set beforehand has no views until all are set.
+- For three stains, the note compares each with the plane of the other two, because a stain that is a mix of the others is just as unstable. Below 1 degree there are no stain views.
+- The background comes first in the panel, because the stains are measured against it.
+- While a box is drawn, the view shows the original, with what to do and a Stop button on it. Beside an image being placed, the settings step aside, because they would cover it.
+- A box needs a pointer. By keyboard, the vectors and the background are typed.
+- On scikit-image's IHC image, boxes gave DAB as 0.32, 0.52, 0.79 and hematoxylin as 0.72, 0.62, 0.30. The tissue then no longer shows in the residual.
+- The guide has a page of its own on images, with the parts on channels and stains from the page on the interface.
+- Split in three, because it passes 600 lines: `p1c/07a-stain-box`, `p1c/07b-stain-vectors`, then `p1c/07-stain-picking` for the controls and the guide.
+
 ### P1C-08 Landmark files
 
 Branch `p1c/08-landmark-files`. Depends on P1B-13 only, so it can be done at any time. Covers IM-F20 to IM-F22.

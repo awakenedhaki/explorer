@@ -6,6 +6,7 @@ import { IMAGE_TYPES, stainShown, viewsOf, type ImageType, type StainView } from
 import { displayOf, useChannels } from '../state/channels';
 import { ColourPicker } from './ColourPicker';
 import { RangeSettings } from './RangeSettings';
+import { StainColours } from './StainColours';
 
 /** The slider's highest density: a stain that lets a thousandth of the light through. */
 const DENSEST = 3;
@@ -35,12 +36,12 @@ export function StainPanel({ id, image }: { id: string; image: ShownImage | null
         size="sm"
         titleText="Image type"
         label="Choose"
-        // Other brightfield needs controls to name its stains, which come next.
-        items={(Object.keys(IMAGE_TYPES) as ImageType[]).filter((type) => type !== 'other')}
+        items={Object.keys(IMAGE_TYPES) as ImageType[]}
         itemToString={(item) => (item ? IMAGE_TYPES[item].label : '')}
         selectedItem={display.type}
         onChange={({ selectedItem }) => selectedItem && state.setType(source, selectedItem)}
       />
+      <StainColours id={id} image={image} display={display} />
       {views.length > 1 && (
         <RadioButtonGroup
           name={`${id}-stain-view`}
