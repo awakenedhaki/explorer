@@ -684,6 +684,7 @@ def test_regions_drawn_on_an_aligned_image(
     fewest = api.FromLandmarks(landmarks=landmarks[:2], mirrored=True)
     api.place_image(run, "he", "s1", fewest)
     assert run.status("regions") == "stale"
+    assert run.changed_inputs("regions") == ["transform:he"]
     flags = api.regions(run, params).flags
     assert [flag.code for flag in flags] == ["alignment_unmeasured"]
 

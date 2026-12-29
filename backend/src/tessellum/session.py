@@ -145,11 +145,12 @@ class CellSet(_Strict):
 class Layout(_Strict):
     """Which parts of the window are open, and their sizes in pixels.
 
-    ``left_tab`` is the open tab of the left panel, and ``step`` the workflow
-    step that is open. The interface has narrower limits for the sizes.
+    ``left_tab`` and ``right_tab`` are the open tabs of the panels, and ``step``
+    the workflow step that is open. The interface has narrower limits for the sizes.
     """
 
     left_tab: Literal["project", "workflow", "sets"] = "project"
+    right_tab: Literal["step", "view"] = "view"
     centre: Literal["plots", "both", "map"] = "map"
     step: str | None = None
     left_width: Pixels = 226

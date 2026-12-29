@@ -48,7 +48,7 @@ describe('outputs of a run', () => {
     const state = run({ qc: ['stale', '1'], pca: ['done', '2'] });
     expect(columnStep(info, 'qc_pass')).toBe('qc');
     expect(columnStep(info, 'cluster')).toBeNull();
-    expect(outputLabel('qc_pass', 'qc', state)).toBe('qc_pass (stale)');
+    expect(outputLabel('qc_pass', 'qc', state)).toBe('qc_pass (out of date)');
     expect(outputLabel('X_pca', 'pca', state)).toBe('X_pca');
     expect(outputLabel('cluster', null, state)).toBe('cluster');
     expect(outputLabel('qc_pass', 'qc', null)).toBe('qc_pass');

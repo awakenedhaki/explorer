@@ -121,7 +121,7 @@ function Pane({ run, step }: { run: RunState; step: string }) {
         <strong>{step === 'umap_a' ? 'UMAP A' : 'UMAP B'}</strong>
         {record &&
           ` minimum distance ${min_dist}, spread ${spread}, start ${start}, seed ${record.seed}`}
-        {stale && ' (stale)'}
+        {stale && ' (out of date)'}
       </figcaption>
       {error !== null && <p className="selection-error">{error}</p>}
       <div className="compare-canvas" ref={ref} data-drawn={data !== null && camera !== null}>

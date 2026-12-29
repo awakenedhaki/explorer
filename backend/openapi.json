@@ -4810,6 +4810,15 @@
             "title": "Left Tab",
             "default": "project"
           },
+          "right_tab": {
+            "type": "string",
+            "enum": [
+              "step",
+              "view"
+            ],
+            "title": "Right Tab",
+            "default": "view"
+          },
           "centre": {
             "type": "string",
             "enum": [
@@ -4881,7 +4890,7 @@
         "additionalProperties": false,
         "type": "object",
         "title": "Layout",
-        "description": "Which parts of the window are open, and their sizes in pixels.\n\n``left_tab`` is the open tab of the left panel, and ``step`` the workflow\nstep that is open. The interface has narrower limits for the sizes."
+        "description": "Which parts of the window are open, and their sizes in pixels.\n\n``left_tab`` and ``right_tab`` are the open tabs of the panels, and ``step``\nthe workflow step that is open. The interface has narrower limits for the sizes."
       },
       "MarkerRow": {
         "properties": {
@@ -5799,6 +5808,7 @@
             "$ref": "#/components/schemas/Layout",
             "default": {
               "left_tab": "project",
+              "right_tab": "view",
               "centre": "map",
               "left_width": 226,
               "right_width": 300,
@@ -6277,6 +6287,13 @@
             ],
             "title": "Outputs"
           },
+          "changed_inputs": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Changed Inputs"
+          },
           "flags": {
             "items": {
               "$ref": "#/components/schemas/Flag"
@@ -6313,12 +6330,13 @@
           "name",
           "status",
           "outputs",
+          "changed_inputs",
           "flags",
           "finished",
           "job"
         ],
         "title": "StepState",
-        "description": "How a step stands.\n\n``outputs`` says whether there are outputs to show, which there can be\nwhile the step is ``running`` again or after a rerun ``failed``."
+        "description": "How a step stands.\n\n``outputs`` says whether there are outputs to show, which there can be\nwhile the step is ``running`` again or after a rerun ``failed``.\n``changed_inputs`` is what stale ones read that was made again since: steps,\nand transforms with ``transform:`` before the image's name."
       },
       "Table": {
         "properties": {

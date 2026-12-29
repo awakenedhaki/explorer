@@ -113,7 +113,7 @@ class StepRunner:
             for other in self._jobs.values():
                 if other.request.run == request.run and other.state in ACTIVE:
                     raise RunBusyError(
-                        f"step {other.request.step!r} is still running in this run"
+                        f"step {other.request.step!r} is still running in this analysis"
                     )
             self._forget_old()
             self._jobs[job.id] = job

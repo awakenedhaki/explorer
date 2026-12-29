@@ -192,12 +192,12 @@ test('stale outputs are labelled, and errors are explained', async ({ page }) =>
   await expect(step(page)).toContainText('stale');
   await step(page).click();
   await expect(page.locator('.workflow-stale')).toContainText('out of date');
-  await choose(page, '#colour-by', 'noop_group (stale)');
-  await expect(page.locator('#colour-by')).toContainText('noop_group (stale)');
+  await choose(page, '#colour-by', 'noop_group (out of date)');
+  await expect(page.locator('#colour-by')).toContainText('noop_group (out of date)');
 
   await page.getByRole('tab', { name: 'Project' }).click();
   await page.getByLabel('New analysis').fill('first');
   await page.getByRole('button', { name: 'Create' }).click();
-  await expect(page.locator('.side-panel.left')).toContainText('already a run of that name');
+  await expect(page.locator('.side-panel.left')).toContainText('already an analysis of that name');
   expect(sha256(dataset)).toBe(digest);
 });

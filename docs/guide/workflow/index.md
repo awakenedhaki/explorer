@@ -41,7 +41,7 @@ tessellum launch pbmc.tessellum.zarr --workspace ~/analyses
 Each step keeps a record of its parameters, the versions of the packages used
 and when it ran. Results appear in the lists of columns and embeddings like
 those of your file. When an earlier step is run again, results that depended on
-it are marked **(stale)** until you run their step again.
+it are marked **(out of date)** until you run their step again.
 
 Choosing no analysis shows only what is in your file.
 

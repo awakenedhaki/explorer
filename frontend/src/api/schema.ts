@@ -1839,8 +1839,8 @@ export interface components {
          * Layout
          * @description Which parts of the window are open, and their sizes in pixels.
          *
-         *     ``left_tab`` is the open tab of the left panel, and ``step`` the workflow
-         *     step that is open. The interface has narrower limits for the sizes.
+         *     ``left_tab`` and ``right_tab`` are the open tabs of the panels, and ``step``
+         *     the workflow step that is open. The interface has narrower limits for the sizes.
          */
         Layout: {
             /**
@@ -1849,6 +1849,12 @@ export interface components {
              * @enum {string}
              */
             left_tab: "project" | "workflow" | "sets";
+            /**
+             * Right Tab
+             * @default view
+             * @enum {string}
+             */
+            right_tab: "step" | "view";
             /**
              * Centre
              * @default map
@@ -2299,6 +2305,7 @@ export interface components {
             /**
              * @default {
              *       "left_tab": "project",
+             *       "right_tab": "view",
              *       "centre": "map",
              *       "left_width": 226,
              *       "right_width": 300,
@@ -2508,6 +2515,8 @@ export interface components {
          *
          *     ``outputs`` says whether there are outputs to show, which there can be
          *     while the step is ``running`` again or after a rerun ``failed``.
+         *     ``changed_inputs`` is what stale ones read that was made again since: steps,
+         *     and transforms with ``transform:`` before the image's name.
          */
         StepState: {
             /** Name */
@@ -2519,6 +2528,8 @@ export interface components {
             status: "not run" | "running" | "done" | "stale" | "failed";
             /** Outputs */
             outputs: ("done" | "stale") | null;
+            /** Changed Inputs */
+            changed_inputs: string[];
             /** Flags */
             flags: components["schemas"]["Flag"][];
             /** Finished */
