@@ -574,6 +574,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/image-ranges/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Image Ranges
+         * @description The automatic range of each channel over every sample with the image.
+         */
+        get: operations["image_ranges_api_image_ranges__name__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/select": {
         parameters: {
             query?: never;
@@ -1546,6 +1566,25 @@ export interface components {
             scale_x: number;
             /** Scale Y */
             scale_y: number;
+        };
+        /**
+         * ImageRanges
+         * @description What the samples that have an image of one name share.
+         *
+         *     ``samples`` counts them. ``ranges`` goes from the lowest to the highest of
+         *     their automatic ranges, by channel name. A channel of one value in every
+         *     sample has none.
+         */
+        ImageRanges: {
+            /** Samples */
+            samples: number;
+            /** Ranges */
+            ranges: {
+                [key: string]: [
+                    number,
+                    number
+                ];
+            };
         };
         /**
          * JobStatus
@@ -3131,6 +3170,37 @@ export interface operations {
                 };
                 content: {
                     "application/octet-stream": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    image_ranges_api_image_ranges__name__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImageRanges"];
                 };
             };
             /** @description Validation Error */

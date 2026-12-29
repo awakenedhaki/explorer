@@ -486,3 +486,14 @@ export async function fitLandmarks(
   if (data === undefined) fail(response, error);
   return data;
 }
+
+export type ImageRanges = components['schemas']['ImageRanges'];
+
+/** The automatic ranges that all samples with an image of this name share. */
+export async function fetchImageRanges(name: string): Promise<ImageRanges> {
+  const { data, error, response } = await api.GET('/api/image-ranges/{name}', {
+    params: { path: { name } },
+  });
+  if (data === undefined) fail(response, error);
+  return data as ImageRanges; // tuples, widened to number[]
+}

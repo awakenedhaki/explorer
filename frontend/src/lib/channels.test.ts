@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { channelStyles, MAX_CHANNELS } from './channels';
+import { channelStyles, DEFAULT_DISPLAY, MAX_CHANNELS } from './channels';
 import type { ImageInfo } from './imageTiles';
 
 const channel = (name: string, auto: [number, number]) => ({
@@ -22,6 +22,11 @@ const image: ImageInfo = {
   cutoffs: null,
 };
 
+const changed = (channels: (typeof DEFAULT_DISPLAY)['channels']) => ({
+  ...DEFAULT_DISPLAY,
+  channels,
+});
+
 describe('channelStyles', () => {
   it('shows the first channel in grey, over its automatic range', () => {
     expect(channelStyles(image)).toEqual([
@@ -30,19 +35,22 @@ describe('channelStyles', () => {
   });
 
   it('takes the settings of each channel, and keeps the order of the image', () => {
-    const display = {
+    const display = changed({
       SMA: { visible: true, colour: '#0080FF', gamma: 0.5 },
-      DAPI: { range: [100, 200] as const },
-    };
+      DAPI: { range: [100, 200] },
+    });
     expect(channelStyles(image, display)).toEqual([
       { channel: 0, colour: [1, 1, 1], range: [100, 200], gamma: 1 },
       { channel: 2, colour: [0, 128 / 255, 1], range: [5, 50], gamma: 0.5 },
     ]);
-    expect(channelStyles(image, { DAPI: { visible: false } })).toEqual([]);
+    expect(channelStyles(image, changed({ DAPI: { visible: false } }))).toEqual([]);
   });
 
   it('uses the limits when the automatic range has no width', () => {
-    const shown = channelStyles(image, { DAPI: { visible: false }, '18S': { visible: true } });
+    const shown = channelStyles(
+      image,
+      changed({ DAPI: { visible: false }, '18S': { visible: true } }),
+    );
     expect(shown[0]?.range).toEqual([0, 4000]);
   });
 
@@ -54,7 +62,17 @@ describe('channelStyles', () => {
   it('draws at most eight channels', () => {
     const names = Array.from({ length: 12 }, (_, k) => `c${k}`);
     const many = { ...image, channels: names.map((name) => channel(name, [0, 1])) };
-    const display = Object.fromEntries(names.map((name) => [name, { visible: true }]));
+    const display = changed(Object.fromEntries(names.map((name) => [name, { visible: true }])));
     expect(channelStyles(many, display)).toHaveLength(MAX_CHANNELS);
+  });
+
+  it('shares automatic ranges, but not over a range that was set', () => {
+    const shared = { DAPI: [2, 1500], SMA: [1, 90] } as const;
+    const settings = { SMA: { visible: true, range: [7, 8] as const } };
+    const shown = channelStyles(image, { ...changed(settings), shared });
+    expect(shown.map(({ range }) => range)).toEqual([
+      [2, 1500],
+      [7, 8],
+    ]);
   });
 });

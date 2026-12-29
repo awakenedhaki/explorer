@@ -712,3 +712,25 @@ def test_raw_tiles_are_the_stored_values(tmp_path: Path, dtype: Any) -> None:
                 assert got.status_code == 404
             got = client.get("/api/images/spots/raw/0/9/9", params={"channel": 0})
             assert got.status_code == 404
+
+
+def test_samples_share_the_range_of_an_image(spots: ad.AnnData, tmp_path: Path) -> None:
+    copy = spots.copy()
+    for sample, share in (("s1", 1.0), ("s2", 0.5)):
+        images = copy.uns["spatial"][sample]["images"]
+        images["hires"] = (images["hires"][..., 0] * share).astype(np.uint8)
+    copy.write_h5ad(tmp_path / "grey.h5ad")
+    with open_dataset(tmp_path / "grey.h5ad") as reader:
+        out = write_store(reader, tmp_path / "out.tessellum.zarr")
+    for path in (tmp_path / "grey.h5ad", out):
+        with open_dataset(path) as ds:
+            images = [ds.image(sample, "hires") for sample in ("s1", "s2")]
+            autos = [image.channels[0].auto for image in images if image is not None]
+            assert autos[0] != autos[1]
+            client = TestClient(create_app(ds, "t"), headers=AUTH)
+            lows, highs = zip(*autos, strict=True)
+            assert client.get("/api/image-ranges/hires").json() == {
+                "samples": 2,
+                "ranges": {"Channel 1": [min(lows), max(highs)]},
+            }
+            assert client.get("/api/image-ranges/none").status_code == 404

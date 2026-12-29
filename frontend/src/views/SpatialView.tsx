@@ -2,7 +2,7 @@ import { Dropdown, IconButton } from '@carbon/react';
 import { Reset } from '@carbon/icons-react';
 import type { PickingInfo } from '@deck.gl/core';
 import DeckGL, { type DeckGLRef } from '@deck.gl/react';
-import { useRef } from 'react';
+import { useEffect, useRef, type KeyboardEvent } from 'react';
 
 import { ExportMenu } from '../components/ExportMenu';
 import { LandmarkMarkers } from '../components/LandmarkMarkers';
@@ -12,9 +12,10 @@ import { SelectionOverlay } from '../components/SelectionOverlay';
 import { Tooltip } from '../components/Tooltip';
 import type { Point } from '../lib/imageTiles';
 import { scaleBar } from '../lib/scalebar';
-import { useChannels } from '../state/channels';
+import { displayOf, useChannels } from '../state/channels';
 import { useDataset } from '../state/dataset';
-import { shownImage, useImages } from '../state/images';
+import { useImages } from '../state/images';
+import { imageOn, opacityOf, turnBack } from '../state/imageSwitch';
 import { useSpatial } from '../state/spatial';
 import { useView, type Camera } from '../state/view';
 import { spatialLayers, VIEWS } from './layers';
@@ -29,11 +30,11 @@ const KIND_LABEL = { spots: 'spots', bins: 'bins', cells: 'cells' } as const;
 export function SpatialView(maximising: Maximising) {
   // Select the stable array; `?? []` in a selector makes a new one each render.
   const samples = useDataset((s) => s.info?.samples) ?? NO_SAMPLES;
-  const { sample, info, coords, positions, colours, cells, visible, camera, error } = useSpatial();
-  const { image: own, showImage, imageOpacity } = useSpatial();
+  const spatial = useSpatial();
+  const { sample, info, coords, positions, colours, cells, visible, camera, error } = spatial;
   const added = useImages();
   const placing = added.placing !== null;
-  const { fit, setSample, setCamera, markFrame } = useSpatial();
+  const { fit, setSample, setCamera, markFrame } = spatial;
   const setHover = useView((s) => s.setHover);
   const { ref, size, reset } = useFittedCamera(coords, fit, setCamera);
   const deck = useRef<DeckGLRef>(null);
@@ -45,10 +46,21 @@ export function SpatialView(maximising: Maximising) {
     size,
   );
   const regions = useRegionLayers(sample);
-  const displays = useChannels((s) => s.images);
-  const image = showImage ? shownImage(added, sample, own) : null;
+  const channels = useChannels();
+  const image = imageOn(spatial, added);
+  const { loadRanges } = channels;
+  const shares = image?.kind === 'channels' && image.run === undefined ? image.source : null;
+  useEffect(() => {
+    if (shares !== null) void loadRanges(shares);
+  }, [shares, loadRanges]);
   const layers = [
-    ...spatialLayers(data, info, image, imageOpacity, image ? displays[image.source] : undefined),
+    ...spatialLayers(
+      data,
+      info,
+      image,
+      opacityOf(image, channels, spatial),
+      image ? displayOf(channels, image) : undefined,
+    ),
     ...regions.layers,
   ];
 
@@ -58,6 +70,11 @@ export function SpatialView(maximising: Maximising) {
         ? { view: 'spatial', index: drawnCells[picked.index] as number, x: picked.x, y: picked.y }
         : null,
     );
+
+  const onKey = ({ key, ctrlKey, metaKey, altKey, repeat }: KeyboardEvent) => {
+    if (ctrlKey || metaKey || altKey || repeat) return;
+    if (key.toLowerCase() === 'i') void turnBack();
+  };
 
   const bar = camera && info ? scaleBar(camera.zoom, info.microns_per_unit ?? null) : null;
 
@@ -89,7 +106,15 @@ export function SpatialView(maximising: Maximising) {
       {samples.length === 0 ? (
         <div className="view-placeholder">This dataset has no spatial coordinates.</div>
       ) : (
-        <div className="view-canvas" ref={ref} data-testid="spatial-canvas">
+        <div
+          className="view-canvas"
+          ref={ref}
+          data-testid="spatial-canvas"
+          role="group"
+          aria-label="Tissue. The key I goes to the image before."
+          tabIndex={0}
+          onKeyDown={onKey}
+        >
           {camera && (
             <DeckGL
               ref={deck}

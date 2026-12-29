@@ -6,7 +6,7 @@ import { useMemo } from 'react';
 import { LandmarkMarkers } from '../components/LandmarkMarkers';
 import { placeImage } from '../lib/landmarks';
 import type { Point } from '../lib/imageTiles';
-import { useChannels } from '../state/channels';
+import { displayOf, useChannels } from '../state/channels';
 import { useImages, type Placing } from '../state/images';
 import type { Camera } from '../state/view';
 import { imageLayer } from './imageLayer';
@@ -24,7 +24,7 @@ export function LandmarkTool({ placing, run }: { placing: Placing; run: string }
   const { image } = placing;
   const { camera, setCamera, addPoint } = useImages();
   const [height, width] = image.levels[0] as [number, number];
-  const display = useChannels((s) => s.images[image.name]);
+  const channels = useChannels();
   const corners = useMemo(() => new Float32Array([0, 0, width, height]), [width, height]);
   const { ref, size, reset } = useFittedCamera(corners, true, setCamera);
   const info = useMemo(
@@ -49,7 +49,7 @@ export function LandmarkTool({ placing, run }: { placing: Placing; run: string }
               setCamera({ target, zoom });
             }}
             controller={{ doubleClickZoom: false }}
-            layers={[imageLayer(info, 1, display)]}
+            layers={[imageLayer(info, 1, displayOf(channels, info))]}
             onClick={({ coordinate }) => {
               if (coordinate) addPoint('image', coordinate.slice(0, 2) as Point);
             }}
