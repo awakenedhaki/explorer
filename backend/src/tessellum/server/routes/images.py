@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import io
-from typing import Annotated
+from typing import Annotated, Literal
 
 import numpy as np
-from fastapi import APIRouter, Query, Request, Response
+from fastapi import APIRouter, Body, Query, Request, Response
 from PIL import Image
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, FiniteFloat
 
 from tessellum.data.dataset import Dataset
 from tessellum.data.images import (
@@ -20,6 +20,7 @@ from tessellum.data.images import (
     channel_tile,
     rgb8_tile,
 )
+from tessellum.data.stains import WHITE, background_of, box_pixels, vector_of
 from tessellum.server.binary import BINARY_RESPONSE, array_response
 from tessellum.server.deps import DATASET_HEADER, DatasetDep, read
 
@@ -75,6 +76,28 @@ class ImageRanges(BaseModel):
 
     samples: int
     ranges: dict[str, tuple[float, float]]
+
+
+Point = tuple[FiniteFloat, FiniteFloat]
+Light = Annotated[float, Field(ge=1, le=255)]
+
+
+class StainBox(BaseModel):
+    """A box over a clean area of an image, to read a colour from.
+
+    ``corners`` are in level-0 pixel edges, in order. ``background`` is used to
+    read a stain.
+    """
+
+    read: Literal["stain", "background"]
+    corners: tuple[Point, Point, Point, Point]
+    background: tuple[Light, Light, Light] = WHITE
+
+
+class BoxColour(BaseModel):
+    """Of red, green and blue: a stain's vector, or the background from 1 to 255."""
+
+    colour: tuple[float, float, float]
 
 
 def _image(ds: Dataset, sample: str, name: str | None) -> SampleImage:
@@ -184,6 +207,30 @@ def raw_tile(
     return response
 
 
+def read_box(image: SampleImage, box: StainBox) -> BoxColour:
+    """Read a stain or the background from a box on an image.
+
+    Args:
+        image: The image.
+        box: Where, and what to read.
+
+    Returns:
+        The colour.
+
+    Raises:
+        ValueError: If the box is too large, covers no pixel, or has almost no
+            colour for a stain.
+    """
+    pixels = box_pixels(image, box.corners)
+    if box.read == "background":
+        return BoxColour(colour=background_of(pixels))
+    return BoxColour(colour=vector_of(pixels, box.background))
+
+
+def _box(ds: Dataset, sample: str, name: str | None, box: StainBox) -> BoxColour:
+    return read_box(_image(ds, sample, name), box)
+
+
 def _raw(
     request: Request, ds: Dataset, sample: str, name: str | None, *at: int
 ) -> Response:
@@ -252,6 +299,18 @@ async def image_raw_tile(
     """One channel of a tile, as stored: rows by columns."""
     at = (level, col, row, channel)
     return await read(request, _raw, request, ds, sample, name, *at)
+
+
+@router.post("/images/{sample}/stain")
+async def image_stain(
+    sample: str,
+    request: Request,
+    ds: DatasetDep,
+    box: Annotated[StainBox, Body()],
+    name: ImageName = None,
+) -> BoxColour:
+    """The colour of a stain, or of the background, in a box on an image."""
+    return await read(request, _box, ds, sample, name, box)
 
 
 @router.get("/image-ranges/{name}")

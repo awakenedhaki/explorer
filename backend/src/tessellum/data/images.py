@@ -480,9 +480,6 @@ def channel_tile(
 def rgb8_tile(image: SampleImage, level: int, col: int, row: int) -> np.ndarray:
     """One tile as 8-bit RGB: colours as they are, or the first channel in grey.
 
-    Pixels of more than 8 bits are drawn from the lowest to the highest
-    automatic range of the channels shown.
-
     Args:
         image: The image.
         level: Level index, 0 the finest.
@@ -495,8 +492,28 @@ def rgb8_tile(image: SampleImage, level: int, col: int, row: int) -> np.ndarray:
     Raises:
         KeyError: If the level or tile is outside the image.
     """
-    shown = slice(3) if image.kind == "colour" else slice(1)
-    out = tile(image, level, col, row, shown)
+    out = to_rgb8(image, tile(image, level, col, row, _shown(image)))
+    return np.repeat(out, 3, axis=2) if out.shape[2] == 1 else np.ascontiguousarray(out)
+
+
+def _shown(image: SampleImage) -> slice:
+    return slice(3) if image.kind == "colour" else slice(1)
+
+
+def to_rgb8(image: SampleImage, out: np.ndarray) -> np.ndarray:
+    """Stored colours, or the first channel, as they are drawn in 8 bits.
+
+    Pixels of more than 8 bits are drawn from the lowest to the highest
+    automatic range of the channels shown.
+
+    Args:
+        image: The image.
+        out: Stored pixels of its colours, or of its first channel.
+
+    Returns:
+        ``uint8`` array of the same shape.
+    """
+    shown = _shown(image)
     if out.dtype != np.uint8:
         ranges = [channel.auto for channel in image.channels[shown]]
         low, high = min(r[0] for r in ranges), max(r[1] for r in ranges)
@@ -506,4 +523,4 @@ def rgb8_tile(image: SampleImage, level: int, col: int, row: int) -> np.ndarray:
         span = high - low or 1.0  # all of one value: drawn at 0
         scaled = (to_source(out, scaling) - low) / span * 255.0
         out = np.clip(np.rint(scaled), 0, 255).astype(np.uint8)
-    return np.repeat(out, 3, axis=2) if out.shape[2] == 1 else np.ascontiguousarray(out)
+    return out

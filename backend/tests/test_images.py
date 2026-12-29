@@ -31,6 +31,7 @@ from tessellum.data.images import (
     to_source,
     to_stored,
 )
+from tessellum.data.stains import background_of
 from tessellum.data.store import default_output, write_store
 from tessellum.server.app import create_app
 from tessellum.server.binary import decode
@@ -320,6 +321,24 @@ def test_routes(path: Path, spots: ad.AnnData) -> None:
         assert client.get("/api/images/s1/tiles/0/9/0", headers=AUTH).status_code == 404
         assert client.get("/api/images/s1/tiles/7/0/0", headers=AUTH).status_code == 404
         assert client.get("/api/images/nope/info", headers=AUTH).status_code == 404
+
+
+def test_a_stain_is_read_from_a_box(path: Path, spots: ad.AnnData) -> None:
+    pixels = next(iter(spots.uns["spatial"].values()))["images"]["hires"][10:30, 20:50]
+    pixels = pixels.reshape(-1, 3)
+    if pixels.dtype.kind == "f":
+        pixels = np.rint(pixels * 255)
+    corners = [[20, 10], [50, 10], [50, 30], [20, 30]]
+    with open_dataset(path) as ds:
+        client = TestClient(create_app(ds, "t"), headers=AUTH)
+        url = f"/api/images/{ds.samples()[0]}/stain"
+        got = client.post(url, json={"read": "background", "corners": corners})
+        assert got.status_code == 200, got.text
+        assert got.json()["colour"] == list(background_of(pixels))
+        far = [[x + 1e6, y] for x, y in corners]
+        refused = client.post(url, json={"read": "stain", "corners": far})
+        assert refused.status_code == 422
+        assert "no pixel" in refused.json()["detail"]
 
 
 def test_samples_without_images(small_dataset_path: Path) -> None:

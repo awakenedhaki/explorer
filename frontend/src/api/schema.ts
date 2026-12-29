@@ -232,6 +232,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run}/images/{name}/stain": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run Image Stain
+         * @description The colour of a stain, or of the background, in a box on an added image.
+         */
+        post: operations["run_image_stain_api_runs__run__images__name__stain_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/transforms/matrix": {
         parameters: {
             query?: never;
@@ -568,6 +588,26 @@ export interface paths {
         get: operations["image_raw_tile_api_images__sample__raw__level___col___row__get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/images/{sample}/stain": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Image Stain
+         * @description The colour of a stain, or of the background, in a box on an image.
+         */
+        post: operations["image_stain_api_images__sample__stain_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1048,6 +1088,18 @@ export interface components {
         Annotations: {
             /** Sets */
             sets: components["schemas"]["CellSet"][];
+        };
+        /**
+         * BoxColour
+         * @description Of red, green and blue: a stain's vector, or the background from 1 to 255.
+         */
+        BoxColour: {
+            /** Colour */
+            colour: [
+                number,
+                number,
+                number
+            ];
         };
         /**
          * Camera
@@ -2118,6 +2170,52 @@ export interface components {
             cells: "colour" | "neutral" | "hidden";
         };
         /**
+         * StainBox
+         * @description A box over a clean area of an image, to read a colour from.
+         *
+         *     ``corners`` are in level-0 pixel edges, in order. ``background`` is used to
+         *     read a stain.
+         */
+        StainBox: {
+            /**
+             * Read
+             * @enum {string}
+             */
+            read: "stain" | "background";
+            /** Corners */
+            corners: [
+                [
+                    number,
+                    number
+                ],
+                [
+                    number,
+                    number
+                ],
+                [
+                    number,
+                    number
+                ],
+                [
+                    number,
+                    number
+                ]
+            ];
+            /**
+             * Background
+             * @default [
+             *       255,
+             *       255,
+             *       255
+             *     ]
+             */
+            background: [
+                number,
+                number,
+                number
+            ];
+        };
+        /**
          * StainDisplay
          * @description How a separated stain is drawn. A null is the default.
          */
@@ -2720,6 +2818,42 @@ export interface operations {
             };
         };
     };
+    run_image_stain_api_runs__run__images__name__stain_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StainBox"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoxColour"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     parse_matrix_api_transforms_matrix_post: {
         parameters: {
             query?: never;
@@ -3275,6 +3409,44 @@ export interface operations {
                 };
                 content: {
                     "application/octet-stream": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    image_stain_api_images__sample__stain_post: {
+        parameters: {
+            query?: {
+                /** @description One of the sample's images; the default without. */
+                name?: string | null;
+            };
+            header?: never;
+            path: {
+                sample: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StainBox"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoxColour"];
                 };
             };
             /** @description Validation Error */
