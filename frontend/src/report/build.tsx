@@ -49,11 +49,11 @@ export async function buildReport(run: string): Promise<Blob> {
       missing.push(info.title);
       continue;
     }
-    const [record, data] = await Promise.all([
+    const [record, diagnostic] = await Promise.all([
       fetchRecord(run, info.name),
       fetchDiagnostic(run, info.name),
     ]);
-    steps.push({ info, state: found, record, data });
+    steps.push({ info, state: found, record, diagnostic });
   }
   const head: ReportHead = {
     run,
@@ -75,13 +75,14 @@ async function gather(
   dataset: Awaited<ReturnType<typeof fetchDataset>>,
 ): Promise<ReportData> {
   const found: ReportData = { markers: {}, de: {}, umaps: {} };
-  for (const { info, data } of steps) {
+  for (const { info, diagnostic } of steps) {
+    const { data } = diagnostic;
     if (info.name === 'markers') {
-      for (const group of (data as MarkersData).facts.groups)
+      for (const group of (data as unknown as MarkersData).facts.groups)
         found.markers[group] = await fetchMarkers(run, { group, limit: GENES });
     }
     if (info.name === 'de') {
-      for (const { name, problem } of (data as DeData).groups) {
+      for (const { name, problem } of (data as unknown as DeData).groups) {
         if (problem !== null) continue;
         const [rows, genes] = await Promise.all([
           fetchDe(run, name, GENES),

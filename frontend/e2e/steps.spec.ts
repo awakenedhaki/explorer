@@ -92,6 +92,7 @@ test('not run: a step opens before any other, and names what it needs', async ({
 });
 
 test('running: the window stays usable, and Cancel stops it', async ({ page }) => {
+  test.setTimeout(60_000); // a step that takes a while, and two scans
   await open(page);
   await row(page, 'Noop').click();
   await page.getByLabel('Seconds').fill('60');

@@ -190,7 +190,7 @@ test('neighbours are linked, and two UMAPs compared', async ({ page }) => {
   await expect(page.getByTestId('umap-report')).toContainText('To compare two settings', {
     timeout: 400_000,
   });
-  await expect(page.locator('.step-plots')).toContainText('are not meaningful');
+  await expect(page.locator('.step-body')).toContainText('are not meaningful');
   await expect(page.getByTestId('umap-report')).toContainText('compared by cosine distance');
 
   await page.locator('#step-umap_b-min_dist').fill('0.1');

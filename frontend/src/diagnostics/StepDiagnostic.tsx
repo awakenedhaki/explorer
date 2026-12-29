@@ -1,27 +1,18 @@
-import { useEffect, useState } from 'react';
-
-import { fetchDiagnostic } from '../api/client';
 import { CHARTS } from './registry';
+import { useDiagnostic } from './useDiagnostic';
 
-/** The diagnostic of a finished step. Give it a new key when the step is run again. */
-export function StepDiagnostic({ run, step }: { run: string; step: string }) {
-  const [data, setData] = useState<unknown>(null);
-  const [error, setError] = useState<string | null>(null);
+interface Props {
+  run: string;
+  step: string;
+  /** When the step finished. */
+  finished: string;
+}
+
+/** The plots of a finished step. Give it a new key when the step is run again. */
+export function StepDiagnostic({ run, step, finished }: Props) {
+  const { diagnostic, error } = useDiagnostic(run, step, finished);
   const Chart = CHARTS[step];
-  const drawn = Chart !== undefined;
-  useEffect(() => {
-    if (!drawn) return;
-    let current = true;
-    fetchDiagnostic(run, step).then(
-      (found) => current && setData(found),
-      (problem: unknown) =>
-        current && setError(problem instanceof Error ? problem.message : String(problem)),
-    );
-    return () => {
-      current = false;
-    };
-  }, [run, step, drawn]);
   if (error !== null) return <p className="selection-error">{error}</p>;
   // Each chart knows the shape its own step writes.
-  return Chart && data !== null ? <Chart data={data as never} /> : null;
+  return Chart && diagnostic !== null ? <Chart data={diagnostic.data as never} /> : null;
 }

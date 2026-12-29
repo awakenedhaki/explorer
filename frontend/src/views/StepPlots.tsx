@@ -1,4 +1,4 @@
-import { Button, InlineNotification } from '@carbon/react';
+import { Button } from '@carbon/react';
 
 import { StepDiagnostic } from '../diagnostics/StepDiagnostic';
 import { rowGroups, rowOf, type RowGroup, type Standing } from '../lib/stepRows';
@@ -19,11 +19,11 @@ function changedSince(inputs: readonly string[], groups: readonly RowGroup[]): s
   return [...new Set(names)].join(', ');
 }
 
-/** What one step found: how current it is, what to look at, and its plots. */
+/** What one step found: how current it is, and its plots. */
 function StepResults({ step, several }: { step: Standing; several: boolean }) {
   const { run, steps, queue, revert } = useWorkflow();
   const { info, state, changed } = step;
-  const { finished, flags, outputs, status } = state;
+  const { finished, outputs, status } = state;
   if (run === null || finished === null) return null;
   return (
     <section className="step-results" aria-label={info.title}>
@@ -51,17 +51,7 @@ function StepResults({ step, several }: { step: Standing; several: boolean }) {
           </Button>
         </div>
       )}
-      {flags.map((flag) => (
-        <InlineNotification
-          key={flag.code}
-          kind={flag.level}
-          lowContrast
-          hideCloseButton
-          title={flag.level === 'info' ? 'Note' : 'Check'}
-          subtitle={flag.message}
-        />
-      ))}
-      <StepDiagnostic key={finished} run={run.name} step={info.name} />
+      <StepDiagnostic key={finished} run={run.name} step={info.name} finished={finished} />
     </section>
   );
 }

@@ -17,6 +17,9 @@ All notable changes to this project are recorded here. The format follows
   button says which step to run first if one is missing. Changed settings can be taken back,
   and results that are out of date say what was made again. The graph and its clusters, the two
   UMAPs, and markers and labels are run together, where their settings changed.
+- Every check of a step is listed, whether or not it was flagged, with its number. Flags can be
+  marked as reviewed, which is kept with the analysis, shown in the report, and cleared when
+  the step is run again. A step that reads results with unreviewed flags says so.
 - A choice of distance for the neighbour graph, and so for UMAP and clustering:
   Euclidean, cosine, correlation or Manhattan. Purity is measured by the same one.
 - Prepared stores and added images keep every channel of an image, at its original

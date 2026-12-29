@@ -4,7 +4,9 @@ import type { StepInfo, StepState } from '../api/client';
 import { JobProgress } from '../components/JobProgress';
 import { ReadingNote } from '../components/ReadingNote';
 import { RunImages } from '../components/RunImages';
+import { UnreviewedInputs } from '../components/UnreviewedInputs';
 import { WorkflowError } from '../components/WorkflowError';
+import { StepChecks } from '../components/StepChecks';
 import { StepForm } from '../components/StepForm';
 import { rowGroups, rowOf } from '../lib/stepRows';
 import { openStep } from '../state/layout';
@@ -88,7 +90,7 @@ function Advanced({ steps, busy }: OpenRow) {
 /** The settings of the open row, the button that runs it, and how that goes. */
 export function StepSettings() {
   const open = useOpenRow();
-  const { steps: all, start, cancel, attempt } = useWorkflow();
+  const { steps: all, run, start, cancel, attempt } = useWorkflow();
   if (open === null) {
     return <p className="summary-hint">Open a step in the Workflow tab to see its settings.</p>;
   }
@@ -116,6 +118,7 @@ export function StepSettings() {
             </Button>
           </p>
         )}
+        <UnreviewedInputs {...open} />
         <WorkflowError panel="right" />
         {steps.map(
           ({ info, state }) =>
@@ -132,6 +135,20 @@ export function StepSettings() {
         )}
       </div>
       <div className="step-body">
+        {run !== null &&
+          steps.map(
+            ({ info, state }) =>
+              state.finished !== null && (
+                <StepChecks
+                  key={`${run.name} ${info.name} ${state.finished}`}
+                  run={run.name}
+                  info={info}
+                  state={state}
+                  finished={state.finished}
+                  several={several}
+                />
+              ),
+          )}
         {steps.map(({ info }) => (
           <div key={info.name} className="workflow-step">
             {several && <h3>{info.title}</h3>}

@@ -18,6 +18,7 @@ function RowButton({ row, steps, status }: RowState) {
   const step = useLayout((s) => s.layout.step);
   const open = step != null && row.steps.includes(step);
   const flags = steps.reduce((sum, s) => sum + s.state.flags.length, 0);
+  const reviewed = steps.every((s) => s.state.flags.length === 0 || s.state.reviewed !== null);
   return (
     <li>
       <Button
@@ -32,7 +33,12 @@ function RowButton({ row, steps, status }: RowState) {
           <Tag size="sm" type={TAGS[status]}>
             {status}
           </Tag>
-          {flags > 0 && <span>{flags === 1 ? '1 flag' : `${flags} flags`}</span>}
+          {flags > 0 && (
+            <span>
+              {flags === 1 ? '1 flag' : `${flags} flags`}
+              {reviewed && ', reviewed'}
+            </span>
+          )}
         </span>
       </Button>
     </li>
