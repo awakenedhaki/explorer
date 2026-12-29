@@ -24,9 +24,9 @@ All notable changes to this project are recorded here. The format follows
 - A panel for the channels of an image: show, solo, range over a histogram, gamma, and an
   automatic range that samples share unless you choose otherwise. The keys 1 to 8 show and
   hide channels.
-- A palette for the channels of an image. By default, up to four channels are shown at once,
-  in a palette friendly to colour blindness. A note names two channels whose colours are hard
-  to tell apart.
+- A colour for each channel, from presets, a colour wheel or a hex code. By default, up to four
+  channels are shown at once, in a palette friendly to colour blindness. A note names two
+  channels whose colours are hard to tell apart.
 - An image that is placed by landmarks has its own channel settings, beside those of the image
   under the cells.
 - The session keeps which image is on, also an added one, and the settings of every image. The

@@ -1,10 +1,49 @@
-/** Colours as hex codes, and how well two can be told apart. */
+/** Colours as hex codes, on a wheel, and how well two can be told apart. */
 type Triple = readonly [number, number, number];
+
+/** Hue from 0 to 360; saturation and brightness (value) from 0 to 1. */
+export interface Hsv {
+  h: number;
+  s: number;
+  v: number;
+}
 
 /** Red, green and blue from 0 to 1. */
 export function rgbOf(hex: string): Triple {
   const n = Number.parseInt(hex.slice(1), 16);
   return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+}
+
+/** `#0080FF`, `0080FF` or `08F` as `#0080FF`; null for anything else. */
+export function parseHex(text: string): string | null {
+  const digits = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(text.trim())?.[1];
+  if (digits === undefined) return null;
+  const long = digits.length === 3 ? digits.replace(/./g, '$&$&') : digits;
+  return `#${long.toUpperCase()}`;
+}
+
+export function toHsv(hex: string): Hsv {
+  const [r, g, b] = rgbOf(hex);
+  const v = Math.max(r, g, b);
+  const range = v - Math.min(r, g, b);
+  let h = 0;
+  if (range > 0) {
+    if (v === r) h = ((g - b) / range + 6) % 6;
+    else if (v === g) h = (b - r) / range + 2;
+    else h = (r - g) / range + 4;
+  }
+  return { h: 60 * h, s: v === 0 ? 0 : range / v, v };
+}
+
+export function fromHsv({ h, s, v }: Hsv): string {
+  const part = (n: number) => {
+    const k = (n + h / 60) % 6;
+    const value = v - v * s * Math.max(0, Math.min(k, 4 - k, 1));
+    return Math.round(255 * value)
+      .toString(16)
+      .padStart(2, '0');
+  };
+  return `#${part(5)}${part(3)}${part(1)}`.toUpperCase();
 }
 
 type Matrix = readonly [Triple, Triple, Triple];
