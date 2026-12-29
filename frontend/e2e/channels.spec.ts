@@ -34,7 +34,8 @@ test.beforeAll(async () => {
   const settings = path.join(folder, 'settings.json');
   writeFileSync(settings, JSON.stringify(SETTINGS));
   execFileSync('uv', ['run', 'python', 'e2e/channels.py', store, settings, folder]);
-  server = await serve(store, 8835);
+  // A workspace of its own, so that a run of an earlier time is not in the way.
+  server = await serve(store, 8835, folder);
 });
 test.afterAll(() => {
   server?.stop();

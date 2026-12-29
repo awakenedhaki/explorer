@@ -380,7 +380,8 @@ def test_an_added_image_keeps_every_channel(
     for k, channel in enumerate(info.channels):
         found = coarsest[..., k]
         assert channel.histogram == np.histogram(found, 256)[0].tolist()
-        assert channel.auto == pytest.approx(np.percentile(found, [0.5, 99.5]))
+        signal = found[found > found.min()]
+        assert channel.auto == pytest.approx(np.percentile(signal, [0.5, 99.5]))
 
 
 def test_an_image_in_one_file_per_channel(run: AnalysisRun, tmp_path: Path) -> None:

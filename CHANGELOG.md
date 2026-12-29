@@ -41,8 +41,9 @@ All notable changes to this project are recorded here. The format follows
   fourth was dropped. The first is now shown in grey. An image that was prepared
   or added earlier keeps its colours: prepare the dataset again, or add the image
   again under another name.
-- An image with signal in very few pixels is drawn from its lowest to its highest value.
-  All its signal was white before, because its automatic range was empty.
+- An image that is mostly empty, such as a small area on a large slide, is no longer drawn
+  all white. Its automatic range leaves the empty pixels out. Prepare the dataset again, or
+  add the image again under another name, to have the new range.
 - Images whose values are almost all equal can be prepared and added.
 - Drawing regions: on a slow computer, corners clicked just after choosing a tool
   were lost. A tool is now chosen only once it works.
