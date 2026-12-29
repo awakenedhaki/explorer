@@ -40,8 +40,9 @@ packages and overrides the specs where they disagree.
 
 ## Front end
 - TypeScript strict mode. Function components and hooks only.
-- Carbon components for all controls; deck.gl for all WebGL layers. The one
-  exception is the colour wheel (components/ColourWheel.tsx): Carbon has none.
+- Carbon components for all controls; deck.gl for all WebGL layers. The two
+  exceptions are the colour wheel (components/ColourWheel.tsx) and the divider
+  between panels (components/Divider.tsx): Carbon has neither.
 - The API client is generated from backend/openapi.json. Do not hand-write
   fetch calls.
 - Per-cell data arrives as typed arrays. Never parse per-cell JSON.
