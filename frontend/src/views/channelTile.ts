@@ -7,6 +7,13 @@
  *     t     = clamp((v - min) / (max - min), 0, 1) ^ gamma
  *     pixel = clamp(sum over channels of t * colour, 0, 1)
  *
+ * With a stain, the channels are the colours of a brightfield image instead,
+ * and `t` above, before its gamma, is the light `I` of 255. Then:
+ *
+ *     amount = sum over colours of weight * -log10(max(I, 1) / 255)
+ *     t      = clamp((abs(amount) or amount - min) / (max - min), 0, 1) ^ gamma
+ *     pixel  = 1 - t * (1 - colour)
+ *
  * Integer textures cannot be smoothed, so the nearest pixel is taken. The
  * placement by four corners is that of deck.gl's `BitmapLayer`.
  */
@@ -15,6 +22,7 @@ import { BitmapLayer, type BitmapLayerProps } from '@deck.gl/layers';
 import type { Texture } from '@luma.gl/core';
 
 import { MAX_CHANNELS, type ChannelStyle } from '../lib/channels';
+import type { StainStyle } from '../lib/stains';
 
 /** One channel of a tile, as stored. */
 export interface ChannelPixels {
@@ -28,6 +36,8 @@ interface ChannelTileProps {
   pixels: ChannelPixels[];
   /** One for each of `pixels`. */
   styles: ChannelStyle[];
+  /** Show a separated stain; the channels are then red, green and blue. */
+  stain?: StainStyle | null;
 }
 
 const each = <T>(make: (k: number) => T) => Array.from({ length: MAX_CHANNELS }, (_, k) => make(k));
@@ -36,7 +46,11 @@ const uniforms = `\
 layout(std140) uniform channelsUniforms {
   vec4 colours[${MAX_CHANNELS}]; // red, green, blue, gamma
   vec4 ranges[${MAX_CHANNELS}];  // lowest, highest
+  vec4 stainColour; // red, green, blue, gamma
+  vec4 stainRange;  // lowest, highest
+  vec4 weights;     // of red, green, blue; 1 to take the size of the amount
   int count;
+  int separated;
 } channels;
 `;
 
@@ -46,7 +60,11 @@ const channelsModule = {
   uniformTypes: {
     colours: ['vec4<f32>', MAX_CHANNELS],
     ranges: ['vec4<f32>', MAX_CHANNELS],
+    stainColour: 'vec4<f32>',
+    stainRange: 'vec4<f32>',
+    weights: 'vec4<f32>',
     count: 'i32',
+    separated: 'i32',
   },
 } as const;
 
@@ -63,21 +81,35 @@ in vec2 vTexCoord;
 in vec2 vTexPos;
 out vec4 fragColor;
 
-vec3 light(usampler2D pixels, int k) {
-  if (k >= channels.count) return vec3(0.0);
+// Where a value is in a range. Without a width, the range is a step.
+float within(float value, vec2 range) {
+  if (range.y <= range.x) return float(value > range.y);
+  return clamp((value - range.x) / (range.y - range.x), 0.0, 1.0);
+}
+
+float light(usampler2D pixels, int k) {
+  if (k >= channels.count) return 0.0;
   ivec2 size = textureSize(pixels, 0);
   ivec2 at = clamp(ivec2(floor(vTexCoord * vec2(size))), ivec2(0), size - 1);
   float value = float(texelFetch(pixels, at, 0).r);
-  float low = channels.ranges[k].x;
-  float high = channels.ranges[k].y;
-  // Without a width, the range is a step.
-  float t = high > low ? clamp((value - low) / (high - low), 0.0, 1.0) : float(value > high);
-  return pow(t, channels.colours[k].a) * channels.colours[k].rgb;
+  return within(value, channels.ranges[k].xy);
+}
+
+vec3 stain() {
+  vec3 seen = vec3(light(channel0, 0), light(channel1, 1), light(channel2, 2));
+  vec3 density = -log(max(seen, 1.0 / 255.0)) / log(10.0);
+  float amount = dot(density, channels.weights.rgb);
+  if (channels.weights.a > 0.0) amount = abs(amount);
+  float t = pow(within(amount, channels.stainRange.xy), channels.stainColour.a);
+  return 1.0 - t * (1.0 - channels.stainColour.rgb);
 }
 
 void main(void) {
   vec3 sum = vec3(0.0);
-${each((k) => `  sum += light(channel${k}, ${k});`).join('\n')}
+  if (channels.separated > 0) sum = stain();
+  else {
+${each((k) => `    sum += pow(light(channel${k}, ${k}), channels.colours[${k}].a) * channels.colours[${k}].rgb;`).join('\n')}
+  }
   fragColor = vec4(clamp(sum, 0.0, 1.0), layer.opacity);
   geometry.uv = vTexCoord;
   DECKGL_FILTER_COLOR(fragColor, geometry);
@@ -87,6 +119,7 @@ ${each((k) => `  sum += light(channel${k}, ${k});`).join('\n')}
 const defaultProps: DefaultProps<ChannelTileProps> = {
   pixels: { type: 'array', value: [], compare: true },
   styles: { type: 'array', value: [], compare: false },
+  stain: { type: 'object', value: null, optional: true, compare: false },
 };
 
 // Not an interface: deck.gl asks for a type with an index signature.
@@ -141,7 +174,7 @@ export class ChannelTileLayer extends BitmapLayer<Required<ChannelTileProps>> {
   override draw() {
     const { model, textures, blank, bounds, coordinateConversion } = this.state;
     if (!model || !textures || !blank) return;
-    const { pixels, styles } = this.props;
+    const { pixels, styles, stain } = this.props;
     const drawn = pixels.slice(0, Math.min(styles.length, MAX_CHANNELS));
     const found = drawn.map((channel) => textures.get(channel) ?? blank);
     model.shaderInputs.setProps({
@@ -149,7 +182,11 @@ export class ChannelTileLayer extends BitmapLayer<Required<ChannelTileProps>> {
       channels: {
         colours: each((k) => [...(styles[k]?.colour ?? [0, 0, 0]), styles[k]?.gamma ?? 1]),
         ranges: each((k) => [...(styles[k]?.range ?? [0, 1]), 0, 0]),
+        stainColour: [...(stain?.colour ?? [0, 0, 0]), stain?.gamma ?? 1],
+        stainRange: [...(stain?.range ?? [0, 1]), 0, 0],
+        weights: [...(stain?.weights ?? [0, 0, 0]), Number(stain?.absolute ?? false)],
         count: found.length,
+        separated: Number(Boolean(stain) && found.length === 3),
         ...Object.fromEntries(each((k) => [`channel${k}`, found[k] ?? blank])),
       },
     });

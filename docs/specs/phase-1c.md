@@ -323,7 +323,10 @@ Branch `p1c/06-stain-views`. Depends on P1C-05. Covers IM-F12 to IM-F14, and IM-
 
 **As built.**
 
+- Drawn pixels are within 0.51 of 255 of the Python reference, for images of 8 and 16 bits, turned, and in the landmark pane.
 - Known amounts come back within 0.024 from 8 bits. scikit-image sets negative amounts to 0, so the test compares after doing the same.
+- One shader draws channels and stains. A stain view fetches three raw tiles where the original fetches one JPEG. Another stain, type, colour, range or gamma fetches nothing.
+- A colour image of more than 8 bits is first brought to 0 to 255 as for the original.
 - On the IHC image, with 95% of its DAB taken away by calculation, an automatic range drew nearly the same picture as before. From 0 to 1, almost nothing is left.
 - `ImageDisplay` has `image_type`, `view` and `stains`, the changed settings by the name of a stain. `stain-3`, the vectors and the background come with P1C-07.
 - Split in three, because it passes 600 lines: `p1c/06a-stain-reference`, `p1c/06b-stain-drawing`, then `p1c/06-stain-views` for the controls.

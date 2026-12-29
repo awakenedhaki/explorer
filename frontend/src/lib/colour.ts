@@ -14,6 +14,16 @@ export function rgbOf(hex: string): Triple {
   return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
 }
 
+/** `#RRGGBB` of red, green and blue from 0 to 1. */
+export const hexOf = (rgb: Triple): string =>
+  `#${rgb
+    .map((part) =>
+      Math.round(255 * part)
+        .toString(16)
+        .padStart(2, '0'),
+    )
+    .join('')}`.toUpperCase();
+
 /** `#0080FF`, `0080FF` or `08F` as `#0080FF`; null for anything else. */
 export function parseHex(text: string): string | null {
   const digits = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(text.trim())?.[1];
@@ -38,12 +48,9 @@ export function toHsv(hex: string): Hsv {
 export function fromHsv({ h, s, v }: Hsv): string {
   const part = (n: number) => {
     const k = (n + h / 60) % 6;
-    const value = v - v * s * Math.max(0, Math.min(k, 4 - k, 1));
-    return Math.round(255 * value)
-      .toString(16)
-      .padStart(2, '0');
+    return v - v * s * Math.max(0, Math.min(k, 4 - k, 1));
   };
-  return `#${part(5)}${part(3)}${part(1)}`.toUpperCase();
+  return hexOf([part(5), part(3), part(1)]);
 }
 
 type Matrix = readonly [Triple, Triple, Triple];

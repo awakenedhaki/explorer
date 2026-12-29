@@ -15,6 +15,7 @@ import { BitmapLayer } from '@deck.gl/layers';
 import { api } from '../api/client';
 import type { ImageDisplay } from '../lib/channels';
 import type { ShownImage } from '../lib/landmarks';
+import { stainShown } from '../lib/stains';
 import {
   imageBounds,
   levelFor,
@@ -111,12 +112,12 @@ function fetchTile(
 }
 
 /** What the layers of any image have in common. */
-export function tiling(info: ShownImage) {
+export function tiling(info: ShownImage, kind = '') {
   return {
     // A layer keeps its tiles, so an image placed elsewhere needs a new one.
     id: info.run
-      ? `image-${info.source}-${info.to_sample.join()}`
-      : `image-${info.sample}-${info.source}`,
+      ? `image-${info.source}-${info.to_sample.join()}${kind}`
+      : `image-${info.sample}-${info.source}${kind}`,
     TilesetClass: tilesetFor(info),
     // Without an extent, TileLayer hides everything below zoom 0, where a
     // whole tissue section usually sits.
@@ -127,7 +128,9 @@ export function tiling(info: ShownImage) {
 
 /** The layer for an image; draw it before the points. */
 export function imageLayer(info: ShownImage, opacity: number, display?: ImageDisplay) {
-  if (info.kind === 'channels') return channelLayer(info, opacity, display);
+  // Stains need tiles without loss.
+  if (info.kind === 'channels' || (display && stainShown(info, display)))
+    return channelLayer(info, opacity, display);
   const levels = info.levels.length;
   return new TileLayer<ImageBitmap | null>({
     ...tiling(info),

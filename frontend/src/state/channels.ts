@@ -11,6 +11,7 @@ import {
   type ChannelDisplay,
   type ImageDisplay,
 } from '../lib/channels';
+import type { ImageType, StainDisplay, StainView } from '../lib/stains';
 import type { ShownImage } from '../lib/landmarks';
 import { useDataset } from './dataset';
 
@@ -19,7 +20,14 @@ type Settings = Omit<ImageDisplay, 'shared'> & {
   /** Use each sample's own automatic range. */
   perSample: boolean;
 };
-const UNCHANGED: Settings = { channels: {}, solo: null, perSample: false };
+const UNCHANGED: Settings = {
+  channels: {},
+  solo: null,
+  perSample: false,
+  type: 'h&e',
+  view: 'original',
+  stains: {},
+};
 
 interface ChannelsState {
   images: ByName<Settings>;
@@ -31,6 +39,10 @@ interface ChannelsState {
   setSolo: (image: string, channel: string | null) => void;
   setPerSample: (image: string, perSample: boolean) => void;
   setOpacity: (image: string, opacity: number) => void;
+  setType: (image: string, type: ImageType) => void;
+  setView: (image: string, view: StainView) => void;
+  /** Change some settings of one stain, or of the residual. */
+  setStain: (image: string, stain: string, change: Partial<StainDisplay>) => void;
   loadRanges: (image: string) => Promise<void>;
 }
 
@@ -61,6 +73,12 @@ export const useChannels = create<ChannelsState>((set, get) => {
     setPerSample: (image, perSample) => change(image, () => ({ perSample })),
     setOpacity: (image, opacity) =>
       set(({ opacities }) => ({ opacities: { ...opacities, [image]: opacity } })),
+    setType: (image, type) => change(image, () => ({ type })),
+    setView: (image, view) => change(image, () => ({ view })),
+    setStain: (image, stain, to) =>
+      change(image, ({ stains }) => ({
+        stains: { ...stains, [stain]: { ...stains[stain], ...to } },
+      })),
     loadRanges: async (image) => {
       if (asked.has(image)) return;
       asked.add(image);
@@ -81,10 +99,10 @@ export function displayOf(
   { images, ranges }: Pick<ChannelsState, 'images' | 'ranges'>,
   { source, run }: ShownImage,
 ): ImageDisplay {
-  const { channels, solo, perSample } = images[source] ?? UNCHANGED;
+  const { perSample, ...display } = images[source] ?? UNCHANGED;
   // An added image lies on one sample, so it shares nothing.
   const shared = perSample || run !== undefined ? null : (ranges[source]?.ranges ?? null);
-  return { channels, solo, shared };
+  return { ...display, shared };
 }
 
 /** Show or hide a channel, unless as many as can be drawn are shown. */
@@ -118,22 +136,34 @@ export function savedDisplays(): Saved {
   const { images, opacities } = useChannels.getState();
   const names = new Set([...Object.keys(images), ...Object.keys(opacities)]);
   const saved = [...names].map((name) => {
-    const { perSample, ...display } = images[name] ?? UNCHANGED;
-    return [name, { ...display, per_sample: perSample, opacity: opacities[name] ?? null }];
+    const { perSample, type, ...display } = images[name] ?? UNCHANGED;
+    const opacity = opacities[name] ?? null;
+    return [name, { ...display, image_type: type, per_sample: perSample, opacity }];
   });
   return Object.fromEntries(saved) as Saved;
 }
 
+/** Settings by name, without the nulls that stand for a default. */
+const changes = <T extends object>(saved: Record<string, T>) =>
+  Object.fromEntries(
+    Object.entries(saved).map(([name, settings]) => [
+      name,
+      Object.fromEntries(Object.entries(settings).filter(([, value]) => value !== null)),
+    ]),
+  );
+
 export function restoreDisplays(saved: Saved): void {
   const images: Record<string, Settings> = {};
   const opacities: Record<string, number> = {};
-  for (const [name, { channels, solo, per_sample, opacity }] of Object.entries(saved)) {
-    const changed = Object.entries(channels).map(([channel, settings]) => [
-      channel,
-      Object.fromEntries(Object.entries(settings).filter(([, value]) => value !== null)),
-    ]);
-    const channelsOf = Object.fromEntries(changed) as Settings['channels'];
-    images[name] = { channels: channelsOf, solo: solo ?? null, perSample: per_sample };
+  for (const [name, { opacity, ...one }] of Object.entries(saved)) {
+    images[name] = {
+      channels: changes(one.channels),
+      solo: one.solo ?? null,
+      perSample: one.per_sample,
+      type: one.image_type,
+      view: one.view,
+      stains: changes(one.stains),
+    };
     if (opacity != null) opacities[name] = opacity;
   }
   useChannels.setState({ images, opacities });
