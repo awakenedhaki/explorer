@@ -60,6 +60,8 @@ interface ImagesState {
   placing: Placing | null;
   /** The camera of the image pane. */
   camera: Camera | null;
+  /** Read the run's images and transforms again. */
+  load: () => Promise<void>;
   add: (path: string, name: string) => Promise<void>;
   cancel: () => Promise<void>;
   show: (name: string | null) => void;
@@ -90,7 +92,6 @@ export const useImages = create<ImagesState>((set, get) => {
   /** Latest-wins guard for fitting. */
   let fitSeq = 0;
 
-  /** Read the run's images and transforms again. */
   async function load(): Promise<void> {
     const run = useWorkflow.getState().run?.name;
     if (run === undefined) return;
@@ -153,6 +154,7 @@ export const useImages = create<ImagesState>((set, get) => {
     placing: null,
     camera: null,
 
+    load,
     add: async (path, name) => {
       const job = await startImage(openRun(), path, name);
       set({ job });

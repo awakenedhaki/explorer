@@ -1,8 +1,11 @@
 import { Dropdown, Slider } from '@carbon/react';
 
 import { useDataset } from '../state/dataset';
+import { useImages } from '../state/images';
+import { imageOn } from '../state/imageSwitch';
 import { useLod } from '../state/lod';
 import { useOutputLabels } from '../state/outputLabels';
+import { useSpatial, type CellStyle } from '../state/spatial';
 import { useView } from '../state/view';
 import { ChannelPanel } from './ChannelPanel';
 import { ContinuousLegend } from './ContinuousLegend';
@@ -14,11 +17,18 @@ import { SelectionPanel } from './SelectionPanel';
 const number = new Intl.NumberFormat();
 const NONE = '(none)';
 const MAIN = 'main matrix';
+const CELL_STYLES: Record<CellStyle, string> = {
+  colour: 'In their colours',
+  neutral: 'In one neutral colour',
+  hidden: 'Hidden',
+};
 
 /** Colouring, point size, opacity and the legend. */
 export function ViewControls() {
   const info = useDataset((s) => s.info);
   const labels = useOutputLabels();
+  const spatial = useSpatial();
+  const image = imageOn(spatial, useImages());
   const { colourBy, colourKind, layer, pointSize, opacity } = useView();
   const { setColourBy, setLayer, setPointSize, setOpacity } = useView();
   const columns = (info?.columns ?? []).filter((c) => c.kind !== 'unsupported').map((c) => c.name);
@@ -68,8 +78,19 @@ export function ViewControls() {
         onChange={({ value }) => setOpacity(value)}
       />
       <BudgetControl />
+      {(info?.samples.length ?? 0) > 0 && (
+        <Dropdown
+          id="cell-style"
+          titleText="Cells in the spatial view"
+          label="Choose"
+          items={Object.keys(CELL_STYLES) as CellStyle[]}
+          itemToString={(item) => (item ? CELL_STYLES[item] : '')}
+          selectedItem={spatial.cellStyle}
+          onChange={({ selectedItem }) => selectedItem && spatial.setCellStyle(selectedItem)}
+        />
+      )}
       <ImageControls id="view" />
-      <ChannelPanel id="view" />
+      <ChannelPanel id="view" image={image} />
       <SelectionPanel />
       <Legend />
       <ContinuousLegend />

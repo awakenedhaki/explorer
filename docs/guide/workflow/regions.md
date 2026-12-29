@@ -38,6 +38,10 @@ short, or lacks some of its channels, is refused too.
 2. Drag a landmark to adjust it, or use the arrow keys. **Delete** removes it.
 3. Turn on **Show it under the cells** to check the result, then choose **Save**.
 
+If the image has channels, **Channels** above it shows and sets them, apart from those of
+the image under the cells. So you can match the nuclei of one with the nuclei of the other.
+This changes only what you see, not the landmarks.
+
 - **Off by** is how far each landmark is from where the fit puts it. **Without it** is how
   far it is from where the other landmarks put it, and is the more honest number.
 - **Check pair** names a landmark that disagrees with the rest.

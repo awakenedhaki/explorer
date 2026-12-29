@@ -14,6 +14,7 @@ import pytest
 from fastapi.testclient import TestClient
 from hypothesis import given
 from hypothesis import strategies as st
+from pydantic import ValidationError
 
 from tessellum import __version__
 from tessellum.data.dataset import open_dataset
@@ -79,6 +80,26 @@ masks = st.lists(st.integers(0, N - 1), unique=True).map(
 cameras = st.none() | st.fixed_dictionaries(
     {"target": st.tuples(finite, finite, finite), "zoom": finite}
 )
+displays = st.fixed_dictionaries(
+    {
+        "channels": st.dictionaries(
+            names,
+            st.fixed_dictionaries(
+                {},
+                optional={
+                    "visible": st.booleans(),
+                    "colour": st.just("#0080FF"),
+                    "range": st.none() | st.tuples(finite, finite),
+                    "gamma": st.floats(0.1, 5),
+                },
+            ),
+            max_size=3,
+        ),
+        "solo": st.none() | names,
+        "per_sample": st.booleans(),
+        "opacity": st.none() | fraction,
+    }
+)
 sessions = st.builds(
     Session.model_validate,
     st.fixed_dictionaries(
@@ -94,6 +115,10 @@ sessions = st.builds(
                     "camera": cameras,
                     "show_image": st.booleans(),
                     "image_opacity": fraction,
+                    "image": st.none()
+                    | st.fixed_dictionaries({"name": names, "added": st.booleans()}),
+                    "images": st.dictionaries(names, displays, max_size=3),
+                    "cells": st.sampled_from(["colour", "neutral", "hidden"]),
                 }
             ),
             "colouring": st.fixed_dictionaries(
@@ -271,3 +296,22 @@ def test_scripted_session_leaves_the_source_unchanged(
     ds.close()
     assert hashlib.sha256(source.read_bytes()).hexdigest() == digest
     assert [p.name for p in tmp_path.iterdir()] == ["small.h5ad"]
+
+
+def test_a_session_from_before_the_image_settings_still_opens(session: Session) -> None:
+    # The fixture has none of them.
+    assert session.spatial.image is None
+    assert session.spatial.images == {}
+    assert session.spatial.cells == "colour"
+
+
+@pytest.mark.parametrize(
+    "channel", [{"colour": "red"}, {"gamma": 0}, {"gamma": 6}, {"range": [0, np.inf]}]
+)
+def test_channel_settings_that_cannot_be_drawn_are_refused(
+    session: Session, channel: dict[str, object]
+) -> None:
+    raw = session.model_dump()
+    raw["spatial"]["images"] = {"stains": {"channels": {"DAPI": channel}}}
+    with pytest.raises(ValidationError):
+        Session.model_validate(raw)

@@ -55,6 +55,26 @@ describe('figureSvg', () => {
     expect(height).toBe(TITLE_HEIGHT + 300 + MARGIN);
   });
 
+  it('names the image and its channels above the cells', () => {
+    const channel = 'DAPI: 0 to 9, gamma 1';
+    const image = {
+      heading: 'Image: stains',
+      entries: [{ rgb: [255, 255, 255] as const, label: channel }],
+    };
+    const both = { ...figure, image };
+    const svg = parse(figureSvg(both, null));
+    const cells = ['cluster', 'c1 (1,200)', 'c2 (3)'];
+    expect(texts(svg)).toEqual([figure.title, image.heading, channel, ...cells]);
+    const heights = [...svg.querySelectorAll('text')]
+      .slice(1)
+      .map((t) => Number(t.getAttribute('y')));
+    expect(heights).toEqual([...heights].sort((a, b) => a - b));
+    // Also when nothing colours the cells, and in a view that is too low for it.
+    const low = { ...both, heading: '', entries: [], height: 20 };
+    expect(texts(parse(figureSvg(low, null)))).toEqual([figure.title, image.heading, channel]);
+    expect(layout(low).height).toBeGreaterThan(TITLE_HEIGHT + 60);
+  });
+
   it('wraps a long legend into columns instead of cutting it', () => {
     const entries = Array.from({ length: 100 }, (_, i) => ({
       rgb: [0, 0, 0] as const,

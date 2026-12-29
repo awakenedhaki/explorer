@@ -36,6 +36,8 @@ interface TestView {
 interface TestImages {
   camera: { target: [number, number, number]; zoom: number } | null;
   transforms: { matrix: number[][] }[];
+  shown: string | null;
+  addPoint: (side: 'image' | 'sample', at: [number, number]) => void;
   setCamera: (camera: { target: [number, number, number]; zoom: number }) => void;
   placing: { pairs: { image?: [number, number]; sample?: [number, number] }[] } | null;
 }
@@ -64,6 +66,8 @@ interface TestSpatial {
   imageOpacity: number;
   setShowImage: (show: boolean) => void;
   setImageOpacity: (opacity: number) => void;
+  cellStyle: 'colour' | 'neutral' | 'hidden';
+  setCellStyle: (style: 'colour' | 'neutral' | 'hidden') => void;
 }
 
 interface TestSelection {

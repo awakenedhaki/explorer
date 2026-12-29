@@ -8,7 +8,7 @@ import { labelPoint } from '../lib/regions';
 import { categoryColour } from '../lib/palettes';
 import type { ImageDisplay } from '../lib/channels';
 import type { ShownImage } from '../lib/landmarks';
-import type { SampleInfo } from '../state/spatial';
+import type { CellStyle, SampleInfo } from '../state/spatial';
 import { imageLayer } from './imageLayer';
 
 export type ViewName = 'embedding' | 'spatial';
@@ -50,6 +50,21 @@ export function pointData(
 }
 export type PointData = ReturnType<typeof pointData>;
 
+/** Told apart from both black and white by at least 3 to 1. */
+export const NEUTRAL = [141, 141, 141] as const;
+const neutral = new WeakMap<object, PointData>();
+
+/** The same points in one colour. They keep their opacity, which shows the selection. */
+function inNeutral(data: NonNullable<PointData>): PointData {
+  const known = neutral.get(data);
+  if (known) return known; // the same object, so that it is not sent again
+  const value = data.attributes.getFillColor.value.slice();
+  for (let i = 0; i < value.length; i += 4) value.set(NEUTRAL, i);
+  const points = { ...data, attributes: { ...data.attributes, getFillColor: { value, size: 4 } } };
+  neutral.set(data, points);
+  return points;
+}
+
 /** Cells of an embedding, `radius` pixels in radius. */
 export function embeddingLayers(data: PointData, radius: number) {
   if (data === null) return [];
@@ -75,13 +90,14 @@ export function spatialLayers(
   image: ShownImage | null,
   imageOpacity: number,
   display?: ImageDisplay,
+  cells: CellStyle = 'colour',
   minPixels = 0.5,
 ) {
   const under = image ? [imageLayer(image, imageOpacity, display)] : [];
-  if (data === null || info === null) return under;
+  if (data === null || info === null || cells === 'hidden') return under;
   const points = new ScatterplotLayer({
     id: 'points',
-    data,
+    data: cells === 'neutral' ? inNeutral(data) : data,
     radiusUnits: 'common',
     getRadius: info.radius,
     radiusMinPixels: minPixels,

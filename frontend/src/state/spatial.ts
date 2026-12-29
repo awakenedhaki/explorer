@@ -8,6 +8,8 @@ import type { Camera } from './view';
 import { useView } from './view';
 
 export type SampleInfo = components['schemas']['SampleInfo'];
+/** Cells in their colours, all in one neutral colour, or not drawn. */
+export type CellStyle = 'colour' | 'neutral' | 'hidden';
 
 interface SpatialState {
   sample: string | null;
@@ -31,6 +33,7 @@ interface SpatialState {
   image: ImageInfo | null;
   showImage: boolean;
   imageOpacity: number;
+  cellStyle: CellStyle;
   /** `performance.now()` of the first frame drawn with colours. */
   firstFrameAt: number | null;
   error: string | null;
@@ -41,6 +44,7 @@ interface SpatialState {
   setImage: (name: string) => Promise<void>;
   setShowImage: (show: boolean) => void;
   setImageOpacity: (opacity: number) => void;
+  setCellStyle: (style: CellStyle) => void;
   markFrame: () => void;
   /** Show the sample and image settings a session holds. */
   restore: (state: Session['spatial']) => Promise<void>;
@@ -103,6 +107,7 @@ export const useSpatial = create<SpatialState>((set, get) => {
     image: null,
     showImage: true,
     imageOpacity: 1,
+    cellStyle: 'colour',
     firstFrameAt: null,
     error: null,
 
@@ -161,14 +166,18 @@ export const useSpatial = create<SpatialState>((set, get) => {
     },
     setShowImage: (showImage) => set({ showImage }),
     setImageOpacity: (imageOpacity) => set({ imageOpacity }),
+    setCellStyle: (cellStyle) => set({ cellStyle }),
     markFrame: () => {
       if (get().firstFrameAt === null && get().colours !== null) {
         set({ firstFrameAt: performance.now() });
       }
     },
-    restore: async ({ sample, camera, show_image, image_opacity }) => {
-      set({ showImage: show_image, imageOpacity: image_opacity });
+    restore: async ({ sample, camera, show_image, image_opacity, image, cells }) => {
+      // Off until the right image is chosen, so that no other is fetched.
+      set({ showImage: false, imageOpacity: image_opacity, cellStyle: cells });
       if (sample !== null) await get().setSample(sample, camera);
+      if (image && !image.added) await get().setImage(image.name);
+      set({ showImage: show_image });
     },
   };
 });

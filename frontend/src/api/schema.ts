@@ -1131,6 +1131,23 @@ export interface components {
             histogram: number[];
         };
         /**
+         * ChannelDisplay
+         * @description How a channel is drawn. A null is the default, such as the automatic range.
+         */
+        ChannelDisplay: {
+            /** Visible */
+            visible?: boolean | null;
+            /** Colour */
+            colour?: string | null;
+            /** Range */
+            range?: [
+                number,
+                number
+            ] | null;
+            /** Gamma */
+            gamma?: number | null;
+        };
+        /**
          * ColouringState
          * @description What colours the cells, and how.
          *
@@ -1517,6 +1534,31 @@ export interface components {
             version: string;
         };
         /**
+         * ImageDisplay
+         * @description How an image is drawn, in every sample that has it.
+         *
+         *     ``channels`` has the channels whose settings were changed. ``solo`` is the
+         *     only one shown, if any. A null ``opacity`` is that of the spatial view.
+         */
+        ImageDisplay: {
+            /**
+             * Channels
+             * @default {}
+             */
+            channels: {
+                [key: string]: components["schemas"]["ChannelDisplay"];
+            };
+            /** Solo */
+            solo?: string | null;
+            /**
+             * Per Sample
+             * @default false
+             */
+            per_sample: boolean;
+            /** Opacity */
+            opacity?: number | null;
+        };
+        /**
          * ImageInfo
          * @description A sample's image pyramid, finest level first.
          *
@@ -1552,6 +1594,16 @@ export interface components {
             ][] | null;
             /** Cutoffs */
             cutoffs: number[] | null;
+        };
+        /**
+         * ImageKey
+         * @description An image of the dataset, or one that was added to the run.
+         */
+        ImageKey: {
+            /** Name */
+            name: string;
+            /** Added */
+            added: boolean;
         };
         /**
          * ImageLevelInfo
@@ -2017,6 +2069,9 @@ export interface components {
         /**
          * SpatialState
          * @description The spatial view.
+         *
+         *     ``image`` is the one that is on; null for the sample's first, or for none
+         *     if ``show_image`` is false. ``images`` has the settings by image name.
          */
         SpatialState: {
             /** Sample */
@@ -2026,6 +2081,20 @@ export interface components {
             show_image: boolean;
             /** Image Opacity */
             image_opacity: number;
+            image?: components["schemas"]["ImageKey"] | null;
+            /**
+             * Images
+             * @default {}
+             */
+            images: {
+                [key: string]: components["schemas"]["ImageDisplay"];
+            };
+            /**
+             * Cells
+             * @default colour
+             * @enum {string}
+             */
+            cells: "colour" | "neutral" | "hidden";
         };
         /**
          * StartStep

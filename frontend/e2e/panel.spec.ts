@@ -36,7 +36,7 @@ test.beforeAll(async () => {
   );
   const file = path.join(folder, 'grey.h5ad');
   execFileSync('uv', ['run', 'python', script, SPOTS, file]);
-  [stains, grey] = await Promise.all([serve(store, 8841, folder), serve(file, 8842, folder)]);
+  [stains, grey] = await Promise.all([serve(store, 8861, folder), serve(file, 8862, folder)]);
 });
 test.afterAll(() => {
   stains?.stop();
@@ -231,4 +231,55 @@ test('an added image that is not placed is listed, and says why it is off', asyn
   await expect(
     page.locator('.view-controls').getByText('Not placed on this sample.'),
   ).toBeVisible();
+
+  // While it is placed, it has its own channels, apart from the image under the cells.
+  await page.getByRole('tab', { name: 'Workflow' }).click();
+  await page.getByRole('button', { name: 'Place by landmarks' }).click();
+  await page.waitForFunction(() => window.__tessellum!.images().camera != null);
+  await page.evaluate(() => {
+    const { addPoint } = window.__tessellum!.images();
+    const pairs = [
+      [10, 10, 60, 0],
+      [600, 20, 1240, 10],
+      [300, 500, 660, 1050],
+    ];
+    for (const [a, b, c, d] of pairs) {
+      addPoint('image', [a!, b!]);
+      addPoint('sample', [c!, d!]);
+    }
+  });
+  const under = await page.evaluate(() => window.__tessellum!.spatial().image!.source);
+  const table = page.locator('.landmark-table');
+  await expect(page.getByTestId('landmark-rms')).toContainText(/[1-9]/);
+  const residuals = await table.innerText();
+  const pane = page.locator('[data-pane=image]');
+  const canvas = page.getByTestId('image-canvas');
+  await settle(page);
+  const drawn = async () => (await canvas.screenshot()).toString('base64');
+  const before = await drawn();
+  const toggle = pane.getByRole('button', { name: 'Channels' });
+  await toggle.focus();
+  await page.keyboard.press('Enter');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await pane.getByRole('checkbox', { name: 'DAPI' }).focus();
+  await page.keyboard.press('Space');
+  const visible = (image: string) =>
+    page.evaluate((of) => window.__tessellum!.channels().images[of]?.channels.DAPI?.visible, image);
+  expect(await visible('slide')).toBe(false);
+  expect(await visible(under)).toBeUndefined();
+  const { violations } = await new AxeBuilder({ page }).include('[data-pane=image]').analyze();
+  expect(violations.map((v) => v.id)).toEqual([]);
+  await toggle.click();
+  await settle(page);
+  expect(await drawn()).not.toBe(before);
+
+  // The number keys act on the pane with the focus.
+  await canvas.focus();
+  await page.keyboard.press('1');
+  expect(await visible('slide')).toBe(true);
+  await page.getByTestId('spatial-canvas').focus();
+  await page.keyboard.press('1');
+  expect(await visible(under)).toBe(false);
+  expect(await visible('slide')).toBe(true);
+  expect(await table.innerText()).toBe(residuals);
 });

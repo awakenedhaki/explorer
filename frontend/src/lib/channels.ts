@@ -1,4 +1,5 @@
 /** How the channels of an image are drawn: the user's settings, and their defaults. */
+import type { LegendEntry } from './figure';
 import type { ImageInfo } from './imageTiles';
 
 /** More channels than this are not drawn at once. */
@@ -100,3 +101,20 @@ export function purposes(names: readonly string[]): (string | null)[] {
 
 /** Whether a channel's name lists several markers. */
 export const isMixed = (name: string) => markers(name).filter((s) => s !== '').length > 1;
+
+/** As many digits as the panel shows. */
+const digits = new Intl.NumberFormat(undefined, { maximumSignificantDigits: 6 });
+
+/** Each channel that is drawn, with its colour and settings, for a figure. */
+export function channelLegend(info: ImageInfo, display = DEFAULT_DISPLAY): LegendEntry[] {
+  if (info.kind !== 'channels') return [];
+  const labels = purposes(info.channels.map(({ name }) => name));
+  return channelStyles(info, display).map(({ channel, colour }) => {
+    const { range, gamma } = settingsOf(info, channel, display);
+    const name = info.channels[channel]?.name ?? '';
+    const label = labels[channel] ? `${labels[channel]} (${name})` : name;
+    const [r, g, b] = colour.map((part) => Math.round(255 * part)) as [number, number, number];
+    const [low, high] = range.map((value) => digits.format(value));
+    return { rgb: [r, g, b], label: `${label}: ${low} to ${high}, gamma ${digits.format(gamma)}` };
+  });
+}

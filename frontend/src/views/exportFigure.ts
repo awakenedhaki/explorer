@@ -1,6 +1,7 @@
 /** Export what a view shows as a PNG or SVG figure. */
 import { Deck } from '@deck.gl/core';
 
+import { channelLegend } from '../lib/channels';
 import { cssColour } from '../lib/colourmaps';
 import { formatValue, tallies, zeroColour } from '../lib/continuous';
 import { downloadBlob, fileName } from '../lib/download';
@@ -20,10 +21,11 @@ import { imageOn, opacityOf } from '../state/imageSwitch';
 import { displayOf, useChannels } from '../state/channels';
 import { useDataset } from '../state/dataset';
 import { shownOutlines } from '../state/regions';
-import { useSpatial } from '../state/spatial';
+import { useSpatial, type CellStyle } from '../state/spatial';
 import { useView, type Camera } from '../state/view';
 import {
   embeddingLayers,
+  NEUTRAL,
   pointData,
   regionLayers,
   spatialLayers,
@@ -98,16 +100,33 @@ function legend(cells: Int32Array | null): {
   };
 }
 
+/** What the legend says of the cells of the sample, when not of their colours. */
+function plainLegend(style: CellStyle): ReturnType<typeof legend> {
+  const { visible, positions } = useSpatial.getState();
+  const n = visible ? visible.filter((v) => v > 0).length : (positions?.length ?? 0) / 2;
+  const label = `cells, in one colour (${number.format(n)})`;
+  return style === 'neutral'
+    ? { heading: 'Cells', entries: [{ rgb: NEUTRAL, label }], colourBar: null }
+    : { heading: 'Cells are hidden', entries: [], colourBar: null };
+}
+
 function describe(view: ViewName, { width, height }: Size): Figure {
   const name = useDataset.getState().info?.name ?? '';
   const { embedding, dark } = useView.getState();
-  const { sample, camera, info, indices } = useSpatial.getState();
+  const { sample, camera, info, indices, cellStyle } = useSpatial.getState();
   const spatial = view === 'spatial';
+  const image = spatial ? imageOn() : null;
   return {
     title: `${name}: ${spatial ? `sample ${sample}` : embedding}`,
     width,
     height,
-    ...legend(spatial ? indices : null),
+    ...(spatial && cellStyle !== 'colour'
+      ? plainLegend(cellStyle)
+      : legend(spatial ? indices : null)),
+    image: image && {
+      heading: `Image: ${image.source}`,
+      entries: channelLegend(image, displayOf(useChannels.getState(), image)),
+    },
     scaleBar:
       spatial && camera && info ? scaleBar(camera.zoom, info.microns_per_unit ?? null) : null,
     dark,
@@ -129,7 +148,7 @@ function scene(view: ViewName, scale: number): { camera: Camera | null; layers: 
   return {
     camera,
     layers: [
-      ...spatialLayers(data, info, image, opacityOf(image), display, 0.5 * scale),
+      ...spatialLayers(data, info, image, opacityOf(image), display, rest.cellStyle, 0.5 * scale),
       ...regionLayers(shownOutlines(rest.sample), dark, scale),
     ],
   };

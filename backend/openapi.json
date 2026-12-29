@@ -3020,6 +3020,71 @@
         "title": "Channel",
         "description": "One channel, described from the coarsest level, in the source's values.\n\nAttributes:\n    name: Its name in the source, or ``Channel 1`` and so on.\n    limits: Lowest and highest value.\n    auto: The range to show it at first: the 0.5th and 99.5th percentiles\n        of the pixels above the lowest value, which is that of empty ones.\n        The limits when those are equal, as with only two values.\n    histogram: Pixels in each of 256 equal bins between the limits."
       },
+      "ChannelDisplay": {
+        "properties": {
+          "visible": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Visible"
+          },
+          "colour": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^#[0-9A-Fa-f]{6}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Colour"
+          },
+          "range": {
+            "anyOf": [
+              {
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "type": "array",
+                "maxItems": 2,
+                "minItems": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Range"
+          },
+          "gamma": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 5.0,
+                "minimum": 0.1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gamma"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ChannelDisplay",
+        "description": "How a channel is drawn. A null is the default, such as the automatic range."
+      },
       "ColouringState": {
         "properties": {
           "kind": {
@@ -4009,6 +4074,51 @@
         "title": "Health",
         "description": "Liveness."
       },
+      "ImageDisplay": {
+        "properties": {
+          "channels": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ChannelDisplay"
+            },
+            "type": "object",
+            "title": "Channels",
+            "default": {}
+          },
+          "solo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Solo"
+          },
+          "per_sample": {
+            "type": "boolean",
+            "title": "Per Sample",
+            "default": false
+          },
+          "opacity": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opacity"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ImageDisplay",
+        "description": "How an image is drawn, in every sample that has it.\n\n``channels`` has the channels whose settings were changed. ``solo`` is the\nonly one shown, if any. A null ``opacity`` is that of the spatial view."
+      },
       "ImageInfo": {
         "properties": {
           "sample": {
@@ -4108,6 +4218,26 @@
         ],
         "title": "ImageInfo",
         "description": "A sample's image pyramid, finest level first.\n\n``to_sample`` is the 3 x 3 affine from level-0 pixel edges (pixel\n``(col, row)`` spans ``[col, col + 1) x [row, row + 1)``) to the sample's\ncoordinates. Pixels are kept as in the source, or in 16 bits with\n``scaling``, the scale and offset of each channel back to the source's\nvalues. ``cutoffs`` is None, except for an image that version 0.2.0 or\nearlier reduced to 8 bits: the values it mapped to 0 and 255."
+      },
+      "ImageKey": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "added": {
+            "type": "boolean",
+            "title": "Added"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "added"
+        ],
+        "title": "ImageKey",
+        "description": "An image of the dataset, or one that was added to the run."
       },
       "ImageLevelInfo": {
         "properties": {
@@ -5179,6 +5309,34 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Image Opacity"
+          },
+          "image": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ImageKey"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "images": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ImageDisplay"
+            },
+            "type": "object",
+            "title": "Images",
+            "default": {}
+          },
+          "cells": {
+            "type": "string",
+            "enum": [
+              "colour",
+              "neutral",
+              "hidden"
+            ],
+            "title": "Cells",
+            "default": "colour"
           }
         },
         "additionalProperties": false,
@@ -5190,7 +5348,7 @@
           "image_opacity"
         ],
         "title": "SpatialState",
-        "description": "The spatial view."
+        "description": "The spatial view.\n\n``image`` is the one that is on; null for the sample's first, or for none\nif ``show_image`` is false. ``images`` has the settings by image name."
       },
       "StartStep": {
         "properties": {

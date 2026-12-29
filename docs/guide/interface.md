@@ -52,6 +52,11 @@ placed on the sample first.
 Click the spatial view, or go to it with Tab, and press `I` to go back and forth between
 two images.
 
+**Cells in the spatial view** shows the cells in their colours, all in one neutral colour,
+or not at all, to see the tissue under them. The embedding keeps its colours. In the
+neutral colour, cells that are not selected are still fainter. Hidden cells still count in
+summaries, and drawing a selection still selects them.
+
 ### Channels
 
 An image with several stains lists its channels below the switches. For each one:
