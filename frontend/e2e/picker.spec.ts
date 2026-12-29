@@ -57,7 +57,8 @@ test('a dataset is chosen, prepared and opened below a path', async ({ page }) =
   await page.getByRole('tab', { name: 'Project' }).click();
   await page.getByLabel('New analysis').fill(`run-${Date.now()}`);
   await page.getByRole('button', { name: 'Create' }).click();
-  await expect(page.getByLabel('Memory for each step (GB)')).toHaveValue('2.5');
+  await page.getByRole('button', { name: /^Quality control/ }).click();
+  await expect(page.getByTestId('advanced-values')).toContainText('Memory: 2.5 GB');
 
   await command(page, 'File', 'Change dataset');
   await expect(page.getByRole('heading', { name: 'Choose a dataset' })).toBeVisible();

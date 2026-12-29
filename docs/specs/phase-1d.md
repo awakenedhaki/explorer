@@ -237,6 +237,19 @@ Branch `p1d/02-step-frame`. Depends on P1D-01. Covers WB-F2.
 
 **Done when.** Each of the six states has a test and a screenshot in light and dark.
 
+**As built.**
+
+- The centre shows the open step, except while the Cell sets tab is open: then it shows the summaries of the selection, as it does when no step is open. The right dock has two tabs, **Step** and **View**. Opening a step brings **Step** to the front, and gives **Both** if only the map was shown.
+- The button is at the top of the dock and stays there while the settings scroll. Progress and the reason of a failure are under it. So are errors of what is done in that tab.
+- A button also runs a step that has no results, whose results are out of date or which failed, and one that reads a step it runs. If nothing changed, it runs all that have results again.
+- In UMAP, and in Markers and labels, a step without results runs only if its settings were changed: labels need input, and two UMAPs with the same settings are the same. Such a row is done when one of its steps is.
+- `StepState.changed_inputs` names the steps, or the placement of an image, that were made again since. `layout.step` keeps the name of a step, and its row is found from that.
+- The queue of a two-step row is in the window. If the page is loaded again while the first runs, the second does not start.
+- The button is disabled for the steps in `depends_on`. A step that is needed only because one of its columns was chosen is reported by the backend when the run starts.
+- A step without a row, such as the test step, is in a group **Other**.
+- Explanations of settings stay readable while a step runs, though the settings cannot be changed then.
+- The report and the script name the steps as before, such as *Feature selection* for Variable genes.
+
 ### P1D-03 Checks and reviews
 
 Branch `p1d/03-checks`. Depends on P1D-02. Covers WB-F3.

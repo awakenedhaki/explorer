@@ -10,6 +10,7 @@ import { expect, type Page } from '@playwright/test';
 import { TOKEN } from '../playwright.config';
 import { test } from './policy';
 import { serve, type Server } from './serve';
+import { openTab } from './window';
 
 let folder: string;
 let server: Server;
@@ -67,6 +68,7 @@ test('a session keeps which image is on, and the settings of each', async ({ pag
   await expect(page.getByText('Placed on this sample by a.csv.')).toBeVisible();
 
   // Settings for two images; the added one is on.
+  await openTab(page, 'View');
   await image('decimals').focus();
   await page.keyboard.press('Space');
   await page.getByRole('button', { name: 'Solo Boundary' }).click();

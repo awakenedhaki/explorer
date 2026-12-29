@@ -7,6 +7,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { TOKEN } from '../playwright.config';
 import { serve, type Server } from './serve';
 import { expect, test, type Page } from './test';
+import { checkStep } from './window';
 
 // Each test continues the run of those before it, so a retry repeats them all.
 // The limits are long because numba compiles at the first use of a step.
@@ -29,22 +30,6 @@ const choose = async (page: Page, id: string, option: string) => {
   await expect(page.locator(id)).not.toHaveClass(/disabled/);
   await page.locator(id).click();
   await page.getByRole('option', { name: option, exact: true }).click();
-};
-
-/** The panel with one open, finished step is accessible and fits its width. */
-const checkPanel = async (page: Page) => {
-  await page.mouse.move(0, 0);
-  // Its colour fades in as it is enabled; contrast is measured after that.
-  await expect(page.getByRole('button', { name: 'Run again' })).toHaveCSS(
-    'background-color',
-    'rgb(15, 98, 254)',
-  );
-  const { violations } = await new AxeBuilder({ page }).include('.side-panel.left').analyze();
-  expect(violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
-  const overflow = await page
-    .locator('.side-panel.left')
-    .evaluate((panel) => panel.scrollWidth - panel.clientWidth);
-  expect(overflow).toBe(0);
 };
 
 test('cells are checked per sample, reported, and can be restored', async ({ page }) => {
@@ -83,7 +68,7 @@ test('cells are checked per sample, reported, and can be restored', async ({ pag
     /About .* counts, .* genes: \d+ cells/,
   );
 
-  await checkPanel(page);
+  await checkStep(page);
   await page.getByTestId('density-plot').scrollIntoViewIfNeeded();
   // Only the panel scrolls, never the page under it.
   expect(await page.evaluate(() => document.scrollingElement?.scrollTop)).toBe(0);
@@ -123,9 +108,8 @@ test('passing cells are normalised, and variable genes selected', async ({ page 
   await expect(sizes.getByTestId('gene-scatter')).toBeVisible();
   await sizes.getByTestId('gene-scatter').scrollIntoViewIfNeeded();
   await page.screenshot({ path: 'test-results/normalise.png' });
-  await normalise.click();
 
-  await page.getByRole('button', { name: /^Feature selection/ }).click();
+  await page.getByRole('button', { name: /^Variable genes/ }).click();
   await page.getByLabel('Genes to select').fill('200');
   await choose(page, '#step-features-batch_key', 'sample');
   await page.getByRole('button', { name: 'Run', exact: true }).click();
@@ -135,7 +119,7 @@ test('passing cells are normalised, and variable genes selected', async ({ page 
   await genes.getByText('Top 20 genes').click();
   await expect(genes.getByRole('row')).toHaveCount(21);
 
-  await checkPanel(page);
+  await checkStep(page);
   await genes.scrollIntoViewIfNeeded();
   await page.screenshot({ path: 'test-results/features.png' });
 
@@ -143,7 +127,7 @@ test('passing cells are normalised, and variable genes selected', async ({ page 
   await normalise.click();
   await page.getByLabel('Counts per cell').fill('10000');
   await page.getByRole('button', { name: 'Run again' }).first().click();
-  await expect(page.getByRole('button', { name: /^Feature selection/ })).toContainText('stale', {
+  await expect(page.getByRole('button', { name: /^Variable genes/ })).toContainText('out of date', {
     timeout: 120_000,
   });
 });
@@ -154,13 +138,12 @@ test('components are computed, explained and shown', async ({ page }) => {
   await page.getByRole('tab', { name: 'Project' }).click();
   await choose(page, '#run-picker', 'first');
   await page.getByRole('tab', { name: 'Workflow' }).click();
-  // Normalisation was changed above, so the selection is stale.
-  const features = page.getByRole('button', { name: /^Feature selection/ });
-  if ((await features.textContent())?.includes('stale')) {
+  // Normalisation was changed above, so the selection is out of date.
+  const features = page.getByRole('button', { name: /^Variable genes/ });
+  if ((await features.textContent())?.includes('out of date')) {
     await features.click();
     await page.getByRole('button', { name: 'Run again' }).click();
     await expect(features).toContainText('done', { timeout: 120_000 });
-    await features.click();
   }
 
   await page.getByRole('button', { name: /^Principal components/ }).click();
@@ -175,7 +158,7 @@ test('components are computed, explained and shown', async ({ page }) => {
   await expect(report.locator('.loadings .gene').first()).not.toHaveText(first ?? '');
   await expect(report.locator('.correlations tbody tr')).toHaveCount(20);
 
-  await checkPanel(page);
+  await checkStep(page);
   await page.locator('#embedding-picker').click();
   await page.getByRole('option', { name: /pca/ }).last().click();
   await report.scrollIntoViewIfNeeded();
@@ -190,7 +173,7 @@ test('neighbours are linked, and two UMAPs compared', async ({ page }) => {
   await choose(page, '#run-picker', 'first');
   await page.getByRole('tab', { name: 'Workflow' }).click();
 
-  const graph = page.getByRole('button', { name: /^Neighbour graph/ });
+  const graph = page.getByRole('button', { name: /^Graph and clusters/ });
   await graph.click();
   await page.getByLabel('Components to use').fill('10');
   await choose(page, '#step-neighbours-metric', 'cosine');
@@ -200,18 +183,19 @@ test('neighbours are linked, and two UMAPs compared', async ({ page }) => {
   });
   await expect(page.getByTestId('neighbours-report')).toContainText('compared by cosine distance');
   await page.screenshot({ path: 'test-results/neighbours.png' });
-  await graph.click();
 
-  const first = page.getByRole('button', { name: /^UMAP A/ });
+  const first = page.getByRole('button', { name: /^UMAP/ });
   await first.click();
   await page.getByRole('button', { name: 'Run', exact: true }).click();
-  await expect(page.getByTestId('umap-report')).toContainText('Run both', { timeout: 400_000 });
-  await expect(page.locator('.workflow-step:visible')).toContainText('are not meaningful');
+  await expect(page.getByTestId('umap-report')).toContainText('To compare two settings', {
+    timeout: 400_000,
+  });
+  await expect(page.locator('.step-plots')).toContainText('are not meaningful');
   await expect(page.getByTestId('umap-report')).toContainText('compared by cosine distance');
-  await first.click();
 
-  await page.getByRole('button', { name: /^UMAP B/ }).click();
   await page.locator('#step-umap_b-min_dist').fill('0.1');
+  // Only B, whose settings were given.
+  await expect(page.getByText('Runs UMAP B.')).toBeVisible();
   await page.getByRole('button', { name: 'Run', exact: true }).click();
   await page.getByRole('button', { name: 'Compare A and B' }).click({ timeout: 400_000 });
   const window = page.getByTestId('compare-umaps');
@@ -235,15 +219,19 @@ test('cells are clustered, and the clusters examined', async ({ page }) => {
   await page.getByRole('tab', { name: 'Project' }).click();
   await choose(page, '#run-picker', 'first');
   await page.getByRole('tab', { name: 'Workflow' }).click();
-  await page.getByRole('button', { name: /^Clustering/ }).click();
+  await page.getByRole('button', { name: /^Graph and clusters/ }).click();
   await choose(page, '#step-clustering-sample_column', 'sample');
-  await page.getByRole('button', { name: 'Run', exact: true }).click();
+  await expect(page.getByText('Runs Clustering.')).toBeVisible();
+  await page.getByRole('button', { name: 'Run again' }).click();
   const report = page.getByTestId('clustering-report');
+  const clusters = page.getByRole('button', { name: /^Graph and clusters/ });
+  await expect(clusters).toContainText('running');
+  await expect(clusters).toContainText('done', { timeout: 400_000 });
   await expect(report).toContainText('Least separated clusters', { timeout: 400_000 });
   await expect(report.getByRole('table').first().getByRole('row')).toHaveCount(6);
   await expect(page.locator('#clustering-chosen')).toContainText('leiden_r1');
   await report.getByRole('button', { name: 'Colour cells' }).click();
-  await checkPanel(page);
+  await checkStep(page);
   await report.scrollIntoViewIfNeeded();
   await page.screenshot({ path: 'test-results/clustering.png' });
 
@@ -266,7 +254,7 @@ test('markers rank the genes of each cluster by effect size', async ({ page }) =
   await page.getByRole('tab', { name: 'Project' }).click();
   await choose(page, '#run-picker', 'first');
   await page.getByRole('tab', { name: 'Workflow' }).click();
-  await page.getByRole('button', { name: /^Cluster markers/ }).click();
+  await page.getByRole('button', { name: /^Markers and labels/ }).click();
   await choose(page, '#step-markers-group_column', 'leiden_r0.5');
   await page.getByRole('button', { name: 'Run', exact: true }).click();
   const report = page.getByTestId('markers-report');
@@ -278,7 +266,7 @@ test('markers rank the genes of each cluster by effect size', async ({ page }) =
   const gene = report.locator('tbody button').first();
   const name = await gene.innerText();
   await gene.click();
-  await checkPanel(page);
+  await checkStep(page);
   await report.scrollIntoViewIfNeeded();
   await page.screenshot({ path: 'test-results/markers.png' });
 
@@ -297,6 +285,7 @@ test('markers rank the genes of each cluster by effect size', async ({ page }) =
   expect(violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
   await page.screenshot({ path: 'test-results/marker-plots.png' });
   await window.getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('tab', { name: 'View' }).click();
   await expect(page.locator('#right-panel').getByText(name).first()).toBeVisible();
 });
 
@@ -307,7 +296,7 @@ test('clusters are given labels, and each change is kept', async ({ page }) => {
   await page.getByRole('tab', { name: 'Project' }).click();
   await choose(page, '#run-picker', 'first');
   await page.getByRole('tab', { name: 'Workflow' }).click();
-  await page.getByRole('button', { name: /^Cell labels/ }).click();
+  await page.getByRole('button', { name: /^Markers and labels/ }).click();
   await choose(page, '#step-labels_manual-groups-column', 'leiden_r0.5');
   await page.getByRole('button', { name: 'Edit labels' }).click();
   const window = page.getByTestId('edit-labels');
@@ -339,7 +328,7 @@ test('clusters are given labels, and each change is kept', async ({ page }) => {
   await window.getByRole('button', { name: 'Close' }).click();
   await page.getByRole('button', { name: 'Run again' }).click();
   await expect(report.getByRole('row', { name: /^Astrocytes/ })).toBeVisible();
-  await checkPanel(page);
+  await checkStep(page);
   await page.screenshot({ path: 'test-results/labels.png' });
   await report.getByRole('button', { name: 'Show 4 changes' }).click();
   const history = page.getByTestId('label-history');
@@ -354,13 +343,13 @@ test('conditions are compared by sample, with what to doubt', async ({ page }) =
   await page.getByRole('tab', { name: 'Project' }).click();
   await choose(page, '#run-picker', 'first');
   await page.getByRole('tab', { name: 'Workflow' }).click();
-  await page.getByRole('button', { name: /^Differential expression/ }).click();
+  await page.getByRole('button', { name: /^Compare conditions/ }).click();
   await choose(page, '#step-de-group_column', 'cluster');
   await choose(page, '#step-de-sample_column', 'sample');
   await choose(page, '#step-de-condition_column', 'condition');
   await choose(page, '#step-de-reference', 'control');
   await choose(page, '#step-de-test', 'treated');
-  const groups = page.locator('.workflow-step:visible').getByLabel('Add to group to test');
+  const groups = page.locator('.step-body').getByLabel('Add to group to test');
   for (const [i, name] of ['c2', 'c0'].entries()) {
     await groups.click();
     await choose(page, `#step-de-groups-${i}`, name);
@@ -372,13 +361,13 @@ test('conditions are compared by sample, with what to doubt', async ({ page }) =
   await expect(report.getByTestId('p-values')).toBeVisible();
   await expect(report.getByRole('row')).toHaveCount(21);
   await report.locator('tbody button').first().click();
-  await checkPanel(page);
+  await checkStep(page);
   // A long name wraps instead of pushing the numbers out.
   await report
     .locator('tbody button')
     .first()
     .evaluate((button) => (button.firstChild!.textContent = 'ENSG00000198804.2_MT-CO1'));
-  await checkPanel(page);
+  await checkStep(page);
   await report.scrollIntoViewIfNeeded();
   await page.screenshot({ path: 'test-results/de.png' });
 

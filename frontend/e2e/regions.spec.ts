@@ -2,11 +2,10 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import AxeBuilder from '@axe-core/playwright';
-
 import { TOKEN } from '../playwright.config';
 import { serve, type Server } from './serve';
 import { expect, test, type Page } from './test';
+import { checkStep } from './window';
 
 const FIXTURES = '../benchmarks/fixtures';
 let folder: string;
@@ -38,18 +37,6 @@ const start = async (page: Page, run: string) => {
   await page.getByRole('button', { name: /^Regions/ }).click();
 };
 
-const accessible = async (page: Page) => {
-  await page.mouse.move(0, 0);
-  await expect(page.getByRole('button', { name: 'Run again' })).toHaveCSS(
-    'background-color',
-    'rgb(15, 98, 254)',
-  );
-  const { violations } = await new AxeBuilder({ page }).include('.side-panel.left').analyze();
-  expect(violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
-  const panel = page.locator('.side-panel.left');
-  expect(await panel.evaluate((p) => p.scrollWidth - p.clientWidth)).toBe(0);
-};
-
 test('a tissue microarray gets its cores and their metadata', async ({ page }) => {
   await start(page, 'cores');
   await page.getByRole('button', { name: 'Add to region files' }).click();
@@ -59,7 +46,7 @@ test('a tissue microarray gets its cores and their metadata', async ({ page }) =
     mimeType: 'application/json',
     buffer: Buffer.from('[]'),
   });
-  await expect(page.locator('#left-panel')).toContainText('Export as FeatureCollection');
+  await expect(page.locator('.step-head')).toContainText('Export as FeatureCollection');
   await files.first().setInputFiles(`${FIXTURES}/tma_cores.geojson`);
   await expect(page.locator('#step-regions-files-0-file')).toContainText('tma_cores.geojson');
   await choose(page, 'files-0-id_property', 'name');
@@ -74,7 +61,7 @@ test('a tissue microarray gets its cores and their metadata', async ({ page }) =
   await expect(report).toContainText('has a row for 12 of 12 regions');
   await expect(report.getByRole('row', { name: 's1 3,000 0 0' })).toBeVisible();
   await expect(report.getByRole('row', { name: 'C4 250' })).toBeVisible();
-  await accessible(page);
+  await checkStep(page);
 
   await report.getByRole('button', { name: 'Colour cells' }).click();
   await expect
@@ -130,7 +117,7 @@ test('a drawn region is exported, and imported unchanged', async ({ page }, info
     [2300, 400],
     [2300, 800],
   ]);
-  await expect(page.locator('#left-panel')).toContainText('inside one region');
+  await expect(page.locator('.step-body')).toContainText('inside one region');
   await choose(page, 'drawn-tool', 'Move the view');
   await name.fill('tumour');
 
@@ -158,7 +145,7 @@ test('a drawn region is exported, and imported unchanged', async ({ page }, info
   const cells = report.getByRole('row', { name: /^tumour/ });
   const count = await cells.innerText();
   await page.screenshot({ path: 'test-results/regions-drawn.png' });
-  await accessible(page);
+  await checkStep(page);
 
   // The file gives the same outlines, and so the same cells.
   const outlines = () =>

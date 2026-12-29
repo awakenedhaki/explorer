@@ -178,14 +178,11 @@ test('the report has every diagnostic, flag and note, and needs nothing else', a
 test('each diagnostic has its note in the panel', async ({ page }) => {
   await open(page);
   await page.getByRole('button', { name: /^Quality control/ }).click();
-  const step = page
-    .locator('.cds--accordion__item')
-    .filter({ has: page.getByRole('button', { name: /^Quality control/ }) });
-  const note = step.getByTestId('reading-note');
+  const note = page.locator('.step-settings').getByTestId('reading-note');
   await expect(note.getByText('What it cannot tell')).toBeHidden();
   await note.getByText('How to read this').press('Enter');
   await expect(note.getByText('What it cannot tell')).toBeVisible();
-  const { violations } = await new AxeBuilder({ page }).include('.workflow-panel').analyze();
+  const { violations } = await new AxeBuilder({ page }).include('#right-panel').analyze();
   expect(violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
   if (process.env.SHOTS) {
     await page.getByRole('menuitem', { name: 'File' }).click();

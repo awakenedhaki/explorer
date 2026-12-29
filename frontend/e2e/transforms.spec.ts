@@ -7,6 +7,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { TOKEN } from '../playwright.config';
 import { serve, type Server } from './serve';
 import { expect, test, type Page } from './test';
+import { checkFits } from './window';
 
 type XY = [number, number];
 type Collection = {
@@ -137,7 +138,7 @@ const accessible = async (page: Page, part: string) => {
 /** Assign cells to the cores outlined on the slide; all should be found. */
 const useOutlines = async (page: Page) => {
   await page.getByRole('button', { name: 'Add to region files' }).click();
-  const files = page.locator('.workflow-panel input[accept=".geojson,.json"]');
+  const files = page.locator('#right-panel input[accept=".geojson,.json"]');
   await files.first().setInputFiles(outlined());
   await expect(page.locator('#step-regions-files-0-file')).toContainText('cores.geojson');
   for (const [id, option] of [
@@ -230,12 +231,12 @@ test('a slide is placed by landmarks, and regions drawn on it are used', async (
   await expect(page.locator('[data-pane=embedding]')).toBeVisible();
   await useOutlines(page);
 
-  // Another placement makes the step stale.
+  // Another placement puts the step out of date.
   await page.getByRole('button', { name: 'Adjust landmarks' }).click();
   await expect(panel.getByRole('row')).toHaveCount(6);
   await panel.getByRole('button', { name: 'Delete pair 5' }).click();
   await panel.getByRole('button', { name: 'Save' }).click();
-  await expect(page.locator('#left-panel')).toContainText('results are out of date');
+  await expect(page.getByTestId('out-of-date')).toContainText('the placement of image');
 });
 
 test('a slide is placed by a matrix, inverted if need be', async ({ page }) => {
@@ -249,7 +250,7 @@ test('a slide is placed by a matrix, inverted if need be', async ({ page }) => {
   ];
   const file = page.locator('.run-images input[type=file]').first();
   await file.setInputFiles({ name: 'a.csv', mimeType: 'text/csv', buffer: Buffer.from('1,2\n') });
-  await expect(page.locator('#left-panel')).toContainText('2 or 3 rows of 3 numbers');
+  await expect(page.locator('.step-head')).toContainText('2 or 3 rows of 3 numbers');
   await file.setInputFiles({
     name: 'he_imagealignment.csv',
     mimeType: 'text/csv',
@@ -266,9 +267,8 @@ test('a slide is placed by a matrix, inverted if need be', async ({ page }) => {
   (await matrix()).forEach((value, i) => expect(value).toBeCloseTo(TRUTH.flat()[i]!, 6));
   await page.waitForTimeout(800);
   await page.screenshot({ path: 'test-results/matrix.png' });
-  await accessible(page, '.side-panel.left');
-  const panel = page.locator('.side-panel.left');
-  expect(await panel.evaluate((p) => p.scrollWidth - p.clientWidth)).toBe(0);
+  await accessible(page, '#right-panel');
+  await checkFits(page);
   await useOutlines(page);
 });
 
@@ -279,7 +279,7 @@ test('landmarks are exported from one run, and repeat the placement in another',
   const panel = page.getByTestId('landmark-panel');
   const exported = page.getByRole('group', { name: 'Export landmarks' });
   const input = panel.locator('input[type=file]');
-  const errors = page.locator('#left-panel');
+  const errors = page.locator('.step-head');
   const matrix = () =>
     page.evaluate(() => window.__tessellum!.images().transforms[0]?.matrix ?? null);
   const pairs = () => page.evaluate(() => window.__tessellum!.images().placing!.pairs);
@@ -358,6 +358,5 @@ test('landmarks are exported from one run, and repeat the placement in another',
   await expect(page.getByRole('switch', { name: 'The image is a mirror image' })).toBeChecked();
   await page.waitForTimeout(500);
   await page.screenshot({ path: 'test-results/landmark-files.png' });
-  const side = page.locator('.side-panel.left');
-  expect(await side.evaluate((p) => p.scrollWidth - p.clientWidth)).toBe(0);
+  await checkFits(page);
 });
