@@ -597,6 +597,65 @@
         }
       }
     },
+    "/api/runs/{run}/images/{name}/stain": {
+      "post": {
+        "summary": "Run Image Stain",
+        "description": "The colour of a stain, or of the background, in a box on an added image.",
+        "operationId": "run_image_stain_api_runs__run__images__name__stain_post",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          },
+          {
+            "name": "run",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StainBox"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoxColour"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/transforms/matrix": {
       "post": {
         "summary": "Parse Matrix",
@@ -1588,6 +1647,74 @@
               "X-Shape": {
                 "schema": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/images/{sample}/stain": {
+      "post": {
+        "summary": "Image Stain",
+        "description": "The colour of a stain, or of the background, in a box on an image.",
+        "operationId": "image_stain_api_images__sample__stain_post",
+        "parameters": [
+          {
+            "name": "sample",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Sample"
+            }
+          },
+          {
+            "name": "name",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "One of the sample's images; the default without.",
+              "title": "Name"
+            },
+            "description": "One of the sample's images; the default without."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StainBox"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoxColour"
                 }
               }
             }
@@ -2859,6 +2986,33 @@
         ],
         "title": "Annotations",
         "description": "Selection sets to write as one boolean column each."
+      },
+      "BoxColour": {
+        "properties": {
+          "colour": {
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array",
+            "maxItems": 3,
+            "minItems": 3,
+            "title": "Colour"
+          }
+        },
+        "type": "object",
+        "required": [
+          "colour"
+        ],
+        "title": "BoxColour",
+        "description": "Of red, green and blue: a stain's vector, or the background from 1 to 255."
       },
       "Camera": {
         "properties": {
@@ -5378,6 +5532,113 @@
         ],
         "title": "SpatialState",
         "description": "The spatial view.\n\n``image`` is the one that is on; null for the sample's first, or for none\nif ``show_image`` is false. ``images`` has the settings by image name."
+      },
+      "StainBox": {
+        "properties": {
+          "read": {
+            "type": "string",
+            "enum": [
+              "stain",
+              "background"
+            ],
+            "title": "Read"
+          },
+          "corners": {
+            "prefixItems": [
+              {
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "type": "array",
+                "maxItems": 2,
+                "minItems": 2
+              },
+              {
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "type": "array",
+                "maxItems": 2,
+                "minItems": 2
+              },
+              {
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "type": "array",
+                "maxItems": 2,
+                "minItems": 2
+              },
+              {
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "type": "array",
+                "maxItems": 2,
+                "minItems": 2
+              }
+            ],
+            "type": "array",
+            "maxItems": 4,
+            "minItems": 4,
+            "title": "Corners"
+          },
+          "background": {
+            "prefixItems": [
+              {
+                "type": "number",
+                "maximum": 255.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "number",
+                "maximum": 255.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "number",
+                "maximum": 255.0,
+                "minimum": 1.0
+              }
+            ],
+            "type": "array",
+            "maxItems": 3,
+            "minItems": 3,
+            "title": "Background",
+            "default": [
+              255.0,
+              255.0,
+              255.0
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "read",
+          "corners"
+        ],
+        "title": "StainBox",
+        "description": "A box over a clean area of an image, to read a colour from.\n\n``corners`` are in level-0 pixel edges, in order. ``background`` is used to\nread a stain."
       },
       "StainDisplay": {
         "properties": {

@@ -12,7 +12,14 @@ from tessellum.data.images import TILE, rgb8_tile
 from tessellum.jobs import JobContext, JobRunner
 from tessellum.server.binary import BINARY_RESPONSE
 from tessellum.server.deps import DatasetDep, RunDep, read
-from tessellum.server.routes.images import CACHE, encode_jpeg, raw_tile
+from tessellum.server.routes.images import (
+    CACHE,
+    BoxColour,
+    StainBox,
+    encode_jpeg,
+    raw_tile,
+    read_box,
+)
 from tessellum.server.routes.summaries import JobStatus, status_of
 from tessellum.workflow import transforms as tf
 from tessellum.workflow.run import AnalysisRun
@@ -126,6 +133,14 @@ async def run_image_raw_tile(
     return await read(request, _raw, request, run, name, *at)
 
 
+@router.post("/runs/{run}/images/{name}/stain")
+async def run_image_stain(
+    request: Request, run: RunDep, name: str, box: Annotated[StainBox, Body()]
+) -> BoxColour:
+    """The colour of a stain, or of the background, in a box on an added image."""
+    return await read(request, _box, run, name, box)
+
+
 @router.post("/transforms/matrix")
 async def parse_matrix(body: Annotated[MatrixText, Body()]) -> tf.FromMatrix:
     """Read a matrix from a file's text."""
@@ -169,6 +184,10 @@ async def save_transform(
 
 def _jpeg(run: AnalysisRun, name: str, level: int, col: int, row: int) -> bytes:
     return encode_jpeg(rgb8_tile(open_image(run, name), level, col, row))
+
+
+def _box(run: AnalysisRun, name: str, box: StainBox) -> BoxColour:
+    return read_box(open_image(run, name), box)
 
 
 def _raw(request: Request, run: AnalysisRun, name: str, *at: int) -> Response:

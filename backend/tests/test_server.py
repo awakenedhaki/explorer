@@ -81,6 +81,10 @@ def test_health_needs_no_token(client: TestClient) -> None:
 SOME_CELLS = encode_mask(np.array([0, 1, 2]), 10_000)
 # A valid body for each route that takes one.
 BODIES: dict[str, object] = {
+    "/api/images/s1/stain": {
+        "read": "stain",
+        "corners": [[0, 0], [9, 0], [9, 9], [0, 9]],
+    },
     "/api/transforms/matrix": {"name": "a.csv", "text": "1,0,0\n0,1,0"},
     "/api/transforms/fit": {
         "landmarks": [
