@@ -64,7 +64,7 @@ test('a sample table is joined, reported and shown', async ({ page }) => {
   await expect(report).toBeVisible({ timeout: 20_000 });
   await expect(report).toContainText('s6 (not in the sample table)');
   await expect(report).toContainText('Rows that match no cell (1)');
-  await expect(page.locator('.step-plots')).toContainText("Samples without a row: 's6'");
+  await expect(page.locator('.step-body')).toContainText("Samples without a row: 's6'");
   await checkStep(page);
 
   await page.locator('#colour-by').click();

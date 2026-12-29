@@ -908,6 +908,92 @@ body,
   overflow: auto;
 }
 
+.step-checks {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--cds-border-subtle-01);
+  font-size: 0.875rem;
+  line-height: 1.4;
+
+  h3 {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.75rem;
+  }
+
+  ul {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    overflow-wrap: anywhere;
+  }
+
+  details p {
+    padding: 0.25rem 0 0 1rem;
+    color: var(--cds-text-secondary);
+  }
+
+  summary {
+    cursor: pointer;
+  }
+}
+
+// Carbon gives every paragraph a size of its own.
+.step-checks p,
+.unreviewed p {
+  font-size: inherit;
+  line-height: inherit;
+}
+
+.checks-count {
+  color: var(--cds-text-secondary);
+  font-weight: 400;
+}
+
+.check {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.5rem;
+  border-left: 3px solid var(--cds-support-info);
+  background: var(--cds-layer-02);
+
+  &.warning {
+    border-left-color: var(--cds-support-warning);
+  }
+
+  svg {
+    flex: none;
+    margin-top: 0.125rem;
+  }
+}
+
+.review,
+.unreviewed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.unreviewed {
+  padding-left: 0.5rem;
+  border-left: 3px solid var(--cds-support-info);
+  font-size: 0.875rem;
+
+  p {
+    width: 100%;
+  }
+}
+
 // What a setting means can be read while its step runs.
 .step-body .cds--form__helper-text--disabled {
   color: var(--cds-text-secondary);

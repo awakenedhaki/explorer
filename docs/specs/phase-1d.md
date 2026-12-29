@@ -284,6 +284,16 @@ Branch `p1d/03-checks`. Depends on P1D-02. Covers WB-F3.
 
 **Done when.** A review survives closing and opening the dataset, and the later steps stay up to date.
 
+**As built.**
+
+- The checks are at the top of the **Step** tab, above the settings, and no longer in the centre. Flagged ones come first and are open; each of the others is a line that opens.
+- A `Check` that does not apply is left out, such as one of samples when there is only one. `DiagnosticSet.flags` is made from the checks, so records hold the same flags as before.
+- Checks are computed again from the stored results when they are shown, so analyses made earlier have them too. The number of flags in the list, and whether there is something to review, come from the record. The two can differ once a later version adds a check or changes a limit.
+- Notes count as flags, as in the model above: "2 to look at" can be one note and one warning.
+- `StepState.unreviewed_inputs` has the steps that a step always reads, and once it has been run, also those it read through a chosen column.
+- **Dismiss** holds for one row and those results, until the analysis is opened again. It is not saved.
+- None of the checks in the table above is in this step. Their limits still need the owner.
+
 ### P1D-04 Code beside the settings
 
 Branch `p1d/04-code-dock`. Depends on P1D-02. Covers WB-F4.

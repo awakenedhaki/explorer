@@ -4,6 +4,7 @@ import {
   rowOf,
   rowStatus,
   stepsToRun,
+  unreviewedRows,
   type Row,
   type RowGroup,
   type RowStatus,
@@ -40,6 +41,8 @@ export interface OpenRow extends RowState {
   toRun: string[];
   /** The row to run before that; undefined if none. */
   needed: Row | undefined;
+  /** The rows it reads whose flags were not reviewed, and a key for these results of theirs. */
+  unreviewed: { rows: Row[]; key: string };
   /** Whether any step of the analysis is running. */
   busy: boolean;
 }
@@ -53,8 +56,10 @@ export function useOpenRow(): OpenRow | null {
   if (run === null || found === undefined) return null;
   const toRun = stepsToRun(found.row, found.steps);
   const needed = neededFirst(toRun, steps, run.steps);
+  const inputs = found.steps.flatMap((s) => s.state.unreviewed_inputs);
   return {
     ...found,
+    unreviewed: unreviewedRows(found.row, inputs, rowGroups(steps), run.steps),
     toRun,
     needed: rowOf(rowGroups(steps), needed ?? null),
     busy: queue.length > 0 || run.steps.some((s) => s.status === 'running'),

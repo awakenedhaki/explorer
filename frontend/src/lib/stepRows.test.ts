@@ -8,6 +8,7 @@ import {
   rowStatus,
   sameValue,
   stepsToRun,
+  unreviewedRows,
   type Row,
   type Standing,
 } from './stepRows';
@@ -150,4 +151,22 @@ test('values are the same whatever the order of their keys', () => {
     ['1', 1],
   ])
     expect(sameValue(a, b)).toBe(false);
+});
+
+test('rows with flags to review are named once, without the one that reads them', () => {
+  const states = ['qc', 'neighbours', 'clustering'].map((name, i) => ({
+    ...state(name, 'done'),
+    finished: `time ${i}`,
+  }));
+  const of = (reader: string, ...steps: string[]) =>
+    unreviewedRows(row(reader), steps, groups, states);
+  expect(of('markers', 'qc', 'neighbours', 'clustering', 'qc').rows.map((r) => r.name)).toEqual([
+    'qc',
+    'graph',
+  ]);
+  expect(of('clustering', 'neighbours')).toEqual({ rows: [], key: '' });
+  // Results from another time are other results.
+  const before = of('markers', 'qc').key;
+  const again = states.map((s) => ({ ...s, finished: 'later' }));
+  expect(unreviewedRows(row('markers'), ['qc'], groups, again).key).not.toBe(before);
 });

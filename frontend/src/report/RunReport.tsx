@@ -1,14 +1,15 @@
-import type { StepInfo, StepRecord, StepState } from '../api/client';
+import type { Check, Diagnostic, StepInfo, StepRecord, StepState } from '../api/client';
 import { ReadingNote } from '../components/ReadingNote';
 import { CHARTS } from '../diagnostics/registry';
+import { checksHeading, inOrder } from '../lib/checks';
 import { parameterRows } from '../lib/parameters';
 
 export interface ReportStep {
   info: StepInfo;
   state: StepState;
   record: StepRecord;
-  /** What its diagnostic shows, in the step's own shape. */
-  data: unknown;
+  /** What its diagnostic found; the data are in the step's own shape. */
+  diagnostic: Diagnostic;
 }
 
 export interface ReportHead {
@@ -89,7 +90,7 @@ export function RunReport({ head, steps, missing, css }: Props) {
   );
 }
 
-function Step({ info, state, record, data }: ReportStep) {
+function Step({ info, state, record, diagnostic }: ReportStep) {
   const Chart = CHARTS[info.name];
   return (
     <section className="report-step" id={info.name}>
@@ -99,11 +100,7 @@ function Step({ info, state, record, data }: ReportStep) {
           <strong>Out of date.</strong> An earlier step has been run again since.
         </p>
       )}
-      {record.flags.map((flag) => (
-        <p key={flag.code} className={`report-flag ${flag.level}`}>
-          <strong>{flag.level === 'info' ? 'Note' : 'Check'}.</strong> {flag.message}
-        </p>
-      ))}
+      <Checks checks={diagnostic.checks} reviewed={state.reviewed} />
       <details>
         <summary>Parameters</summary>
         <Facts
@@ -115,8 +112,38 @@ function Step({ info, state, record, data }: ReportStep) {
         />
       </details>
       <ReadingNote step={info.name} />
-      {Chart && <Chart data={data as never} />}
+      {Chart && <Chart data={diagnostic.data as never} />}
     </section>
+  );
+}
+
+/** Everything that was looked at, flagged or not. */
+function Checks({ checks, reviewed }: { checks: Check[]; reviewed: string | null }) {
+  if (checks.length === 0) return null;
+  const ordered = inOrder(checks);
+  const flags = ordered.filter((c) => c.level !== 'none');
+  return (
+    <>
+      <h4>Checks: {checksHeading(checks)}</h4>
+      {flags.length > 0 && (
+        <p>{reviewed === null ? 'Not marked as reviewed.' : `Reviewed ${date(reviewed)}.`}</p>
+      )}
+      {flags.map((flag) => (
+        <p key={flag.code} className={`report-flag ${flag.level}`}>
+          <strong>
+            {flag.level === 'info' ? 'Note' : 'Warning'}. {flag.title}.
+          </strong>{' '}
+          {flag.message}
+        </p>
+      ))}
+      <ul>
+        {ordered.slice(flags.length).map((check) => (
+          <li key={check.code}>
+            {check.title}. {check.message}
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 

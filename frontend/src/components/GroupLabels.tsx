@@ -100,7 +100,7 @@ function EditLabels({ id, column, labels, onChange, onClose }: EditProps) {
     fetchGroups(column, name).then((found) => current && setGroups(found), failed);
     if (name !== null && marked) {
       fetchDiagnostic(name, 'markers').then((found) => {
-        const data = found as MarkersData;
+        const data = found.data as unknown as MarkersData;
         if (current && data.facts.column === column) setMarkers(data);
       }, failed);
     }

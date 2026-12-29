@@ -331,13 +331,26 @@ export async function uploadTable(run: string, file: File): Promise<TableInfo> {
   return data;
 }
 
-/** The data of a finished step's diagnostic; each step has its own shape. */
-export async function fetchDiagnostic(run: string, step: string): Promise<unknown> {
+/** Note that the flags of a step were reviewed, or take that back. */
+export async function reviewStep(run: string, step: string, reviewed: boolean): Promise<void> {
+  const params = { path: { run, step } };
+  const path = '/api/runs/{run}/steps/{step}/review';
+  const { error, response } = reviewed
+    ? await api.PUT(path, { params })
+    : await api.DELETE(path, { params });
+  if (!response.ok) fail(response, error);
+}
+
+export type Diagnostic = components['schemas']['Diagnostic'];
+export type Check = components['schemas']['Check'];
+
+/** What a finished step's diagnostic found; the data of each step has its own shape. */
+export async function fetchDiagnostic(run: string, step: string): Promise<Diagnostic> {
   const { data, error, response } = await api.GET('/api/runs/{run}/steps/{step}/diagnostics', {
     params: { path: { run, step } },
   });
   if (data === undefined) fail(response, error);
-  return data.data;
+  return data;
 }
 
 /** The groups of a categorical cell column, and the cells in each. */

@@ -15,6 +15,7 @@ import {
   fetchRuns,
   fetchSteps,
   fetchTables,
+  reviewStep,
   startStep,
   uploadRegions,
   uploadTable,
@@ -56,6 +57,8 @@ interface WorkflowState {
   /** Memory each step plans for, in GiB. */
   memory: number;
   error: string | null;
+  /** Reminders about reviews that the user has put away. */
+  dismissed: string[];
   /** Read the steps and the dataset's runs. */
   load: () => Promise<void>;
   create: (name: string) => Promise<void>;
@@ -72,6 +75,9 @@ interface WorkflowState {
   start: (steps: string[]) => Promise<void>;
   /** Stop the step that runs, and start none after it. */
   cancel: () => Promise<void>;
+  /** Note that the flags of a step were reviewed, or take that back. */
+  review: (step: string, reviewed: boolean) => Promise<void>;
+  dismiss: (reminder: string) => void;
   /** Read the open run again. */
   refresh: () => Promise<void>;
   /** Do something, showing its error if it fails. */
@@ -252,6 +258,7 @@ export const useWorkflow = create<WorkflowState>((set, get) => {
     queue: [],
     memory: 4,
     error: null,
+    dismissed: [],
     attempt,
     refresh,
 
@@ -285,7 +292,7 @@ export const useWorkflow = create<WorkflowState>((set, get) => {
           : await Promise.all([fetchTables(run.name), fetchRegionFiles(run.name)]);
       if (seq !== opened) return;
       sent = {};
-      set({ run, forms, ran, queue: [], tables, regionFiles });
+      set({ run, forms, ran, queue: [], dismissed: [], tables, regionFiles });
       await showOutputs(name, []);
       if (run !== null && seq === opened) follow(run);
     },
@@ -308,6 +315,13 @@ export const useWorkflow = create<WorkflowState>((set, get) => {
       }
       return added.name;
     },
+    review: async (step, reviewed) => {
+      const { run } = get();
+      if (run === null) return;
+      await reviewStep(run.name, step, reviewed);
+      await refresh();
+    },
+    dismiss: (reminder) => set({ dismissed: [...get().dismissed, reminder] }),
     revert: (step) => {
       const last = get().ran[step];
       if (last) get().setForm(step, last);

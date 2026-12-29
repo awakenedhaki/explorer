@@ -29,11 +29,27 @@ The list says how each step stands:
 | out of date | Something it uses was made again since. The old results stay until you run the step again |
 | failed | The reason is under the button. Earlier results, if any, are kept |
 
-A number of flags beside the state counts the notes and warnings in its results.
+The number of flags beside the state counts the notes and warnings in its results.
 
 Some entries hold two steps, such as the graph and its clusters. Their button runs those whose
 settings you changed and those that read them, in order, and says which. If the first fails, the
 second does not start. Of the two UMAPs, only A runs at first; change a setting of B to have both.
+
+### Checks
+
+Once a step is done, **Checks** in the **Step** tab lists everything that was looked at in its
+results. What was flagged comes first, with the number and what to do next. Choose one of the
+others to see its number too.
+
+Checks advise. They never stop you, and *Not flagged* does not show that a result is right: it
+says only that these particular limits were not crossed. Look at the plots as well.
+
+**Mark as reviewed** notes that you have considered the flags, and when. It changes no result,
+and is kept with the analysis. **Take back** removes it, and so does running the step again,
+because the results are then new. A step that reads results with flags you have not reviewed
+says so in one line. You can go there with **Review**, or put the line away with **Dismiss**.
+
+### Memory and seed
 
 Under **Advanced** are the memory a step plans for and the random seed. Their values show
 while it is closed.
@@ -71,8 +87,8 @@ The steps are in the **Analyse** menu too, which opens the one you choose.
 Under its settings, each step has a note, **How to read this**, that says what it shows,
 what to look for and what it cannot tell.
 
-**Save report**, in the **File** menu, gives one HTML file with every result, its notes and
-warnings, and every parameter and seed. It opens in any browser, without the app or a
+**Save report**, in the **File** menu, gives one HTML file with every result, its checks and
+whether you reviewed them, and every parameter and seed. It opens in any browser, without the app or a
 network, and can be printed. Results that are out of date are marked. It holds the names of
 your samples and genes and their results, so share it with care.
 

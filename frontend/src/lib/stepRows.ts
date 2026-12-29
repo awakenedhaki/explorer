@@ -156,3 +156,20 @@ export function sameValue(a: unknown, b: unknown): boolean {
     keys.length === Object.keys(y).length && keys.every((k) => k in y && sameValue(x[k], y[k]))
   );
 }
+
+/**
+ * The rows of steps whose flags were not reviewed, without the row that reads them.
+ *
+ * The key changes when one of those steps is run again.
+ */
+export function unreviewedRows(
+  reader: Row,
+  steps: readonly string[],
+  groups: readonly RowGroup[],
+  states: readonly StepState[],
+): { rows: Row[]; key: string } {
+  const others = [...new Set(steps)].filter((step) => !reader.steps.includes(step));
+  const rows = others.flatMap((step) => rowOf(groups, step) ?? []);
+  const finished = others.map((step) => states.find((s) => s.name === step)?.finished);
+  return { rows: [...new Set(rows)], key: others.map((s, i) => `${s} ${finished[i]}`).join() };
+}
