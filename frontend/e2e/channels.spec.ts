@@ -172,7 +172,17 @@ test('only visible channels are fetched, and settings fetch nothing', async ({ p
   };
   await open(page);
   await settle();
-  expect(new Set(fetched)).toEqual(new Set(['0']));
+  expect(new Set(fetched)).toEqual(new Set(['0', '1', '2', '3']));
+  // Now an image with a channel that is hidden from the start.
+  fetched.length = 0;
+  await page.evaluate(() => {
+    const { spatial, channels } = window.__tessellum!;
+    const other = spatial().image!.source === 'stains' ? 'decimals' : 'stains';
+    channels().setChannel(other, 'Interior RNA', { visible: false });
+    return spatial().setImage(other);
+  });
+  await settle();
+  expect(new Set(fetched)).toEqual(new Set(['0', '1', '3']));
 
   const change = (channel: string, settings: object) =>
     page.evaluate(

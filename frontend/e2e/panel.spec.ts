@@ -87,7 +87,7 @@ test('one image is on at a time, and each keeps its settings', async ({ page }) 
   await expect(image(other)).toBeChecked();
   await expect(image(first)).not.toBeChecked();
   await expect(opacity).toHaveAttribute('aria-valuenow', '1');
-  await expect(page.getByRole('checkbox', { name: 'Boundary' })).not.toBeChecked();
+  await expect(page.getByRole('checkbox', { name: 'Boundary' })).toBeChecked();
   await settle(page);
   expect(new Set(fetched)).toEqual(new Set([other]));
 
@@ -95,7 +95,7 @@ test('one image is on at a time, and each keeps its settings', async ({ page }) 
   await page.getByTestId('spatial-canvas').focus();
   await page.keyboard.press('i');
   await expect(image(first)).toBeChecked();
-  await expect(page.getByRole('checkbox', { name: 'Boundary' })).toBeChecked();
+  await expect(page.getByRole('checkbox', { name: 'Boundary' })).not.toBeChecked();
   await expect(opacity).toHaveAttribute('aria-valuenow', '0.95');
 
   // Off leaves only the cells, and turning on another fetches only that one.
@@ -114,7 +114,13 @@ test('one image is on at a time, and each keeps its settings', async ({ page }) 
 
 test('each control of a channel works by mouse and by keyboard', async ({ page }) => {
   await open(page, stains);
-  await page.evaluate(() => window.__tessellum!.spatial().setImage('stains'));
+  await page.evaluate(() => {
+    const { setChannel } = window.__tessellum!.channels();
+    setChannel('stains', 'DAPI', { colour: '#FFFFFF' }); // as Solo shows it
+    for (const name of ['Boundary', 'Interior RNA', 'Interior protein'])
+      setChannel('stains', name, { visible: false });
+    return window.__tessellum!.spatial().setImage('stains');
+  });
   const channel = (name: string) => page.getByRole('group', { name, exact: true });
   const shown = (name: string) => channel(name).getByRole('checkbox');
   const settings = (name: string) =>

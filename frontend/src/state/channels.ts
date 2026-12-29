@@ -3,7 +3,14 @@ import type { KeyboardEvent } from 'react';
 import { create } from 'zustand';
 
 import { fetchImageRanges, type ImageRanges, type Session } from '../api/client';
-import { MAX_CHANNELS, settingsOf, type ChannelDisplay, type ImageDisplay } from '../lib/channels';
+import {
+  colourAt,
+  MAX_CHANNELS,
+  settingsOf,
+  type Palette,
+  type ChannelDisplay,
+  type ImageDisplay,
+} from '../lib/channels';
 import type { ShownImage } from '../lib/landmarks';
 import { useDataset } from './dataset';
 
@@ -89,6 +96,12 @@ export function toggleChannel(image: ShownImage, channel: number): void {
   if (name === undefined) return;
   if (!visible[channel] && visible.filter(Boolean).length >= MAX_CHANNELS) return;
   state.setChannel(image.source, name, { visible: !visible[channel] });
+}
+
+/** Give every channel its colour from a palette. */
+export function recolour({ source, channels }: ShownImage, palette: Palette): void {
+  const { setChannel } = useChannels.getState();
+  channels.forEach(({ name }, i) => setChannel(source, name, { colour: colourAt(palette, i) }));
 }
 
 /** Keys 1 to 8 show and hide the channels of the image in the pane with the focus. */

@@ -70,6 +70,16 @@ An image with several stains lists its channels below the switches. For each one
   then no longer in proportion to the signal.
 - **Auto** goes back to the automatic range and to gamma 1.
 
+**Palette** gives all channels a colour at once. By default, the first four channels are shown
+in colours chosen for colour blindness. Further channels start hidden and take the same
+colours in turn. **Classic** is the usual blue, green, red and white, where red and green look
+alike to many people.
+
+A note names two channels whose colours are hard to tell apart. It compares plain colours at
+full brightness, and dim signal is harder to tell apart. With three or four channels, some
+overlaps look like another colour: blue and yellow together are white. To be sure which
+channel you see, use **Solo**, which shows one alone in grey.
+
 These settings change what you see, and never the data or a result.
 
 The automatic range is the same for all samples that have the image, so that their

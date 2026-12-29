@@ -1,8 +1,13 @@
-import { Button, Checkbox, NumberInput, Toggle } from '@carbon/react';
+import { Button, Checkbox, Dropdown, NumberInput, Toggle } from '@carbon/react';
 
 import {
+  colourAt,
+  defaultPalette,
+  hardToTell,
   isMixed,
   MAX_CHANNELS,
+  PALETTES,
+  paletteOf,
   purposes,
   settingsOf,
   type ChannelDisplay,
@@ -10,7 +15,7 @@ import {
 } from '../lib/channels';
 import { formatValue } from '../lib/continuous';
 import type { ShownImage } from '../lib/landmarks';
-import { displayOf, toggleChannel, useChannels } from '../state/channels';
+import { displayOf, recolour, toggleChannel, useChannels } from '../state/channels';
 import { SettledSlider } from './SettledSlider';
 
 const STEPS = 1000;
@@ -145,13 +150,45 @@ export function ChannelPanel({ id, image }: { id: string; image: ShownImage | nu
   const names = image.channels.map(({ name }) => name);
   const labels = purposes(names);
   const settings = names.map((_, i) => settingsOf(image, i, display));
+  const palette = paletteOf(settings.map(({ colour }) => colour));
   const full = settings.filter(({ visible }) => visible).length >= MAX_CHANNELS;
   const solo = display.solo !== null && names.includes(display.solo) ? display.solo : null;
+  const shown = settings.flatMap(({ visible }, i) => (visible ? [i] : []));
+  const alike =
+    solo === null
+      ? hardToTell(shown.map((i) => (settings[i] as ChannelDisplay).colour))?.map(
+          (at) => shown[at] as number,
+        )
+      : undefined;
+  const friendly = defaultPalette(names.length);
+  const helps = hardToTell(shown.map((i) => colourAt(friendly, i))) === null;
   const shared = image.run === undefined ? state.ranges[image.source] : undefined;
   const perSample = state.images[image.source]?.perSample ?? false;
+  const note = alike && (
+    <p role="status" className="summary-hint">
+      {alike.map((i) => labels[i] ?? names[i]).join(' and ')} have colours that are hard to tell
+      apart, at least with some kinds of colour blindness.{' '}
+      {helps
+        ? `The palette “${friendly.name}” avoids this.`
+        : 'Show fewer channels at once, or one alone with Solo.'}
+    </p>
+  );
   return (
     <fieldset className="channel-panel" aria-label="Channels">
       <legend className="cds--label">Channels of {image.source}</legend>
+      {names.length > 1 && (
+        <Dropdown
+          id={`${id}-palette`}
+          size="sm"
+          titleText="Palette"
+          label="Custom"
+          items={[...PALETTES]}
+          itemToString={(item) => item?.name ?? ''}
+          selectedItem={palette}
+          onChange={({ selectedItem }) => selectedItem && recolour(image, selectedItem)}
+        />
+      )}
+      {note}
       {names.map((name, i) => {
         const { visible } = settings[i] as ChannelDisplay;
         const purpose = labels[i];
