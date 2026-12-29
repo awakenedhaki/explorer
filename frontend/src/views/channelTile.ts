@@ -10,7 +10,7 @@
  * With a stain, the channels are the colours of a brightfield image instead,
  * and `t` above, before its gamma, is the light `I` of 255. Then:
  *
- *     amount = sum over colours of weight * -log10(max(I, 1) / 255)
+ *     amount = sum over colours of weight * -log10(max(I, 1) / background)
  *     t      = clamp((abs(amount) or amount - min) / (max - min), 0, 1) ^ gamma
  *     pixel  = 1 - t * (1 - colour)
  *
@@ -48,6 +48,7 @@ layout(std140) uniform channelsUniforms {
   vec4 ranges[${MAX_CHANNELS}];  // lowest, highest
   vec4 stainColour; // red, green, blue, gamma
   vec4 stainRange;  // lowest, highest
+  vec4 background;  // red, green, blue
   vec4 weights;     // of red, green, blue; 1 to take the size of the amount
   int count;
   int separated;
@@ -62,6 +63,7 @@ const channelsModule = {
     ranges: ['vec4<f32>', MAX_CHANNELS],
     stainColour: 'vec4<f32>',
     stainRange: 'vec4<f32>',
+    background: 'vec4<f32>',
     weights: 'vec4<f32>',
     count: 'i32',
     separated: 'i32',
@@ -97,7 +99,7 @@ float light(usampler2D pixels, int k) {
 
 vec3 stain() {
   vec3 seen = vec3(light(channel0, 0), light(channel1, 1), light(channel2, 2));
-  vec3 density = -log(max(seen, 1.0 / 255.0)) / log(10.0);
+  vec3 density = -log(max(seen, 1.0 / 255.0) / channels.background.rgb) / log(10.0);
   float amount = dot(density, channels.weights.rgb);
   if (channels.weights.a > 0.0) amount = abs(amount);
   float t = pow(within(amount, channels.stainRange.xy), channels.stainColour.a);
@@ -184,6 +186,7 @@ export class ChannelTileLayer extends BitmapLayer<Required<ChannelTileProps>> {
         ranges: each((k) => [...(styles[k]?.range ?? [0, 1]), 0, 0]),
         stainColour: [...(stain?.colour ?? [0, 0, 0]), stain?.gamma ?? 1],
         stainRange: [...(stain?.range ?? [0, 1]), 0, 0],
+        background: [...(stain?.background ?? [1, 1, 1]), 0],
         weights: [...(stain?.weights ?? [0, 0, 0]), Number(stain?.absolute ?? false)],
         count: found.length,
         separated: Number(Boolean(stain) && found.length === 3),

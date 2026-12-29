@@ -2,7 +2,13 @@
 import { difference, rgbOf } from './colour';
 import type { LegendEntry } from './figure';
 import type { ImageInfo } from './imageTiles';
-import { stainLegend, type ImageType, type StainDisplay, type StainView } from './stains';
+import {
+  stainLegend,
+  type ImageType,
+  type StainDisplay,
+  type StainView,
+  type Vector,
+} from './stains';
 
 /** More channels than this are not drawn at once. */
 export const MAX_CHANNELS = 8;
@@ -34,6 +40,10 @@ export interface ImageDisplay {
   view: StainView;
   /** The settings that were changed, by the name of a stain, and of the residual. */
   stains: Readonly<Record<string, Partial<StainDisplay>>>;
+  /** The names of the stains of the type `other`. */
+  other: readonly string[];
+  /** The colour of a place without tissue, from 1 to 255; null for white. */
+  background: Vector | null;
 }
 
 export const DEFAULT_DISPLAY: ImageDisplay = {
@@ -43,6 +53,8 @@ export const DEFAULT_DISPLAY: ImageDisplay = {
   type: 'h&e',
   view: 'original',
   stains: {},
+  other: [],
+  background: null,
 };
 
 /** One visible channel, as the graphics card needs it. */

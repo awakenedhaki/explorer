@@ -128,7 +128,12 @@ declare global {
           {
             channels: Record<string, Record<string, unknown>>;
             solo: string | null;
-            stains: Record<string, { colour?: string; range?: [number, number] }>;
+            stains: Record<
+              string,
+              { colour?: string; range?: [number, number]; vector?: number[] | null }
+            >;
+            other: string[];
+            background: number[] | null;
           }
         >;
         opacities: Record<string, number>;
@@ -136,6 +141,8 @@ declare global {
         setType: (image: string, type: string) => void;
         setView: (image: string, view: string) => void;
         setStain: (image: string, stain: string, change: object) => void;
+        setOther: (image: string, names: string[]) => void;
+        setBackground: (image: string, background: number[] | null) => void;
       };
       frames: () => number;
     };

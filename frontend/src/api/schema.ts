@@ -1593,6 +1593,8 @@ export interface components {
          *     only one shown, if any. A null ``opacity`` is that of the spatial view.
          *     ``image_type``, ``view`` and ``stains`` are for colour images. ``stains``
          *     has the stains whose settings were changed, by name, and the residual.
+         *     ``other`` names the stains of the type ``other``. A null ``background`` is
+         *     white.
          */
         ImageDisplay: {
             /**
@@ -1616,13 +1618,13 @@ export interface components {
              * @default h&e
              * @enum {string}
              */
-            image_type: "fluorescence" | "h&e" | "h-dab";
+            image_type: "fluorescence" | "h&e" | "h-dab" | "other";
             /**
              * View
              * @default original
              * @enum {string}
              */
-            view: "original" | "stain-1" | "stain-2" | "residual";
+            view: "original" | "stain-1" | "stain-2" | "stain-3" | "residual";
             /**
              * Stains
              * @default {}
@@ -1630,6 +1632,17 @@ export interface components {
             stains: {
                 [key: string]: components["schemas"]["StainDisplay"];
             };
+            /**
+             * Other
+             * @default []
+             */
+            other: string[];
+            /** Background */
+            background?: [
+                number,
+                number,
+                number
+            ] | null;
         };
         /**
          * ImageInfo
@@ -2217,7 +2230,7 @@ export interface components {
         };
         /**
          * StainDisplay
-         * @description How a separated stain is drawn. A null is the default.
+         * @description How a separated stain is drawn, and its optical density in each colour.
          */
         StainDisplay: {
             /** Colour */
@@ -2229,6 +2242,12 @@ export interface components {
             ] | null;
             /** Gamma */
             gamma?: number | null;
+            /** Vector */
+            vector?: [
+                number,
+                number,
+                number
+            ] | null;
         };
         /**
          * StartStep

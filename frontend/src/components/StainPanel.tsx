@@ -2,14 +2,7 @@ import { Button, Dropdown, RadioButton, RadioButtonGroup } from '@carbon/react';
 import { useState } from 'react';
 
 import type { ShownImage } from '../lib/landmarks';
-import {
-  IMAGE_TYPES,
-  stainShown,
-  viewNames,
-  VIEWS,
-  type ImageType,
-  type StainView,
-} from '../lib/stains';
+import { IMAGE_TYPES, stainShown, viewsOf, type ImageType, type StainView } from '../lib/stains';
 import { displayOf, useChannels } from '../state/channels';
 import { ColourPicker } from './ColourPicker';
 import { RangeSettings } from './RangeSettings';
@@ -32,7 +25,7 @@ export function StainPanel({ id, image }: { id: string; image: ShownImage | null
   if (image === null || image.kind !== 'colour') return null;
   const { source } = image;
   const display = displayOf(state, image);
-  const views = viewNames(display.type);
+  const views = viewsOf(display);
   const shown = stainShown(image, display);
   return (
     <fieldset className="channel-panel" aria-label="Stains">
@@ -42,26 +35,22 @@ export function StainPanel({ id, image }: { id: string; image: ShownImage | null
         size="sm"
         titleText="Image type"
         label="Choose"
-        items={Object.keys(IMAGE_TYPES) as ImageType[]}
+        // Other brightfield needs controls to name its stains, which come next.
+        items={(Object.keys(IMAGE_TYPES) as ImageType[]).filter((type) => type !== 'other')}
         itemToString={(item) => (item ? IMAGE_TYPES[item].label : '')}
         selectedItem={display.type}
         onChange={({ selectedItem }) => selectedItem && state.setType(source, selectedItem)}
       />
-      {views && (
+      {views.length > 1 && (
         <RadioButtonGroup
           name={`${id}-stain-view`}
           legendText="Show"
           orientation="vertical"
-          valueSelected={display.view}
+          valueSelected={shown ? display.view : 'original'}
           onChange={(view) => state.setView(source, view as StainView)}
         >
-          {VIEWS.map((view) => (
-            <RadioButton
-              key={view}
-              id={`${id}-stain-view-${view}`}
-              value={view}
-              labelText={views[view]}
-            />
+          {views.map(({ view, name }) => (
+            <RadioButton key={view} id={`${id}-stain-view-${view}`} value={view} labelText={name} />
           ))}
         </RadioButtonGroup>
       )}
@@ -86,7 +75,7 @@ export function StainPanel({ id, image }: { id: string; image: ShownImage | null
               aria-label={`Reset ${shown.name}`}
               title="Its own colour, range 0 to 1, and gamma 1"
               onClick={() =>
-                state.setStain(source, shown.name, { colour: shown.own, range: null, gamma: 1 })
+                state.setStain(source, shown.name, { colour: null, range: null, gamma: 1 })
               }
             >
               Reset

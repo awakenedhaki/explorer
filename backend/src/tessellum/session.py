@@ -27,6 +27,8 @@ MAX_SETS = 50
 
 Finite = Annotated[float, Field(allow_inf_nan=False)]
 Fraction = Annotated[float, Field(ge=0, le=1)]
+Density = Annotated[float, Field(ge=0, le=10)]
+Light = Annotated[float, Field(ge=1, le=255)]
 
 
 class _Strict(BaseModel):
@@ -47,18 +49,24 @@ class EmbeddingState(_Strict):
     camera: Camera | None
 
 
-class StainDisplay(_Strict):
-    """How a separated stain is drawn. A null is the default."""
+class _Display(_Strict):
+    """How a channel or a stain is drawn. A null is the default."""
 
     colour: Annotated[str, Field(pattern="^#[0-9A-Fa-f]{6}$")] | None = None
     range: tuple[Finite, Finite] | None = None
     gamma: Annotated[float, Field(ge=0.1, le=5)] | None = None
 
 
-class ChannelDisplay(StainDisplay):
+class ChannelDisplay(_Display):
     """How a channel is drawn. A null is the default, such as the automatic range."""
 
     visible: bool | None = None
+
+
+class StainDisplay(_Display):
+    """How a separated stain is drawn, and its optical density in each colour."""
+
+    vector: tuple[Density, Density, Density] | None = None
 
 
 class ImageDisplay(_Strict):
@@ -68,15 +76,19 @@ class ImageDisplay(_Strict):
     only one shown, if any. A null ``opacity`` is that of the spatial view.
     ``image_type``, ``view`` and ``stains`` are for colour images. ``stains``
     has the stains whose settings were changed, by name, and the residual.
+    ``other`` names the stains of the type ``other``. A null ``background`` is
+    white.
     """
 
     channels: dict[str, ChannelDisplay] = {}
     solo: str | None = None
     per_sample: bool = False
     opacity: Fraction | None = None
-    image_type: Literal["fluorescence", "h&e", "h-dab"] = "h&e"
-    view: Literal["original", "stain-1", "stain-2", "residual"] = "original"
+    image_type: Literal["fluorescence", "h&e", "h-dab", "other"] = "h&e"
+    view: Literal["original", "stain-1", "stain-2", "stain-3", "residual"] = "original"
     stains: dict[str, StainDisplay] = {}
+    other: Annotated[list[str], Field(max_length=3)] = []
+    background: tuple[Light, Light, Light] | None = None
 
 
 class ImageKey(_Strict):

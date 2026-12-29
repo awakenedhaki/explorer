@@ -26,6 +26,20 @@ const CASES = {
     gamma: 0.5,
   },
   fractions: { image: 'fractions', type: 'h-dab', view: 'stain-2', colour: '#89452B', ...own },
+  // Three stains that were named and set, and a background that is not white.
+  third: {
+    image: 'slide',
+    type: 'other',
+    view: 'stain-3',
+    colour: '#804000',
+    ...own,
+    vectors: [
+      [0.6, 0.7, 0.2],
+      [0.1, 0.9, 0.3],
+      [0.3, 0.4, 0.9],
+    ],
+    background: [230, 240, 220],
+  },
 } as const;
 type Case = keyof typeof CASES;
 const WIDTH = 700;
@@ -57,6 +71,14 @@ async function open(page: Page) {
   );
 }
 
+/** Open with sessions on the server; another test here may have left one. */
+async function openAndSave(page: Page) {
+  await page.unroute('**/api/session');
+  await open(page);
+  if (await page.evaluate(() => window.__tessellum!.session().status === 'offered'))
+    await page.getByRole('button', { name: 'Start fresh' }).click();
+}
+
 async function settle(page: Page) {
   await page.waitForLoadState('networkidle');
   await page.waitForTimeout(500);
@@ -77,16 +99,24 @@ async function zoomIn(page: Page, name: string) {
 
 test('every pixel of a stain equals the reference in Python', async ({ page }) => {
   await open(page);
-  for (const [name, { image, type, view, ...style }] of Object.entries(CASES)) {
+  for (const [name, { image, type, view, ...rest }] of Object.entries(CASES)) {
     await zoomIn(page, image);
     await page.evaluate(
-      ({ name, image, type, view, style }) => {
+      ({ name, image, type, view, rest }) => {
         const channels = window.__tessellum!.channels();
         channels.setType(image, type);
         channels.setView(image, view);
-        if (name === 'dab') channels.setStain(image, 'DAB', style);
+        if (name === 'dab') channels.setStain(image, 'DAB', rest);
+        if (!('vectors' in rest)) return;
+        const { vectors, background, colour } = rest;
+        const names = ['One', 'Two', 'Three'];
+        channels.setOther(image, names);
+        names.forEach((stain, i) =>
+          channels.setStain(image, stain, { vector: vectors[i], colour }),
+        );
+        channels.setBackground(image, [...background]);
       },
-      { name, image, type, view, style },
+      { name, image, type, view, rest },
     );
     await settle(page);
     const png = await page.getByTestId('spatial-canvas').screenshot();
@@ -98,8 +128,7 @@ test('every pixel of a stain equals the reference in Python', async ({ page }) =
 });
 
 test('stains are chosen by keyboard, fetch nothing again, and are saved', async ({ page }) => {
-  await page.unroute('**/api/session'); // save on the server, which no other test here does
-  await open(page);
+  await openAndSave(page);
   await zoomIn(page, 'slide');
   const panel = page.getByRole('group', { name: 'Stains', exact: true });
   const view = (name: string) => panel.getByRole('radio', { name });

@@ -12,11 +12,11 @@ import {
   type ImageDisplay,
 } from '../lib/channels';
 import {
-  IMAGE_TYPES,
-  VIEWS,
+  viewsOf,
   type ImageType,
   type StainDisplay,
   type StainView,
+  type Vector,
 } from '../lib/stains';
 import type { ShownImage } from '../lib/landmarks';
 import { useDataset } from './dataset';
@@ -33,6 +33,8 @@ const UNCHANGED: Settings = {
   type: 'h&e',
   view: 'original',
   stains: {},
+  other: [],
+  background: null,
 };
 
 interface ChannelsState {
@@ -49,6 +51,9 @@ interface ChannelsState {
   setView: (image: string, view: StainView) => void;
   /** Change some settings of one stain, or of the residual. */
   setStain: (image: string, stain: string, change: Partial<StainDisplay>) => void;
+  /** Name the stains of an image of the type `other`. */
+  setOther: (image: string, names: readonly string[]) => void;
+  setBackground: (image: string, background: Vector | null) => void;
   loadRanges: (image: string) => Promise<void>;
 }
 
@@ -85,6 +90,8 @@ export const useChannels = create<ChannelsState>((set, get) => {
       change(image, ({ stains }) => ({
         stains: { ...stains, [stain]: { ...stains[stain], ...to } },
       })),
+    setOther: (image, other) => change(image, () => ({ other })),
+    setBackground: (image, background) => change(image, () => ({ background })),
     loadRanges: async (image) => {
       if (asked.has(image)) return;
       asked.add(image);
@@ -138,9 +145,8 @@ export function onChannelKey(event: KeyboardEvent, image: ShownImage | null): vo
   const place = Number(key) - 1;
   if (image.kind === 'channels') return toggleChannel(image, place);
   const state = useChannels.getState();
-  const view = VIEWS[place];
-  if (view && IMAGE_TYPES[displayOf(state, image).type].stains.length > 0)
-    state.setView(image.source, view);
+  const chosen = viewsOf(displayOf(state, image))[place];
+  if (chosen) state.setView(image.source, chosen.view);
 }
 
 type Saved = Session['spatial']['images'];
@@ -176,7 +182,9 @@ export function restoreDisplays(saved: Saved): void {
       perSample: one.per_sample,
       type: one.image_type,
       view: one.view,
-      stains: changes(one.stains),
+      stains: changes(one.stains) as Settings['stains'],
+      other: one.other,
+      background: (one.background ?? null) as Vector | null,
     };
     if (opacity != null) opacities[name] = opacity;
   }

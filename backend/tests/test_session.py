@@ -98,11 +98,17 @@ displays = st.fixed_dictionaries(
         "solo": st.none() | names,
         "per_sample": st.booleans(),
         "opacity": st.none() | fraction,
-        "image_type": st.sampled_from(["fluorescence", "h&e", "h-dab"]),
-        "view": st.sampled_from(["original", "stain-1", "stain-2", "residual"]),
+        "image_type": st.sampled_from(["fluorescence", "h&e", "h-dab", "other"]),
+        "view": st.sampled_from(["original", "stain-1", "stain-3", "residual"]),
         "stains": st.dictionaries(
-            names, st.fixed_dictionaries({"gamma": st.floats(0.1, 5)}), max_size=2
+            names,
+            st.fixed_dictionaries(
+                {"gamma": st.floats(0.1, 5), "vector": st.just((0.6, 0.7, 0))}
+            ),
+            max_size=2,
         ),
+        "other": st.lists(names, max_size=3),
+        "background": st.none() | st.tuples(*[st.floats(1, 255)] * 3),
     }
 )
 sessions = st.builds(
