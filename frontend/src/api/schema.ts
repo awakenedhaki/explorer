@@ -1240,6 +1240,33 @@ export interface components {
             visible?: boolean | null;
         };
         /**
+         * Check
+         * @description Something a diagnostic looked at, whether or not it was flagged.
+         *
+         *     Like a flag, it advises: one that was not flagged does not show that a
+         *     result is right, and its text must not say so.
+         *
+         *     Attributes:
+         *         code: Short identifier, the same whatever the data.
+         *         title: What was seen, in a few words.
+         *         message: The number, and what to do next if it was flagged.
+         *         level: How much attention it asks for; ``none`` if it was not flagged.
+         */
+        Check: {
+            /** Code */
+            code: string;
+            /** Title */
+            title: string;
+            /** Message */
+            message: string;
+            /**
+             * Level
+             * @default none
+             * @enum {string}
+             */
+            level: "none" | "info" | "warning";
+        };
+        /**
          * ColouringState
          * @description What colours the cells, and how.
          *
@@ -1414,15 +1441,15 @@ export interface components {
         };
         /**
          * Diagnostic
-         * @description What a step's diagnostic shows.
+         * @description What a step's diagnostic shows, and everything it looked at.
          */
         Diagnostic: {
             /** Data */
             data: {
                 [key: string]: unknown;
             };
-            /** Flags */
-            flags: components["schemas"]["Flag"][];
+            /** Checks */
+            checks: components["schemas"]["Check"][];
         };
         /**
          * EmbeddingState

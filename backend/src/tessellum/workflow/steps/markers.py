@@ -12,7 +12,7 @@ from tessellum.data.dataset import MAX_CATEGORIES
 from tessellum.workflow import effects as fx
 from tessellum.workflow.matrix import block_size
 from tessellum.workflow.run import AnalysisRun
-from tessellum.workflow.step import DiagnosticSet, Flag, Step, StepContext, StepParams
+from tessellum.workflow.step import Check, DiagnosticSet, Step, StepContext, StepParams
 from tessellum.workflow.steps.normalise import log_normalised_genes
 from tessellum.workflow.steps.sample_metadata import (
     CELL_COLUMN,
@@ -247,22 +247,51 @@ def ranked(table: pd.DataFrame, effect: Effect, summary: Summary) -> pd.DataFram
 
 def _diagnostics(run: AnalysisRun) -> DiagnosticSet:
     facts = run.data(NAME, "facts")
-    flags, most = [], facts["auc_max_cells"]
+    return DiagnosticSet({"facts": facts, "top": run.data(NAME, "top")}, checks(facts))
+
+
+def checks(facts: dict[str, Any]) -> list[Check]:
+    """Look at the groups that are too large or too small to use as they are.
+
+    Args:
+        facts: The step's facts.
+
+    Returns:
+        Two checks.
+    """
+    most = facts["auc_max_cells"]
     larger = [
         name
         for name, cells in zip(facts["groups"], facts["cells"], strict=True)
         if cells > most
     ]
+    sampled = Check(
+        code="auc_sampled",
+        title="The AUC uses every cell",
+        message=f"No group has more than {most:,} cells.",
+    )
     if larger:
-        message = (
-            f"The AUC uses {most:,} cells drawn at random from each group with more: "
-            f"{_listed(larger)}. The other effect sizes use every cell."
+        sampled = Check(
+            code="auc_sampled",
+            level="info",
+            title="The AUC uses part of the cells",
+            message=f"The AUC uses {most:,} cells drawn at random from each group "
+            f"with more: {_listed(larger)}. The other effect sizes use every cell.",
         )
-        flags.append(Flag(code="auc_sampled", level="info", message=message))
+    small = Check(
+        code="small_groups",
+        title="No group was left out",
+        message=f"All {len(facts['groups']):,} groups have enough cells to compare.",
+    )
     if facts["left_out"]:
-        message = f"Groups left out for having few cells: {_listed(facts['left_out'])}."
-        flags.append(Flag(code="small_groups", level="info", message=message))
-    return DiagnosticSet({"facts": facts, "top": run.data(NAME, "top")}, flags)
+        small = Check(
+            code="small_groups",
+            level="info",
+            title="Small groups were left out",
+            message="Groups left out for having few cells: "
+            f"{_listed(facts['left_out'])}.",
+        )
+    return [sampled, small]
 
 
 def _listed(names: list[str]) -> str:

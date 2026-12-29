@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 import numpy as np
 import pandas as pd
@@ -12,7 +12,7 @@ from tessellum.data.dataset import MAX_CATEGORIES
 from tessellum.workflow import geojson as gj
 from tessellum.workflow import transforms as tf
 from tessellum.workflow.run import TRANSFORM, AnalysisRun
-from tessellum.workflow.step import DiagnosticSet, Flag, Step, StepContext, StepParams
+from tessellum.workflow.step import Check, DiagnosticSet, Step, StepContext, StepParams
 from tessellum.workflow.steps.sample_metadata import (
     TABLE,
     TABLE_COLUMN,
@@ -312,75 +312,98 @@ def _diagnostics(run: AnalysisRun) -> DiagnosticSet:
         "transforms",
     )
     data = {name: run.data(NAME, name) for name in names}
-    return DiagnosticSet(data, _flags(data))
+    return DiagnosticSet(data, checks(data))
 
 
-def _flags(data: dict[str, Any]) -> list[Flag]:
-    found = []
+def checks(data: dict[str, Any]) -> list[Check]:
+    """Look at the outlines, the cells in them and the joined table.
+
+    Args:
+        data: The step's diagnostic data.
+
+    Returns:
+        The checks.
+    """
+    found: list[Check] = []
+
+    def add(code: str, flagged: bool, titles: tuple[str, str], message: str) -> None:
+        """Add a check, with its title if flagged and its title if not."""
+        title = titles[0] if flagged else titles[1]
+        level: Literal["none", "warning"] = "warning" if flagged else "none"
+        found.append(Check(code=code, title=title, message=message, level=level))
+
     regions, samples = data["regions"], data["samples"]
     empty = [r["id"] for r in regions if r["cells"] == 0]
-    if len(empty) == len(regions):
-        found.append(
-            (
-                "no_cells",
-                "No cell is in one region alone. The coordinates may be in another "
-                "coordinate system, or belong to another sample.",
-            )
+    none_filled = len(empty) == len(regions)
+    if none_filled:
+        text = (
+            "No cell is in one region alone. The coordinates may be in another "
+            "coordinate system, or belong to another sample."
         )
-    elif empty:
-        found.append(("empty_regions", f"Regions without cells: {gj.listed(empty)}."))
+    else:
+        filled = len(regions) - len(empty)
+        text = f"{filled:,} of {len(regions):,} regions have cells of their own."
+    add("no_cells", none_filled, ("No region has cells", "Regions have cells"), text)
+    if not none_filled:
+        text = f"Regions without cells: {gj.listed(empty) if empty else 'none'}."
+        titles = ("Some regions have no cells", "No region is empty")
+        add("empty_regions", bool(empty), titles, text)
     ambiguous = sum(sample["ambiguous"] for sample in samples)
+    text = "0 cells are in more than one region."
     if ambiguous > 0:
         pairs = [" and ".join(pair["regions"]) for pair in data["overlaps"]]
-        found.append(
-            (
-                "ambiguous",
-                f"{ambiguous:,} cells are in more than one region, so they are "
-                f"{AMBIGUOUS} and belong to none. Overlaps: {gj.listed(pairs, 5)}.",
-            )
+        text = (
+            f"{ambiguous:,} cells are in more than one region, so they are "
+            f"{AMBIGUOUS} and belong to none. Overlaps: {gj.listed(pairs, 5)}."
         )
+    titles = ("Cells in more than one region", "No cell is in two regions")
+    add("ambiguous", ambiguous > 0, titles, text)
     repaired = [r["id"] for r in regions if r["repaired"]]
+    text = f"0 of {len(regions):,} outlines cross themselves."
     if repaired:
-        found.append(
-            (
-                "repaired",
-                "Outlines that crossed themselves were repaired; check them in the "
-                f"spatial view: {gj.listed(repaired)}.",
-            )
+        text = (
+            "Outlines that crossed themselves were repaired; check them in the "
+            f"spatial view: {gj.listed(repaired)}."
         )
-    if data["skipped"]:
-        files = [f"{n:,} in {file}" for file, n in data["skipped"].items()]
-        found.append(
-            (
-                "not_polygons",
-                f"Features that are not polygons were left out: {gj.listed(files)}.",
-            )
-        )
-    unmeasured = [t["name"] for t in data["transforms"] if t.get("exact")]
-    if unmeasured:
-        found.append(
-            (
-                "alignment_unmeasured",
+    titles = ("Outlines were repaired", "No outline was repaired")
+    add("repaired", bool(repaired), titles, text)
+    files = [f"{n:,} in {file}" for file, n in data["skipped"].items()]
+    text = "Every feature that was read is a polygon."
+    if files:
+        text = f"Features that are not polygons were left out: {gj.listed(files)}."
+    titles = ("Features were left out", "No feature was left out")
+    add("not_polygons", bool(files), titles, text)
+    if data["transforms"]:
+        unmeasured = [t["name"] for t in data["transforms"] if t.get("exact")]
+        text = "No image was placed with the fewest landmarks possible."
+        if unmeasured:
+            text = (
                 "Aligned with the fewest landmarks possible, so the error is not "
-                f"known; add more: {gj.listed(unmeasured)}.",
+                f"known; add more: {gj.listed(unmeasured)}."
             )
+        titles = (
+            "The error of a placement is not known",
+            "Images have more than the fewest landmarks, or a matrix",
         )
+        add("alignment_unmeasured", bool(unmeasured), titles, text)
     for join in data["joins"]:
+        file = join["file"]
+        text = f"Every region with cells has a row in {file}."
         if join["unmatched_cells"] > 0:
             lost = gj.listed(join["unmatched_cell_keys"])
-            found.append(
-                (
-                    "regions_unmatched",
-                    f"Regions without a row in {join['file']}, so their cells have "
-                    f"missing values: {lost}.",
-                )
+            text = (
+                f"Regions without a row in {file}, so their cells have "
+                f"missing values: {lost}."
             )
+        titles = ("Regions without a row", "No region is without a row")
+        add("regions_unmatched", join["unmatched_cells"] > 0, titles, text)
+        text = f"Every row of {file} has a region."
         if join["unmatched_rows"] > 0:
             rows = gj.listed(join["unmatched_row_keys"])
-            found.append(
-                ("rows_unmatched", f"Rows of {join['file']} without a region: {rows}.")
-            )
-    return [Flag(code=code, level="warning", message=text) for code, text in found]
+            text = f"Rows of {file} without a region: {rows}."
+        titles = ("Rows without a region", "No row is without a region")
+        add("rows_unmatched", join["unmatched_rows"] > 0, titles, text)
+    return found
 
 
 REGIONS = Step(NAME, "Regions", RegionsParams, (), _run, _diagnostics, random=False)

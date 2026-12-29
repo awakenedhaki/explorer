@@ -9,7 +9,7 @@ import numpy as np
 from pydantic import Field
 
 from tessellum.workflow.run import AnalysisRun
-from tessellum.workflow.step import DiagnosticSet, Flag, Step, StepContext, StepParams
+from tessellum.workflow.step import Check, DiagnosticSet, Step, StepContext, StepParams
 from tessellum.workflow.steps.neighbours import metric_of, with_graph
 
 LABELS = ("a", "b")
@@ -106,18 +106,29 @@ def _diagnostics(run: AnalysisRun, *, label: str) -> DiagnosticSet:
         if run.status(step) != "not run"
         for flag in run.record(step).flags
     }
-    # Once in a run is enough.
-    flags = [
-        Flag(
-            code=FLAG,
-            level="info",
-            message="Distances between groups in a UMAP are not meaningful, nor are "
-            "the sizes of groups. It shows which cells are alike, not how different "
-            "the others are.",
-        )
-    ]
     data = {"facts": run.data(f"umap_{label}", "facts")}
-    return DiagnosticSet(data, [] if FLAG in told else flags)
+    return DiagnosticSet(data, [distances_check(told=FLAG in told)])
+
+
+def distances_check(*, told: bool) -> Check:
+    """Say what a UMAP cannot show.
+
+    Args:
+        told: Whether the other UMAP of the run is flagged for it already.
+
+    Returns:
+        The check; flagged once in a run is enough.
+    """
+    message = (
+        "Distances between groups in a UMAP are not meaningful, nor are "
+        "the sizes of groups. It shows which cells are alike, not how different "
+        "the others are."
+    )
+    if told:
+        title = "Distances: the note on the other UMAP holds here too"
+        return Check(code=FLAG, title=title, message=message)
+    title = "Distances in a UMAP say little"
+    return Check(code=FLAG, level="info", title=title, message=message)
 
 
 UMAPS = tuple(

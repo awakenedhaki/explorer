@@ -21,7 +21,7 @@ from tessellum.workflow.matrix import (
 )
 from tessellum.workflow.residuals import residual_variances, sum_counts
 from tessellum.workflow.run import AnalysisRun
-from tessellum.workflow.step import DiagnosticSet, Flag, Step, StepContext, StepParams
+from tessellum.workflow.step import Check, DiagnosticSet, Step, StepContext, StepParams
 from tessellum.workflow.steps.sample_metadata import cell_groups
 
 NAME = "normalise"
@@ -196,18 +196,33 @@ def _diagnostics(run: AnalysisRun) -> DiagnosticSet:
     data: dict[str, Any] = {name: run.data(NAME, name) for name in names}
     if data["facts"]["method"] == "pearson_residuals":
         data["residual_variance"] = run.data(NAME, "residual_variance")
-    flags = []
-    if empty := data["facts"]["empty_cells"]:
-        flags.append(
-            Flag(
-                code="empty_cells",
-                level="warning",
-                message=f"{empty:,} passing cells have no counts in the passing "
-                "genes, so all their values are 0. Consider removing them in "
-                "quality control.",
-            )
+    return DiagnosticSet(data, checks(data["facts"]))
+
+
+def checks(facts: dict[str, Any]) -> list[Check]:
+    """Look for cells without any count.
+
+    Args:
+        facts: The step's facts.
+
+    Returns:
+        One check.
+    """
+    empty = facts["empty_cells"]
+    if not empty:
+        title = "Every passing cell has counts"
+        message = "0 passing cells are without counts in the passing genes."
+        return [Check(code="empty_cells", title=title, message=message)]
+    return [
+        Check(
+            code="empty_cells",
+            level="warning",
+            title="Cells without counts",
+            message=f"{empty:,} passing cells have no counts in the passing "
+            "genes, so all their values are 0. Consider removing them in "
+            "quality control.",
         )
-    return DiagnosticSet(data, flags)
+    ]
 
 
 NORMALISE = Step(

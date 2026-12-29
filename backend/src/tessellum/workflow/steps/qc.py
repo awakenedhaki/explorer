@@ -16,7 +16,7 @@ from tessellum.session import CellSet, decode_mask
 from tessellum.workflow.bins import bin_medians, log_density, log_histogram
 from tessellum.workflow.matrix import block_size, count_blocks
 from tessellum.workflow.run import AnalysisRun
-from tessellum.workflow.step import DiagnosticSet, Flag, Step, StepContext, StepParams
+from tessellum.workflow.step import Check, DiagnosticSet, Step, StepContext, StepParams
 from tessellum.workflow.steps.sample_metadata import NO_SAMPLE, CellKeys, cell_groups
 from tessellum.workflow.tables import read_table
 
@@ -394,54 +394,99 @@ def _density(
 def _diagnostics(run: AnalysisRun) -> DiagnosticSet:
     names = ("samples", "removed", "histograms", "density", "facts")
     data = {name: run.data(NAME, name) for name in names}
-    return DiagnosticSet(data, list(_flags(data)))
+    return DiagnosticSet(data, list(checks(data)))
 
 
-def _flags(data: dict[str, Any]) -> Iterator[Flag]:
+def checks(data: dict[str, Any]) -> Iterator[Check]:
+    """Look at the cells removed, the mitochondrial genes and the samples.
+
+    Args:
+        data: The step's diagnostic data.
+
+    Yields:
+        The checks.
+    """
     facts, removed, samples = data["facts"], data["removed"], data["samples"]
-    high = [
-        f"{name} ({lost / cells:.0%})"
+    shares = {
+        name: lost / cells
         for name, cells, lost in zip(
             samples, removed["cells"], removed["removed"], strict=True
         )
-        if lost > HIGH_LOSS * cells
-    ]
+    }
+    high = [f"{name} ({x:.0%})" for name, x in shares.items() if x > HIGH_LOSS]
     if high:
-        yield Flag(
+        yield Check(
             code="high_loss",
             level="warning",
+            title=f"High loss of cells in {len(high)} of {len(samples)} samples",
             message=f"More than {HIGH_LOSS:.0%} of cells are removed from: "
             f"{', '.join(high)}. The sample may be poor, or the thresholds may not "
             "suit it.",
         )
+    else:
+        most = max(shares, key=lambda name: shares[name])
+        yield Check(
+            code="high_loss",
+            title=f"No sample loses more than {HIGH_LOSS:.0%} of its cells",
+            message=f"The largest share is {shares[most]:.1%}, in {most}.",
+        )
     if facts["mt_genes"] == 0:
-        yield Flag(
+        yield Check(
             code="no_mt_genes",
             level="warning",
+            title="No mitochondrial genes",
             message="No mitochondrial genes were found, so every percentage is 0. "
             "Change the expression, or add a gene list.",
         )
+    else:
+        yield Check(
+            code="no_mt_genes",
+            title="Mitochondrial genes were found",
+            message=f"The percentage is of {facts['mt_genes']:,} genes.",
+        )
     if facts["mt_missing"]:
-        yield Flag(
+        yield Check(
             code="mt_genes_missing",
             level="info",
+            title="Listed genes that the dataset lacks",
             message=f"{facts['mt_missing']} genes of the mitochondrial list are not "
             "in the dataset.",
         )
+    else:
+        yield Check(
+            code="mt_genes_missing",
+            title="No listed gene is missing",
+            message="Every gene of a mitochondrial list, if one was given, is in the "
+            "dataset.",
+        )
     if facts["sample_column"] is None:
-        yield Flag(
+        yield Check(
             code="one_sample",
             level="info",
+            title="Samples were not told apart",
             message="All cells were treated as one sample. If there are several, "
             "choose the column that holds them.",
         )
+        return
+    yield Check(
+        code="one_sample",
+        title="Each sample has its own thresholds",
+        message=f"{facts['sample_column']} gives {len(samples):,} groups of cells.",
+    )
     if NO_SAMPLE in samples:
         cells = removed["cells"][samples.index(NO_SAMPLE)]
-        yield Flag(
+        yield Check(
             code="cells_without_sample",
             level="warning",
+            title="Cells without a sample",
             message=f"{cells:,} cells have no sample. They were given thresholds of "
             "their own.",
+        )
+    else:
+        yield Check(
+            code="cells_without_sample",
+            title="Every cell has a sample",
+            message=f"0 of {sum(removed['cells']):,} cells are without one.",
         )
 
 

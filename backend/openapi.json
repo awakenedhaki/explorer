@@ -3357,6 +3357,40 @@
         "title": "ChannelDisplay",
         "description": "How a channel is drawn. A null is the default, such as the automatic range."
       },
+      "Check": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "none",
+              "info",
+              "warning"
+            ],
+            "title": "Level",
+            "default": "none"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "title",
+          "message"
+        ],
+        "title": "Check",
+        "description": "Something a diagnostic looked at, whether or not it was flagged.\n\nLike a flag, it advises: one that was not flagged does not show that a\nresult is right, and its text must not say so.\n\nAttributes:\n    code: Short identifier, the same whatever the data.\n    title: What was seen, in a few words.\n    message: The number, and what to do next if it was flagged.\n    level: How much attention it asks for; ``none`` if it was not flagged."
+      },
       "ColouringState": {
         "properties": {
           "kind": {
@@ -3882,21 +3916,21 @@
             "type": "object",
             "title": "Data"
           },
-          "flags": {
+          "checks": {
             "items": {
-              "$ref": "#/components/schemas/Flag"
+              "$ref": "#/components/schemas/Check"
             },
             "type": "array",
-            "title": "Flags"
+            "title": "Checks"
           }
         },
         "type": "object",
         "required": [
           "data",
-          "flags"
+          "checks"
         ],
         "title": "Diagnostic",
-        "description": "What a step's diagnostic shows."
+        "description": "What a step's diagnostic shows, and everything it looked at."
       },
       "EmbeddingState": {
         "properties": {

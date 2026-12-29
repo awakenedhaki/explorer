@@ -32,6 +32,20 @@ MEANINGS = {
 }
 """What each finding can indicate."""
 
+TITLES = {
+    "p_rise": ("P-values rise toward 1", "P-values do not rise toward 1"),
+    "p_u_shape": (
+        "P-values rise toward 0 and 1",
+        "P-values do not rise toward both ends",
+    ),
+    "p_hump": (
+        "P-values pile up in the middle",
+        "P-values do not pile up in the middle",
+    ),
+    "few_genes": ("Few genes were tested", "More than a few genes were tested"),
+}
+"""What a check of each finding is called: found, and not found."""
+
 
 @dataclass(frozen=True)
 class Thresholds:

@@ -13,7 +13,7 @@ from tessellum.workflow import pseudobulk as pb
 from tessellum.workflow import pvalues as pv
 from tessellum.workflow.matrix import block_size, passing, passing_blocks
 from tessellum.workflow.run import AnalysisRun
-from tessellum.workflow.step import DiagnosticSet, Flag, Step, StepContext, StepParams
+from tessellum.workflow.step import Check, DiagnosticSet, Step, StepContext, StepParams
 from tessellum.workflow.steps.regions import AMBIGUOUS
 from tessellum.workflow.steps.regions import COLUMN as REGION
 from tessellum.workflow.steps.sample_metadata import CELL_COLUMN, CellKeys, cell_keys
@@ -551,26 +551,47 @@ def _diagnostics(run: AnalysisRun) -> DiagnosticSet:
         "meanings": pv.MEANINGS,
         "caveat": pv.CAVEAT,
     }
-    return DiagnosticSet(data, _flags(facts, groups))
+    return DiagnosticSet(data, checks(facts, groups))
 
 
-def _flags(facts: dict[str, Any], groups: list[dict[str, Any]]) -> list[Flag]:
-    """Return one flag per kind of finding, naming the groups it is for."""
-    flags = []
+def checks(facts: dict[str, Any], groups: list[dict[str, Any]]) -> list[Check]:
+    """Look at the design and the p-values, with one check per kind of finding.
 
-    def add(code: str, level: Literal["info", "warning"], message: str) -> None:
-        flags.append(Flag(code=code, level=level, message=message))
+    Args:
+        facts: The step's facts.
+        groups: The report of each group.
 
+    Returns:
+        The checks, each naming the groups it is flagged for.
+    """
+    found: list[Check] = []
+
+    def add(
+        code: str,
+        title: str,
+        message: str,
+        level: Literal["none", "info", "warning"] = "none",
+    ) -> None:
+        found.append(Check(code=code, title=title, message=message, level=level))
+
+    tested = [g for g in groups if not g["problem"]]
+    count = f"{len(tested):,} of {len(groups):,} groups were tested."
     stopped = [f"{g['name']}: {g['problem']}" for g in groups if g["problem"]]
     if stopped:
-        add("not_tested", "warning", f"Not tested. {_listed(stopped, '; ')}.")
+        message = f"Not tested. {_listed(stopped, '; ')}."
+        add("not_tested", "Groups that were not tested", message, "warning")
+    else:
+        add("not_tested", "No group was left untested", count)
     two = [g["name"] for g in groups if g["two_samples"]]
     if two:
         message = (
             f"Only 2 samples in a condition: {_listed(two)}. With so few, the "
             "variation between samples is poorly known."
         )
-        add("two_samples", "warning", message)
+        add("two_samples", "Only 2 samples in a condition", message, "warning")
+    elif tested:
+        message = "Each tested group has 3 or more samples in both conditions."
+        add("two_samples", "No tested condition has only 2 samples", message)
     small = []
     for group in groups:
         rows = zip(group["samples"], group["used"], strict=True)
@@ -582,16 +603,24 @@ def _flags(facts: dict[str, Any], groups: list[dict[str, Any]]) -> list[Flag]:
             f"Samples with under {facts['min_cells']} cells were left out. "
             f"{_listed(small, '; ')}."
         )
-        add("small_samples", "warning", message)
+        add("small_samples", "Small samples were left out", message, "warning")
+    else:
+        message = f"Each has {facts['min_cells']} cells or more in every group."
+        add("small_samples", "No sample was left out for its size", message)
     for code, meaning in pv.MEANINGS.items():
         named = [g["name"] for g in groups if code in g["findings"]]
         if named:
             message = f"{meaning} Groups: {_listed(named)}. {pv.CAVEAT}"
-            add(code, "warning", message)
+            add(code, pv.TITLES[code][0], message, "warning")
+        elif tested:
+            add(code, pv.TITLES[code][1], f"{count} {pv.CAVEAT}")
     if facts["excluded"]:
         message = f"Not in the sample table, so left out: {_listed(facts['excluded'])}."
-        add("unmatched_samples", "info", message)
-    return flags
+        add("unmatched_samples", "Samples without a row", message, "info")
+    else:
+        message = "0 samples were left out for want of one."
+        add("unmatched_samples", "No sample is without a row", message)
+    return found
 
 
 def _listed(names: list[str], by: str = ", ") -> str:

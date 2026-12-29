@@ -13,7 +13,7 @@ from pydantic import Field, JsonValue
 
 from tessellum.session import CellSet, decode_mask
 from tessellum.workflow.run import AnalysisRun
-from tessellum.workflow.step import DiagnosticSet, Flag, Step, StepContext, StepParams
+from tessellum.workflow.step import Check, DiagnosticSet, Step, StepContext, StepParams
 from tessellum.workflow.steps.qc import CELL_SET
 from tessellum.workflow.steps.sample_metadata import CELL_COLUMN, cell_keys
 
@@ -204,18 +204,45 @@ def _changes(before: dict[str, Any], after: dict[str, Any]) -> list[dict[str, An
 
 def _diagnostics(run: AnalysisRun) -> DiagnosticSet:
     facts, moved = run.data(NAME, "facts"), run.data(NAME, "moved")
-    flags = []
+    data = {"facts": facts, "history": run.data(NAME, "history")}
+    return DiagnosticSet(data, checks(facts, moved))
+
+
+def checks(facts: dict[str, Any], moved: list[str]) -> list[Check]:
+    """Look at whether labels still fit their groups, and cells without one.
+
+    Args:
+        facts: The step's facts.
+        moved: Groups whose cells changed after they were labelled.
+
+    Returns:
+        The checks.
+    """
+    found = []
     if moved:
         message = (
             f"The cells of {facts['column']} changed after these groups were labelled: "
             f"{', '.join(moved)}. Check that each label still fits."
         )
-        flags.append(Flag(code="groups_changed", level="warning", message=message))
+        title = "Groups changed after they were labelled"
+        found.append(
+            Check(code="groups_changed", level="warning", title=title, message=message)
+        )
+    else:
+        title = "No labelled group has changed"
+        message = "Each has the cells it had when its label was given."
+        found.append(Check(code="groups_changed", title=title, message=message))
     missing = facts["cells"] - sum(label["cells"] for label in facts["labels"])
+    message = f"{missing:,} of {facts['cells']:,} passing cells have no label."
     if missing:
-        message = f"{missing:,} of {facts['cells']:,} passing cells have no label."
-        flags.append(Flag(code="unlabelled", level="info", message=message))
-    return DiagnosticSet({"facts": facts, "history": run.data(NAME, "history")}, flags)
+        title = "Cells without a label"
+        found.append(
+            Check(code="unlabelled", level="info", title=title, message=message)
+        )
+    else:
+        title = "Every passing cell has a label"
+        found.append(Check(code="unlabelled", title=title, message=message))
+    return found
 
 
 LABELS_MANUAL = Step(

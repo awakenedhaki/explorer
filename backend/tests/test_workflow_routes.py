@@ -108,6 +108,8 @@ def test_a_step_runs_and_its_outputs_show(client: TestClient) -> None:
     assert record["parameters"] == {"seconds": 0.0, "groups": 3}
     diagnostic = client.get("/api/runs/first/steps/noop/diagnostics").json()
     assert sum(diagnostic["data"]["cells"]) == before["n_obs"]
+    levels = {check["code"]: check["level"] for check in diagnostic["checks"]}
+    assert levels == {"noop": "info", "groups": "none"}
 
     view = client.get("/api/dataset?run=first").json()
     added = {c["name"] for c in view["columns"]} - {

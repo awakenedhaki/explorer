@@ -22,7 +22,7 @@ from tessellum.workflow.steps.clustering import (
     _generator,
     _purity,
     _separation,
-    sample_flags,
+    sample_checks,
 )
 from tessellum.workflow.steps.neighbours import graph, with_graph
 
@@ -191,13 +191,13 @@ def test_clusters_from_one_sample_are_flagged() -> None:
         {"name": "leiden_r1", "samples": [[81, 10, 9], [80, 10, 10]]},
         {"name": "leiden_r2", "samples": [[5, 5, 5]]},
     ]
-    [flag] = sample_flags(results, ["a", "b", "c"])
+    [flag] = sample_checks(results, ["a", "b", "c"])
     assert flag.level == "info"
     assert "leiden_r1: 0 (81% a)." in flag.message
     assert "artefact, or real biology" in flag.message
     two = [{"name": "leiden_r1", "samples": [[81, 10]]}]
-    assert sample_flags(two, ["a", "b"]) == []
-    assert sample_flags([{"name": "x", "samples": None}], None) == []
+    assert sample_checks(two, ["a", "b"]) == []
+    assert sample_checks([{"name": "x", "samples": None}], None) == []
 
 
 @pytest.mark.parametrize("resolutions", [(), (1, 1.0), (0,), (-1,)])

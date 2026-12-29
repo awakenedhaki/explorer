@@ -17,7 +17,7 @@ from tessellum.workflow.separation import (
     modularity,
     neighbourhood_purity,
 )
-from tessellum.workflow.step import DiagnosticSet, Flag, Step, StepContext, StepParams
+from tessellum.workflow.step import Check, DiagnosticSet, Step, StepContext, StepParams
 from tessellum.workflow.steps.neighbours import graph, metric_of
 from tessellum.workflow.steps.sample_metadata import CELL_COLUMN, cell_groups
 
@@ -234,12 +234,12 @@ def _purity(labels: np.ndarray, purity: np.ndarray, n: int) -> list[dict[str, An
 
 def _diagnostics(run: AnalysisRun) -> DiagnosticSet:
     data = {name: run.data(NAME, name) for name in ("results", "facts")}
-    return DiagnosticSet(data, sample_flags(data["results"], data["facts"]["samples"]))
+    return DiagnosticSet(data, sample_checks(data["results"], data["facts"]["samples"]))
 
 
-def sample_flags(
+def sample_checks(
     results: list[dict[str, Any]], samples: list[str] | None
-) -> list[Flag]:
+) -> list[Check]:
     """Say which clusters come mostly from one sample.
 
     Args:
@@ -247,14 +247,15 @@ def sample_flags(
         samples: Names of the samples; None when none were given.
 
     Returns:
-        One flag, or none. With fewer than 3 samples there is never one.
+        One check, or none: with fewer than 3 samples a large share says little.
     """
     if samples is None or len(samples) < FEWEST_SAMPLES:
         return []
-    found = []
+    found, largest = [], 0.0
     for result in results:
         counts = np.array(result["samples"])
         share = counts.max(axis=1) / counts.sum(axis=1)
+        largest = max(largest, float(share.max()))
         clusters = [
             f"{i} ({share[i]:.0%} {samples[counts[i].argmax()]})"
             for i in np.flatnonzero(share > ONE_SAMPLE)
@@ -263,11 +264,19 @@ def sample_flags(
             more = f" and {len(clusters) - 5} more" if len(clusters) > 5 else ""
             found.append(f"{result['name']}: {', '.join(clusters[:5])}{more}")
     if not found:
-        return []
+        return [
+            Check(
+                code="one_sample_clusters",
+                title="No cluster comes mostly from one sample",
+                message=f"The largest share of a cluster from one sample is "
+                f"{largest:.0%}. Those over {ONE_SAMPLE:.0%} are flagged.",
+            )
+        ]
     return [
-        Flag(
+        Check(
             code="one_sample_clusters",
             level="info",
+            title="Clusters mostly from one sample",
             message=f"Clusters with over {ONE_SAMPLE:.0%} of cells from one sample. "
             f"{'; '.join(found)}. This can be a technical artefact, or real biology.",
         )

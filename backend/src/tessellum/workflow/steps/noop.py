@@ -10,7 +10,7 @@ import pandas as pd
 from pydantic import Field
 
 from tessellum.workflow.run import AnalysisRun
-from tessellum.workflow.step import DiagnosticSet, Flag, Step, StepContext, StepParams
+from tessellum.workflow.step import Check, DiagnosticSet, Step, StepContext, StepParams
 
 TICKS = 20
 
@@ -39,8 +39,20 @@ def _diagnostics(run: AnalysisRun) -> DiagnosticSet:
     group = run.column("noop", "noop_group")
     assert group.codes is not None
     counts = np.bincount(group.codes, minlength=len(group.categories)).tolist()
-    flag = Flag(code="noop", level="info", message="This step only tests the app.")
-    return DiagnosticSet({"group": group.categories, "cells": counts}, [flag])
+    checks = [
+        Check(
+            code="noop",
+            level="info",
+            title="A test step",
+            message="This step only tests the app.",
+        ),
+        Check(
+            code="groups",
+            title="Every group has cells",
+            message=f"The smallest has {min(counts):,}.",
+        ),
+    ]
+    return DiagnosticSet({"group": group.categories, "cells": counts}, checks)
 
 
 NOOP = Step("noop", "Noop", NoopParams, (), _run, _diagnostics)

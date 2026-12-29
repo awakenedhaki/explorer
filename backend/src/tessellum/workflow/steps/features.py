@@ -11,7 +11,7 @@ from pydantic import Field
 from tessellum.workflow.matrix import block_size, passing
 from tessellum.workflow.residuals import residual_variances, sum_counts
 from tessellum.workflow.run import AnalysisRun
-from tessellum.workflow.step import DiagnosticSet, Flag, Step, StepContext, StepParams
+from tessellum.workflow.step import Check, DiagnosticSet, Step, StepContext, StepParams
 from tessellum.workflow.steps.normalise import log_normalised_blocks
 from tessellum.workflow.steps.sample_metadata import (
     CELL_COLUMN,
@@ -252,27 +252,50 @@ def _diagnostics(run: AnalysisRun) -> DiagnosticSet:
     data: dict[str, Any] = {
         name: run.data(NAME, name) for name in ("genes", "top", "facts")
     }
-    facts, flags = data["facts"], []
+    return DiagnosticSet(data, checks(data["facts"]))
+
+
+def checks(facts: dict[str, Any]) -> list[Check]:
+    """Look at which genes were selected, and how many.
+
+    Args:
+        facts: The step's facts.
+
+    Returns:
+        Two checks.
+    """
+    technical = (
+        f"{facts['technical']:,} of {facts['selected']:,} selected "
+        "genes are mitochondrial or ribosomal."
+    )
     if facts["technical"] > HIGH_TECHNICAL * facts["selected"]:
-        flags.append(
-            Flag(
-                code="technical_genes",
-                level="info",
-                message=f"{facts['technical']:,} of {facts['selected']:,} selected "
-                "genes are mitochondrial or ribosomal. Technical variation may be "
-                "driving the selection.",
-            )
+        first = Check(
+            code="technical_genes",
+            level="info",
+            title="Many selected genes are technical",
+            message=f"{technical} Technical variation may be driving the selection.",
+        )
+    else:
+        first = Check(
+            code="technical_genes",
+            title="Few selected genes are technical",
+            message=f"{technical} More than {HIGH_TECHNICAL:.0%} is flagged.",
         )
     if facts["selected"] < facts["requested"]:
-        flags.append(
-            Flag(
-                code="fewer_genes",
-                level="info",
-                message=f"Only {facts['selected']:,} genes could be selected of the "
-                f"{facts['requested']:,} asked for.",
-            )
+        second = Check(
+            code="fewer_genes",
+            level="info",
+            title="Fewer genes than asked for",
+            message=f"Only {facts['selected']:,} genes could be selected of the "
+            f"{facts['requested']:,} asked for.",
         )
-    return DiagnosticSet(data, flags)
+    else:
+        second = Check(
+            code="fewer_genes",
+            title="As many genes as asked for",
+            message=f"{facts['selected']:,} genes were selected.",
+        )
+    return [first, second]
 
 
 FEATURES = Step(
