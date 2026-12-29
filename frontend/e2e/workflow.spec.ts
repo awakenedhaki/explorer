@@ -10,6 +10,7 @@ import { expect, type Page } from '@playwright/test';
 import { TOKEN } from '../playwright.config';
 import { test } from './policy';
 import { serve, type Server } from './serve';
+import { command, openTab } from './window';
 
 // The tests share a server that offers the test step, and run in order.
 test.describe.configure({ mode: 'serial' });
@@ -61,8 +62,8 @@ const view = (page: Page) =>
 
 test('a step runs, shows progress, cancels and runs again', async ({ page }) => {
   await open(page);
-  await page.getByRole('tab', { name: 'Workflow' }).click();
-  await page.getByLabel('New run').fill('first');
+  await page.getByRole('tab', { name: 'Project' }).click();
+  await page.getByLabel('New analysis').fill('first');
   await page.getByRole('button', { name: 'Create' }).click();
   await expect(step(page)).toContainText('not run');
   await step(page).click();
@@ -73,7 +74,7 @@ test('a step runs, shows progress, cancels and runs again', async ({ page }) => 
   const progress = page.getByTestId('job-progress');
   // Losing the server for a moment is reported, and does not end the updates.
   await page.route('**/api/runs/first', (route) => route.abort(), { times: 1 });
-  await expect(page.locator('.workflow-panel .cds--inline-notification--error')).toBeVisible();
+  await expect(page.locator('.side-panel.left .cds--inline-notification--error')).toBeVisible();
   await expect(progress).toContainText(/tick \d+ of 20/, { timeout: 20_000 });
   await expect(page.getByLabel('Seconds')).toBeDisabled();
   // The views still answer while the step runs.
@@ -113,14 +114,14 @@ test('outputs appear in the pickers, and follow a rerun', async ({ page }) => {
   await open(page);
   const dismiss = page.getByRole('button', { name: 'Start fresh' });
   if (await dismiss.isVisible()) await dismiss.click();
-  await page.getByRole('tab', { name: 'Workflow' }).click();
+  await page.getByRole('tab', { name: 'Project' }).click();
   await choose(page, '#run-picker', 'first');
+  await page.getByRole('tab', { name: 'Workflow' }).click();
   await step(page).click();
   // The form shows what the step last ran with.
   await expect(page.locator('#step-noop-groups')).toContainText('3');
   await expect(page.locator('#step-noop-seed')).toHaveValue('5');
 
-  await page.getByRole('tab', { name: 'View' }).click();
   await choose(page, '#colour-by', 'noop_group');
   const fitted = await page.evaluateHandle(() => window.__tessellum!.view().camera);
   await choose(page, '#embedding-picker', 'X_noop');
@@ -144,10 +145,10 @@ test('outputs appear in the pickers, and follow a rerun', async ({ page }) => {
   await page.screenshot({ path: 'test-results/workflow-outputs.png' });
 
   // Without the run, its outputs are gone and the views go back to the source.
-  await choose(page, '#run-picker', '(no run: the source only)');
+  await openTab(page, 'Project');
+  await choose(page, '#run-picker', '(none: the source only)');
   await page.waitForFunction(() => window.__tessellum!.view().colourBy === 'cluster');
   expect((await view(page)).embedding).toBe('X_umap');
-  await page.getByRole('tab', { name: 'View' }).click();
   await page.locator('#colour-by').click();
   await expect(page.getByRole('option', { name: 'noop_group' })).toHaveCount(0);
 });
@@ -156,13 +157,13 @@ test('a session brings back the run it was showing', async ({ page }) => {
   await open(page);
   const dismiss = page.getByRole('button', { name: 'Start fresh' });
   if (await dismiss.isVisible()) await dismiss.click();
-  await page.getByRole('tab', { name: 'Workflow' }).click();
+  await page.getByRole('tab', { name: 'Project' }).click();
   await choose(page, '#run-picker', 'first');
-  await page.getByRole('tab', { name: 'View' }).click();
+  await page.getByRole('tab', { name: 'Workflow' }).click();
   await choose(page, '#colour-by', 'noop_group');
   await page.waitForFunction(() => window.__tessellum!.view().categories.length === 4);
   const saving = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Download session' }).click();
+  await command(page, 'File', 'Download session');
   await saving;
 
   await open(page);
@@ -185,18 +186,18 @@ test('stale outputs are labelled, and errors are explained', async ({ page }) =>
   await open(page);
   const dismiss = page.getByRole('button', { name: 'Start fresh' });
   if (await dismiss.isVisible()) await dismiss.click();
-  await page.getByRole('tab', { name: 'Workflow' }).click();
+  await page.getByRole('tab', { name: 'Project' }).click();
   await choose(page, '#run-picker', 'first');
+  await page.getByRole('tab', { name: 'Workflow' }).click();
   await expect(step(page)).toContainText('stale');
   await step(page).click();
   await expect(page.locator('.workflow-stale')).toContainText('out of date');
-  await page.getByRole('tab', { name: 'View' }).click();
   await choose(page, '#colour-by', 'noop_group (stale)');
   await expect(page.locator('#colour-by')).toContainText('noop_group (stale)');
 
-  await page.getByRole('tab', { name: 'Workflow' }).click();
-  await page.getByLabel('New run').fill('first');
+  await page.getByRole('tab', { name: 'Project' }).click();
+  await page.getByLabel('New analysis').fill('first');
   await page.getByRole('button', { name: 'Create' }).click();
-  await expect(page.locator('.workflow-panel')).toContainText('already a run of that name');
+  await expect(page.locator('.side-panel.left')).toContainText('already a run of that name');
   expect(sha256(dataset)).toBe(digest);
 });

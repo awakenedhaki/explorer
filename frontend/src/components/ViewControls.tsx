@@ -4,20 +4,16 @@ import { useDataset } from '../state/dataset';
 import { useImages } from '../state/images';
 import { imageOn } from '../state/imageSwitch';
 import { useLod } from '../state/lod';
-import { useOutputLabels } from '../state/outputLabels';
 import { useSpatial, type CellStyle } from '../state/spatial';
 import { useView } from '../state/view';
 import { ChannelPanel } from './ChannelPanel';
 import { ContinuousLegend } from './ContinuousLegend';
-import { GeneSearch } from './GeneSearch';
 import { ImageControls } from './ImageControls';
 import { Legend } from './Legend';
-import { SelectionPanel } from './SelectionPanel';
 import { SettledSlider } from './SettledSlider';
 import { StainPanel } from './StainPanel';
 
 const number = new Intl.NumberFormat();
-const NONE = '(none)';
 const MAIN = 'main matrix';
 const CELL_STYLES: Record<CellStyle, string> = {
   colour: 'In their colours',
@@ -25,30 +21,15 @@ const CELL_STYLES: Record<CellStyle, string> = {
   hidden: 'Hidden',
 };
 
-/** Colouring, point size, opacity and the legend. */
+/** How the views draw: layer, points, images and the legend. */
 export function ViewControls() {
   const info = useDataset((s) => s.info);
-  const labels = useOutputLabels();
   const spatial = useSpatial();
   const image = imageOn(spatial, useImages());
-  const { colourBy, colourKind, layer, pointSize, opacity } = useView();
-  const { setColourBy, setLayer, setPointSize, setOpacity } = useView();
-  const columns = (info?.columns ?? []).filter((c) => c.kind !== 'unsupported').map((c) => c.name);
+  const { layer, pointSize, opacity, setLayer, setPointSize, setOpacity } = useView();
   const layers = info?.layers ?? [];
   return (
     <div className="view-controls">
-      <Dropdown
-        id="colour-by"
-        titleText="Colour by cell column"
-        label="Choose a column"
-        items={[NONE, ...columns]}
-        itemToString={labels.column}
-        selectedItem={colourKind === 'gene' ? null : (colourBy ?? NONE)}
-        onChange={({ selectedItem }) =>
-          void setColourBy(selectedItem === NONE || !selectedItem ? null : selectedItem)
-        }
-      />
-      <GeneSearch />
       {layers.length > 0 && (
         <Dropdown
           id="layer"
@@ -94,7 +75,6 @@ export function ViewControls() {
       <ImageControls id="view" />
       <ChannelPanel id="view" image={image} />
       <StainPanel id="view" image={image} />
-      <SelectionPanel />
       <Legend />
       <ContinuousLegend />
     </div>

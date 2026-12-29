@@ -17,7 +17,6 @@ import { useMemo, useState } from 'react';
 import { CompositionChart } from '../components/charts/CompositionChart';
 import { DotPlot } from '../components/charts/DotPlot';
 import { Violins } from '../components/charts/Violins';
-import { DatasetSummary } from '../components/DatasetSummary';
 import { GeneComboBox } from '../components/GeneSearch';
 import { RankingTable } from '../components/RankingTable';
 import { downloadBlob } from '../lib/download';
@@ -234,20 +233,16 @@ function RankingTab() {
   );
 }
 
-/** The dataset, and summaries of the selection: composition, expression, ranking. */
+/** Summaries of the selection: composition, expression, ranking. */
 export function SummaryPanel() {
   return (
     <Tabs>
       <TabList aria-label="Summaries" contained>
-        <Tab>Dataset</Tab>
         <Tab>Composition</Tab>
         <Tab>Expression</Tab>
         <Tab>Ranking</Tab>
       </TabList>
       <TabPanels>
-        <TabPanel>
-          <DatasetSummary />
-        </TabPanel>
         <TabPanel>
           <CompositionTab />
         </TabPanel>

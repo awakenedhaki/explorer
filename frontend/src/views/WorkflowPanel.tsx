@@ -2,28 +2,25 @@ import {
   Accordion,
   AccordionItem,
   Button,
-  Dropdown,
   InlineNotification,
   NumberInput,
   Tag,
-  TextInput,
 } from '@carbon/react';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 
 import type { StepInfo, StepState } from '../api/client';
 import { JobProgress } from '../components/JobProgress';
 import { ParamForm, type Choices } from '../components/ParamForm';
 import { ReadingNote } from '../components/ReadingNote';
-import { RunExport } from '../components/RunExport';
 import { RunImages } from '../components/RunImages';
 import { StepDiagnostic } from '../diagnostics/StepDiagnostic';
 import { encodeCells } from '../lib/bitmask';
 import { formFields } from '../lib/schema';
 import { useDataset } from '../state/dataset';
 import { useSelection } from '../state/selection';
+import { useLayout } from '../state/layout';
 import { useWorkflow } from '../state/workflow';
 
-const SOURCE = '(no run: the source only)';
 const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
 const TAGS = {
@@ -33,48 +30,6 @@ const TAGS = {
   stale: 'magenta',
   failed: 'red',
 } as const satisfies Record<StepState['status'], string>;
-
-/** Choose or create an analysis run. */
-function RunPicker() {
-  const { runs, run, create, open, attempt } = useWorkflow();
-  const [name, setName] = useState('');
-  const path = runs.find((r) => r.name === run?.name)?.path;
-  const submit = () =>
-    void attempt(async () => {
-      await create(name.trim());
-      setName('');
-    });
-  return (
-    <>
-      <Dropdown
-        id="run-picker"
-        size="sm"
-        titleText="Analysis run"
-        label="Choose a run"
-        helperText={path && `Kept in ${path}`}
-        items={[SOURCE, ...runs.map((r) => r.name)]}
-        selectedItem={run?.name ?? SOURCE}
-        onChange={({ selectedItem }) =>
-          void attempt(() => open(selectedItem === SOURCE ? null : selectedItem))
-        }
-      />
-      <div className="new-run">
-        <TextInput
-          id="run-name"
-          size="sm"
-          labelText="New run"
-          placeholder={`run-${runs.length + 1}`}
-          value={name}
-          onChange={({ target }) => setName(target.value)}
-          onKeyDown={({ key }) => key === 'Enter' && name.trim() !== '' && submit()}
-        />
-        <Button size="sm" kind="secondary" disabled={name.trim() === ''} onClick={submit}>
-          Create
-        </Button>
-      </div>
-    </>
-  );
-}
 
 /** One step: its advice, its parameters and its progress. */
 function StepBody({ info, state, busy }: { info: StepInfo; state: StepState; busy: boolean }) {
@@ -177,30 +132,26 @@ function StepBody({ info, state, busy }: { info: StepInfo; state: StepState; bus
   );
 }
 
-/** The open run and its steps, in order. */
+/** The steps of the open analysis, in order. */
 export function WorkflowPanel() {
-  const { steps, run, memory, error } = useWorkflow();
+  const { steps, run, memory } = useWorkflow();
+  const open = useLayout((s) => s.layout.step);
+  const change = useLayout((s) => s.change);
   const busy = run?.steps.some((s) => s.status === 'running') ?? false;
   return (
     <section className="workflow-panel" aria-label="Workflow">
-      <RunPicker />
-      {error && (
-        <InlineNotification
-          kind="error"
-          lowContrast
-          title="Error"
-          subtitle={error}
-          onCloseButtonClick={() => useWorkflow.setState({ error: null })}
-        />
-      )}
       {run === null ? (
-        <p className="summary-hint">
-          Create a run to start an analysis. Its results are kept apart from your data, which is
-          never changed.
-        </p>
+        <>
+          <p className="summary-hint">
+            Create an analysis to start. Its results are kept apart from your data, which is never
+            changed.
+          </p>
+          <Button size="sm" kind="tertiary" onClick={() => change({ left_tab: 'project' })}>
+            Go to analyses
+          </Button>
+        </>
       ) : (
         <>
-          <RunExport run={run} />
           <NumberInput
             id="memory-budget"
             size="sm"
@@ -219,6 +170,8 @@ export function WorkflowPanel() {
                 state && (
                   <AccordionItem
                     key={info.name}
+                    open={open === info.name}
+                    onHeadingClick={({ isOpen }) => change({ step: isOpen ? info.name : null })}
                     title={
                       <span className="workflow-step-title">
                         {info.title}

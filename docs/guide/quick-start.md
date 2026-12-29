@@ -50,8 +50,8 @@ address printed in the terminal. Press Ctrl+C there to stop.
 
 ## 4. Try it
 
-1. Type a gene symbol in **Colour by gene**.
+1. Type a gene symbol in **Gene**, in the toolbar.
 2. Choose **Lasso**, then draw around some cells in either view.
-3. Open the **Composition** tab on the right to see what you selected.
+3. Choose **Both** in the toolbar and open the **Composition** tab to see what you selected.
 
 [The interface](interface.md) describes everything on the screen.

@@ -155,8 +155,8 @@ test('only visible channels are fetched, and settings fetch nothing', async ({ p
 
 test('an added image is drawn the same way while it is placed', async ({ page }) => {
   await open(page);
-  await page.getByRole('tab', { name: 'Workflow' }).click();
-  await page.getByLabel('New run').fill('channels');
+  await page.getByRole('tab', { name: 'Project' }).click();
+  await page.getByLabel('New analysis').fill('channels');
   await page.getByRole('button', { name: 'Create' }).click();
   await page.getByRole('button', { name: /^Regions/ }).click();
   await page.getByLabel('Add an image').fill(path.join(folder, 'stains.ome.tif'));

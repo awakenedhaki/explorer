@@ -48,6 +48,7 @@ const checkPanel = async (page: Page) => {
 };
 
 test('cells are checked per sample, reported, and can be restored', async ({ page }) => {
+  test.setTimeout(120_000); // three jobs
   await page.setViewportSize({ width: 1440, height: 1600 });
   await page.goto(`${server.url}/?token=${TOKEN}`);
   await page.waitForFunction(() => window.__tessellum?.dataset().info != null);
@@ -56,8 +57,8 @@ test('cells are checked per sample, reported, and can be restored', async ({ pag
     const kept = [{ name: 'first half', cells }];
     window.__tessellum!.selection().restore(null, kept, 10_000);
   });
-  await page.getByRole('tab', { name: 'Workflow' }).click();
-  await page.getByLabel('New run').fill('first');
+  await page.getByRole('tab', { name: 'Project' }).click();
+  await page.getByLabel('New analysis').fill('first');
   await page.getByRole('button', { name: 'Create' }).click();
   await page.getByRole('button', { name: /^Quality control/ }).click();
 
@@ -90,7 +91,6 @@ test('cells are checked per sample, reported, and can be restored', async ({ pag
   await page.screenshot({ path: 'test-results/qc.png' });
 
   // The flags colour the views.
-  await page.getByRole('tab', { name: 'View' }).click();
   await choose(page, '#colour-by', 'qc_pass');
   await expect(page.locator('.legend')).toContainText('False');
 
@@ -102,10 +102,12 @@ test('cells are checked per sample, reported, and can be restored', async ({ pag
 });
 
 test('passing cells are normalised, and variable genes selected', async ({ page }) => {
+  test.setTimeout(120_000);
   await page.setViewportSize({ width: 1440, height: 1600 });
   await page.goto(`${server.url}/?token=${TOKEN}`);
-  await page.getByRole('tab', { name: 'Workflow' }).click();
+  await page.getByRole('tab', { name: 'Project' }).click();
   await choose(page, '#run-picker', 'first');
+  await page.getByRole('tab', { name: 'Workflow' }).click();
 
   const normalise = page.getByRole('button', { name: /^Normalisation/ });
   await normalise.click();
@@ -149,8 +151,9 @@ test('passing cells are normalised, and variable genes selected', async ({ page 
 test('components are computed, explained and shown', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1600 });
   await page.goto(`${server.url}/?token=${TOKEN}`);
-  await page.getByRole('tab', { name: 'Workflow' }).click();
+  await page.getByRole('tab', { name: 'Project' }).click();
   await choose(page, '#run-picker', 'first');
+  await page.getByRole('tab', { name: 'Workflow' }).click();
   // Normalisation was changed above, so the selection is stale.
   const features = page.getByRole('button', { name: /^Feature selection/ });
   if ((await features.textContent())?.includes('stale')) {
@@ -183,8 +186,9 @@ test('neighbours are linked, and two UMAPs compared', async ({ page }) => {
   test.setTimeout(600_000);
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto(`${server.url}/?token=${TOKEN}`);
-  await page.getByRole('tab', { name: 'Workflow' }).click();
+  await page.getByRole('tab', { name: 'Project' }).click();
   await choose(page, '#run-picker', 'first');
+  await page.getByRole('tab', { name: 'Workflow' }).click();
 
   const graph = page.getByRole('button', { name: /^Neighbour graph/ });
   await graph.click();
@@ -228,8 +232,9 @@ test('cells are clustered, and the clusters examined', async ({ page }) => {
   test.setTimeout(600_000);
   await page.setViewportSize({ width: 1440, height: 1600 });
   await page.goto(`${server.url}/?token=${TOKEN}`);
-  await page.getByRole('tab', { name: 'Workflow' }).click();
+  await page.getByRole('tab', { name: 'Project' }).click();
   await choose(page, '#run-picker', 'first');
+  await page.getByRole('tab', { name: 'Workflow' }).click();
   await page.getByRole('button', { name: /^Clustering/ }).click();
   await choose(page, '#step-clustering-sample_column', 'sample');
   await page.getByRole('button', { name: 'Run', exact: true }).click();
@@ -251,7 +256,6 @@ test('cells are clustered, and the clusters examined', async ({ page }) => {
   expect(violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
   await page.screenshot({ path: 'test-results/clusters.png' });
   await window.getByRole('button', { name: 'Close' }).click();
-  await page.getByRole('tab', { name: 'View' }).click();
   await expect(page.locator('#colour-by')).toContainText('leiden_r1');
 });
 
@@ -259,8 +263,9 @@ test('markers rank the genes of each cluster by effect size', async ({ page }) =
   test.setTimeout(600_000);
   await page.setViewportSize({ width: 1440, height: 1600 });
   await page.goto(`${server.url}/?token=${TOKEN}`);
-  await page.getByRole('tab', { name: 'Workflow' }).click();
+  await page.getByRole('tab', { name: 'Project' }).click();
   await choose(page, '#run-picker', 'first');
+  await page.getByRole('tab', { name: 'Workflow' }).click();
   await page.getByRole('button', { name: /^Cluster markers/ }).click();
   await choose(page, '#step-markers-group_column', 'leiden_r0.5');
   await page.getByRole('button', { name: 'Run', exact: true }).click();
@@ -292,16 +297,16 @@ test('markers rank the genes of each cluster by effect size', async ({ page }) =
   expect(violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
   await page.screenshot({ path: 'test-results/marker-plots.png' });
   await window.getByRole('button', { name: 'Close' }).click();
-  await page.getByRole('tab', { name: 'View' }).click();
-  await expect(page.getByText(name).first()).toBeVisible();
+  await expect(page.locator('#right-panel').getByText(name).first()).toBeVisible();
 });
 
 test('clusters are given labels, and each change is kept', async ({ page }) => {
   test.setTimeout(600_000);
   await page.setViewportSize({ width: 1440, height: 1600 });
   await page.goto(`${server.url}/?token=${TOKEN}`);
-  await page.getByRole('tab', { name: 'Workflow' }).click();
+  await page.getByRole('tab', { name: 'Project' }).click();
   await choose(page, '#run-picker', 'first');
+  await page.getByRole('tab', { name: 'Workflow' }).click();
   await page.getByRole('button', { name: /^Cell labels/ }).click();
   await choose(page, '#step-labels_manual-groups-column', 'leiden_r0.5');
   await page.getByRole('button', { name: 'Edit labels' }).click();
@@ -346,8 +351,9 @@ test('conditions are compared by sample, with what to doubt', async ({ page }) =
   test.setTimeout(600_000);
   await page.setViewportSize({ width: 1440, height: 1600 });
   await page.goto(`${server.url}/?token=${TOKEN}`);
-  await page.getByRole('tab', { name: 'Workflow' }).click();
+  await page.getByRole('tab', { name: 'Project' }).click();
   await choose(page, '#run-picker', 'first');
+  await page.getByRole('tab', { name: 'Workflow' }).click();
   await page.getByRole('button', { name: /^Differential expression/ }).click();
   await choose(page, '#step-de-group_column', 'cluster');
   await choose(page, '#step-de-sample_column', 'sample');
@@ -366,6 +372,12 @@ test('conditions are compared by sample, with what to doubt', async ({ page }) =
   await expect(report.getByTestId('p-values')).toBeVisible();
   await expect(report.getByRole('row')).toHaveCount(21);
   await report.locator('tbody button').first().click();
+  await checkPanel(page);
+  // A long name wraps instead of pushing the numbers out.
+  await report
+    .locator('tbody button')
+    .first()
+    .evaluate((button) => (button.firstChild!.textContent = 'ENSG00000198804.2_MT-CO1'));
   await checkPanel(page);
   await report.scrollIntoViewIfNeeded();
   await page.screenshot({ path: 'test-results/de.png' });

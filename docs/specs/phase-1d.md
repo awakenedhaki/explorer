@@ -1,6 +1,6 @@
 # Phase 1D: workbench and transcripts
 
-Draft for the owner's review, 2026-12-28. Nothing here is built.
+Draft for the owner's review, 2026-12-28. P1D-01 is built; the rest is a proposal until accepted.
 
 ## Context for every Phase 1D step
 
@@ -187,6 +187,19 @@ Branch `p1d/01-window`. Depends on P1C-07. Covers WB-F1, WB-N2, WB-N3.
 **Tests.** Vitest: every command has a title, and no two share a shortcut. Playwright: each menu, tab and divider by keyboard alone; the layout after a reload; at 1280 by 800 the page does not scroll. The existing end-to-end tests pass, changed only in how they find a control. Axe finds no fault in light and dark.
 
 **Done when.** Every end-to-end test that passes before this step passes after it, and the pull request lists where each control went.
+
+**As built.**
+
+- Until P1D-02 moves the reports of the steps to the centre, **Plots** holds the summaries of the selection: composition, expression and ranking (owner, 2026-12-29). **Map** is the embedding and the tissue, and is what shows at first. In **Both**, the two views are one above the other.
+- A tool that draws needs the map: choosing Lasso or Box while only plots are shown gives **Both**. So does drawing a region or a box on an image. Placing landmarks shows the map alone.
+- One step is open at a time in the accordion, because `step` is one name. The Analyse menu opens a step there.
+- The mode of a selection (new, add, subtract, intersect) is in the toolbar while a lasso or a box is chosen. In the bar, it could not be seen, or changed back, without a selection.
+- `components/Dock.tsx` is a panel with its divider, so that the divider is in a landmark. The left panel goes from 200 to 640 px, because the reports are in it until P1D-02; the right one from 260 to 480, and the code from 96 to 400.
+- The code dock is closed at first, and has only **Save script** until P1D-04.
+- Whether the engine answers is known from the app's own requests. Only after one was not answered is it asked again, every 3 seconds.
+- **Save report** is in the File menu and **Save script** in the Script menu; the button **Export run** is gone. Creating an analysis opens the Workflow tab.
+- The interface says *analysis* where a control moved. The wording inside the steps, and *stale*, change with P1D-02, as do messages from the backend.
+- Edit has only **Clear selection**, and Help only the list of shortcuts, because the app does nothing else of the kind today.
 
 ### P1D-02 Step frame
 
@@ -633,7 +646,7 @@ The recommended answer is first. The step named waits for it, unless it says oth
 - [ ] **Transcripts in scope?** (a) Yes. `docs/requirements.md` and `docs/phase-1-brief.md` leave out transcripts and cell outlines, and change with this spec. (b) No, and P1D-14 to P1D-17 are dropped. Blocks P1D-14.
 - [ ] **Release.** (a) 1.0.0 waits for P1D-01 to P1D-13 and P1D-18, because its users are the bench scientists this layout is for. Transcripts follow in 1.1.0. (b) 1.0.0 ships with the present layout, and all of Phase 1D follows. Changes what P3-07 waits for.
 - [ ] **SNN graph as the default?** (a) For new analyses. Their clusters then differ from scanpy's defaults, and the guide says so. (b) Offered, with the weighted graph as the default. Needed by P1D-09.
-- [ ] **Panel divider.** (a) Allow one more control that is not Carbon's, because it exports none. (b) Panels that only open and close. Needed by P1D-01.
+- [x] **Panel divider.** (a) Allow one more control that is not Carbon's, because it exports none. (b) Panels that only open and close. *Decided on 2026-12-29: (a).*
 - [ ] **Limits of the new checks.** (a) Those in P1D-03, marked provisional, and revisited on real data. (b) Others. Needed by P1D-05, P1D-07 and P1D-09.
 - [ ] **Spike-ins after quality control.** (a) Leave them in, as today, with a check that says so. (b) Leave them out of size factors, variable genes and markers, because they are not the cell's own RNA. This changes results, so it needs its own step. Does not block.
 - [ ] **Target for transcripts.** (a) 30 frames per second, as in S2, on a section of a size you name. (b) A target set after the first measurements. Needed by P1D-14.

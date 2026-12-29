@@ -3,12 +3,13 @@
 ## Sessions
 
 Tessellum saves your work about 5 seconds after each change: the views,
-colouring, filters, current selection and saved sets. It also keeps which image is on, and
+colouring, filters, current selection, saved sets and the layout of the window. The status
+bar says when. It also keeps which image is on, and
 the opacity and channel settings of every image. The next time you open the
 same dataset it offers to restore them.
 
 If you choose **Start fresh**, your next change replaces the saved session. To
-keep a session, use **Download session** first. **Open session** loads such a
+keep a session, use **Download session** in the **File** menu first. **Open session** loads such a
 file.
 
 A session belongs to one dataset, recognised by its contents, so it still works
@@ -28,7 +29,7 @@ of `tessellum`.
 
 ## Exporting selections
 
-The download button beside a saved set gives a CSV with one column, `cell_id`.
+In the **Cell sets** tab, the download button beside a set gives a CSV with one column, `cell_id`.
 **Download all sets** gives one row per cell and a `TRUE` or `FALSE` column per
 set, which joins back to your data:
 

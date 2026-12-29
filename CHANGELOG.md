@@ -8,6 +8,10 @@ All notable changes to this project are recorded here. The format follows
 
 ### Added
 
+- The window has a new layout: menus, a toolbar, a left panel for the project, the workflow and
+  cell sets, the views or plots in the centre, view settings on the right, and a status bar.
+  Panels resize by dragging or by keyboard, and the layout is saved with the session. Themes
+  can be chosen, and Cmd or Ctrl with E saves the script.
 - A choice of distance for the neighbour graph, and so for UMAP and clustering:
   Euclidean, cosine, correlation or Manhattan. Purity is measured by the same one.
 - Prepared stores and added images keep every channel of an image, at its original

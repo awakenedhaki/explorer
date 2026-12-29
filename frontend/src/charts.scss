@@ -253,6 +253,16 @@
   margin-bottom: 0.5rem;
 }
 
+// In a narrow panel a long gene name wraps, so that the numbers stay in view.
+.side-panel .marker-table {
+  th[scope='row'],
+  .cds--btn {
+    inline-size: auto; // Carbon's is as wide as its text
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+}
+
 .cluster-details h4 {
   margin: 1.5rem 0 0.25rem;
   font-size: 0.875rem;

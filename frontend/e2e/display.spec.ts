@@ -50,9 +50,10 @@ const saved = (page: Page) =>
 test('a session keeps which image is on, and the settings of each', async ({ page }) => {
   test.setTimeout(90_000);
   await open(page);
-  const image = (name: string) => page.getByRole('switch', { name, exact: true });
-  await page.getByRole('tab', { name: 'Workflow' }).click();
-  await page.getByLabel('New run').fill('display');
+  const image = (name: string) =>
+    page.locator('#right-panel').getByRole('switch', { name, exact: true });
+  await page.getByRole('tab', { name: 'Project' }).click();
+  await page.getByLabel('New analysis').fill('display');
   await page.getByRole('button', { name: 'Create' }).click();
   await page.getByRole('button', { name: /^Regions/ }).click();
   await page.getByLabel('Add an image').fill(path.join(folder, 'stains.ome.tif'));
@@ -64,7 +65,6 @@ test('a session keeps which image is on, and the settings of each', async ({ pag
     .first()
     .setInputFiles({ name: 'a.csv', mimeType: 'text/csv', buffer: Buffer.from('2,0,0\n0,2,0\n') });
   await expect(page.getByText('Placed on this sample by a.csv.')).toBeVisible();
-  await page.getByRole('tab', { name: 'View' }).click();
 
   // Settings for two images; the added one is on.
   await image('decimals').focus();
@@ -73,7 +73,7 @@ test('a session keeps which image is on, and the settings of each', async ({ pag
   await image('slide').focus();
   await page.keyboard.press('Space');
   await expect(image('slide')).toBeChecked();
-  await page.getByRole('slider', { name: 'Image opacity' }).focus();
+  await page.locator('#right-panel').getByRole('slider', { name: 'Image opacity' }).focus();
   await page.keyboard.press('ArrowLeft');
   await page.evaluate(() => {
     const change = { visible: true, colour: '#0080FF', range: [100, 30000], gamma: 2 };

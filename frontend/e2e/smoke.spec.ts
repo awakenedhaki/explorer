@@ -37,11 +37,11 @@ test('shows the small fixture and makes no outside requests', async ({ page }) =
 
 test('side panels collapse and expand by keyboard', async ({ page }) => {
   await open(page);
-  const button = page.getByRole('button', { name: 'Collapse summary' });
+  const button = page.getByRole('button', { name: 'Hide project panel' });
   await button.focus();
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('cell-count')).toBeHidden();
-  await page.getByRole('button', { name: 'Expand summary' }).press('Enter');
+  await page.getByRole('button', { name: 'Show project panel' }).press('Enter');
   await expect(page.getByTestId('cell-count')).toBeVisible();
 });
 

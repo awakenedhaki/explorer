@@ -32,8 +32,8 @@ const start = async (page: Page, run: string) => {
   await page.setViewportSize({ width: 1440, height: 1400 });
   await page.goto(`${server.url}/?token=${TOKEN}`);
   await page.waitForFunction(() => window.__tessellum?.spatial().firstFrameAt != null);
-  await page.getByRole('tab', { name: 'Workflow' }).click();
-  await page.getByLabel('New run').fill(run);
+  await page.getByRole('tab', { name: 'Project' }).click();
+  await page.getByLabel('New analysis').fill(run);
   await page.getByRole('button', { name: 'Create' }).click();
   await page.getByRole('button', { name: /^Regions/ }).click();
 };
@@ -59,7 +59,7 @@ test('a tissue microarray gets its cores and their metadata', async ({ page }) =
     mimeType: 'application/json',
     buffer: Buffer.from('[]'),
   });
-  await expect(page.locator('.workflow-panel')).toContainText('Export as FeatureCollection');
+  await expect(page.locator('#left-panel')).toContainText('Export as FeatureCollection');
   await files.first().setInputFiles(`${FIXTURES}/tma_cores.geojson`);
   await expect(page.locator('#step-regions-files-0-file')).toContainText('tma_cores.geojson');
   await choose(page, 'files-0-id_property', 'name');
@@ -130,7 +130,7 @@ test('a drawn region is exported, and imported unchanged', async ({ page }, info
     [2300, 400],
     [2300, 800],
   ]);
-  await expect(page.locator('.workflow-panel')).toContainText('inside one region');
+  await expect(page.locator('#left-panel')).toContainText('inside one region');
   await choose(page, 'drawn-tool', 'Move the view');
   await name.fill('tumour');
 
