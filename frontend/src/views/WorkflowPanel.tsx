@@ -107,11 +107,11 @@ function StepBody({ info, state, busy }: { info: StepInfo; state: StepState; bus
           onChange={(_, { value }) => setForm(info.name, { ...form, seed: Number(value) })}
         />
       )}
-      <Button size="sm" disabled={busy} onClick={() => void attempt(() => start(info.name))}>
+      <Button size="sm" disabled={busy} onClick={() => void attempt(() => start([info.name]))}>
         {outputs === null ? 'Run' : 'Run again'}
       </Button>
       {job && job.state !== 'done' && (
-        <JobProgress job={job} onCancel={() => void attempt(() => cancel(info.name))} />
+        <JobProgress job={job} onCancel={() => void attempt(cancel)} />
       )}
       {finished && (
         <p className="summary-hint">Results from {dateTime.format(new Date(finished))}.</p>

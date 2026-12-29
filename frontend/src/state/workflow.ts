@@ -26,6 +26,7 @@ import {
 } from '../api/client';
 import { changedSteps, columnStep, defaultColumn, defaultEmbedding } from '../lib/outputs';
 import { formFields, initialValues } from '../lib/schema';
+import { sameValue } from '../lib/stepRows';
 import { useDataset } from './dataset';
 import { useSummaries } from './summaries';
 import { useView } from './view';
@@ -48,6 +49,10 @@ interface WorkflowState {
   /** The files of regions kept with the open run. */
   regionFiles: RegionFileInfo[];
   forms: Record<string, StepForm>;
+  /** What each step with results last ran with. */
+  ran: Record<string, StepForm>;
+  /** The step that runs and those that follow it, which start one by one. */
+  queue: string[];
   /** Memory each step plans for, in GiB. */
   memory: number;
   error: string | null;
@@ -61,8 +66,12 @@ interface WorkflowState {
   upload: (file: File) => Promise<string>;
   /** The same for a GeoJSON file of regions. */
   uploadRegions: (file: File) => Promise<string>;
-  start: (step: string) => Promise<void>;
-  cancel: (step: string) => Promise<void>;
+  /** Put back the settings that a step's results come from. */
+  revert: (step: string) => void;
+  /** Run steps in order. If one fails or is cancelled, the rest do not start. */
+  start: (steps: string[]) => Promise<void>;
+  /** Stop the step that runs, and start none after it. */
+  cancel: () => Promise<void>;
   /** Read the open run again. */
   refresh: () => Promise<void>;
   /** Do something, showing its error if it fails. */
@@ -79,7 +88,7 @@ async function showOutputs(run: string | null, changed: readonly string[]): Prom
   await useDataset.getState().showRun(run);
   const info = useDataset.getState().info;
   if (info === null) return;
-  const isChanged = (old: string | null, now: string | null) =>
+  const isNew = (old: string | null, now: string | null) =>
     old !== now || (now !== null && changed.includes(now));
 
   const view = useView.getState();
@@ -88,14 +97,14 @@ async function showOutputs(run: string | null, changed: readonly string[]): Prom
     await view.setEmbedding(defaultEmbedding(info));
   } else {
     const step = (of: typeof info | null) => of?.embedding_steps[embedding] ?? null;
-    if (isChanged(step(before), step(info))) await view.setEmbedding(embedding, view.camera);
+    if (isNew(step(before), step(info))) await view.setEmbedding(embedding, view.camera);
   }
 
   /** The column to load instead of `name`; undefined to leave it as it is. */
   const reload = (name: string | null, otherwise: string | null) => {
     if (name === null) return undefined;
     if (!info.columns.some((c) => c.name === name)) return otherwise;
-    return isChanged(columnStep(before, name), columnStep(info, name)) ? name : undefined;
+    return isNew(columnStep(before, name), columnStep(info, name)) ? name : undefined;
   };
   if (view.colourKind !== 'gene') {
     const column = reload(view.colourBy, defaultColumn(info));
@@ -108,29 +117,91 @@ async function showOutputs(run: string | null, changed: readonly string[]): Prom
   if (groups !== undefined) await summaries.setGroupColumn(groups);
 }
 
+const defaults = (step: StepInfo): StepForm => ({
+  params: initialValues(formFields(step.parameters)),
+  seed: 0,
+});
+
+/** Whether a step's form differs from what its results come from, or from a new one. */
+export function settingsChanged(
+  { forms, ran }: Pick<WorkflowState, 'forms' | 'ran'>,
+  step: StepInfo,
+): boolean {
+  const form = forms[step.name];
+  if (form === undefined) return false;
+  const last = ran[step.name] ?? defaults(step);
+  return !sameValue(form.params, last.params) || (step.random && form.seed !== last.seed);
+}
+
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 export const useWorkflow = create<WorkflowState>((set, get) => {
   let timer: number | undefined;
   /** Counts opened runs, so an answer about an earlier one is dropped. */
   let opened = 0;
+  /** The forms that steps were started with. */
+  let sent: Record<string, StepForm> = {};
+  /** While a step is being started, the run still tells of the job before. */
+  let starting = false;
+  /** Counts started steps, for the same reason. */
+  let submitted = 0;
 
   async function refresh(): Promise<void> {
     window.clearTimeout(timer);
     const { run } = get();
     if (run === null) return;
     const seq = opened;
+    const asked = submitted;
     const now = await fetchRun(run.name);
     if (seq !== opened) return;
     const changed = changedSteps(get().run, now);
-    set({ run: now });
+    const records = await ranWith(now, changed);
+    if (seq !== opened) return;
+    // The record may write the same settings in another way, such as with a default filled in.
+    const same = Object.entries(records).filter(([step]) => get().forms[step] === sent[step]);
+    set({
+      run: now,
+      ran: { ...get().ran, ...records },
+      forms: { ...get().forms, ...Object.fromEntries(same) },
+    });
     if (changed.length > 0) await showOutputs(now.name, changed);
-    if (seq === opened) follow(now);
+    // An answer from before a step was started says nothing of it.
+    if (seq === opened && asked === submitted && !starting) await goOn(now);
+    if (seq === opened) follow(get().run ?? now);
+  }
+
+  /** Start the next step in the queue once the one before it is done. */
+  async function goOn(run: RunState): Promise<void> {
+    const [current, ...rest] = get().queue;
+    const job = run.steps.find((s) => s.name === current)?.job?.state;
+    if (current === undefined || job === 'queued' || job === 'running') return;
+    set({ queue: job === 'done' ? rest : [] });
+    const [next] = get().queue;
+    if (next === undefined) return;
+    try {
+      await submit(run.name, next);
+    } catch (error) {
+      set({ queue: [], error: message(error) });
+    }
+  }
+
+  async function submit(run: string, step: string): Promise<void> {
+    const { forms, memory } = get();
+    const form = forms[step];
+    if (form === undefined) throw new Error(`no settings for ${step}`);
+    sent[step] = form;
+    starting = true;
+    try {
+      await startStep(run, step, { ...form, memory_budget_bytes: memory * 2 ** 30 });
+    } finally {
+      starting = false;
+      submitted += 1;
+    }
   }
 
   function follow(run: RunState): void {
     window.clearTimeout(timer);
-    if (run.steps.some((s) => s.status === 'running')) {
+    if (get().queue.length > 0 || run.steps.some((s) => s.status === 'running')) {
       timer = window.setTimeout(() => void poll(), POLL_MS);
     }
   }
@@ -157,14 +228,15 @@ export const useWorkflow = create<WorkflowState>((set, get) => {
     }
   }
 
-  /** Each step's defaults, or what it last ran with in this run. */
-  async function formsOf(run: RunState | null): Promise<Record<string, StepForm>> {
-    const forms = get().steps.map(async (step): Promise<[string, StepForm]> => {
-      const params = initialValues(formFields(step.parameters));
-      const done = run?.steps.find((s) => s.name === step.name)?.outputs != null;
-      if (run === null || !done) return [step.name, { params, seed: 0 }];
+  /** What those of the named steps that have results last ran with. */
+  async function ranWith(run: RunState, names: string[]): Promise<Record<string, StepForm>> {
+    const done = get().steps.filter(
+      ({ name }) => names.includes(name) && run.steps.find((s) => s.name === name)?.outputs != null,
+    );
+    const forms = done.map(async (step): Promise<[string, StepForm]> => {
       const record = await fetchRecord(run.name, step.name);
-      return [step.name, { params: { ...params, ...record.parameters }, seed: record.seed }];
+      const params = { ...defaults(step).params, ...record.parameters };
+      return [step.name, { params, seed: record.seed }];
     });
     return Object.fromEntries(await Promise.all(forms));
   }
@@ -176,6 +248,8 @@ export const useWorkflow = create<WorkflowState>((set, get) => {
     tables: [],
     regionFiles: [],
     forms: {},
+    ran: {},
+    queue: [],
     memory: 4,
     error: null,
     attempt,
@@ -199,20 +273,26 @@ export const useWorkflow = create<WorkflowState>((set, get) => {
       const seq = ++opened;
       window.clearTimeout(timer);
       const run = name === null ? null : await fetchRun(name);
-      const forms = await formsOf(run);
+      const names = get().steps.map((s) => s.name);
+      const ran = run === null ? {} : await ranWith(run, names);
+      const forms = {
+        ...Object.fromEntries(get().steps.map((s) => [s.name, defaults(s)])),
+        ...ran,
+      };
       const [tables, regionFiles] =
         run === null
           ? [[], []]
           : await Promise.all([fetchTables(run.name), fetchRegionFiles(run.name)]);
       if (seq !== opened) return;
-      set({ run, forms, tables, regionFiles });
+      sent = {};
+      set({ run, forms, ran, queue: [], tables, regionFiles });
       await showOutputs(name, []);
       if (run !== null && seq === opened) follow(run);
     },
     setForm: (step, form) => set({ forms: { ...get().forms, [step]: form } }),
     upload: async (file) => {
       const { run } = get();
-      if (run === null) throw new Error('open a run first');
+      if (run === null) throw new Error('open an analysis first');
       const table = await uploadTable(run.name, file);
       if (get().run?.name === run.name) {
         set({ tables: [...get().tables.filter((t) => t.name !== table.name), table] });
@@ -221,22 +301,34 @@ export const useWorkflow = create<WorkflowState>((set, get) => {
     },
     uploadRegions: async (file) => {
       const { run } = get();
-      if (run === null) throw new Error('open a run first');
+      if (run === null) throw new Error('open an analysis first');
       const added = await uploadRegions(run.name, file);
       if (get().run?.name === run.name) {
         set({ regionFiles: [...get().regionFiles.filter((f) => f.name !== added.name), added] });
       }
       return added.name;
     },
-    start: async (step) => {
-      const { run, forms, memory } = get();
-      const form = forms[step];
-      if (run === null || form === undefined) return;
-      await startStep(run.name, step, { ...form, memory_budget_bytes: memory * 2 ** 30 });
-      await refresh();
+    revert: (step) => {
+      const last = get().ran[step];
+      if (last) get().setForm(step, last);
     },
-    cancel: async (step) => {
-      const job = get().run?.steps.find((s) => s.name === step)?.job;
+    start: async (steps) => {
+      const { run, queue } = get();
+      const [first] = steps;
+      if (run === null || first === undefined || queue.length > 0) return;
+      set({ queue: steps });
+      try {
+        await submit(run.name, first);
+      } catch (error) {
+        set({ queue: [] });
+        throw error;
+      }
+      await poll();
+    },
+    cancel: async () => {
+      const { run, queue } = get();
+      const job = run?.steps.find((s) => s.status === 'running')?.job;
+      set({ queue: queue.slice(0, 1) });
       if (!job) return;
       await cancelJob(job.id);
       await refresh();
