@@ -233,7 +233,7 @@ Branch `p1c/04-channel-panel`. Depends on P1C-03. Covers IM-F5 to IM-F8, IM-F18 
 - The range is kept with the image, so one prepared or added since P1C-02 must be prepared or added again. No release has written them.
 - `GET /api/image-ranges/{name}` gives the range that the samples share. It reads after the image is shown, and until then a sample uses its own. For a dataset that is not prepared, it opens the image of every sample.
 - An added image lies on one sample, so it shares no range.
-- All channels are grey until P1C-05 gives them colours, so two that overlap cannot be told apart yet. Solo helps.
+- All channels were grey until P1C-05.
 - The Xenium names are used only when an image has all four stains, in any order of the markers.
 - Each image has its own opacity.
 - The session keeps only the settings that were changed, by image name and channel name; null is the default. So a default that changes later, such as the colours of P1C-05, also reaches old sessions. `ImageDisplay` has `solo`, `per_sample` and `opacity` too. The fields for stains come with P1C-06.
@@ -277,6 +277,9 @@ The last column is the CIEDE2000 difference between the two most similar colours
 
 **As built.**
 
+- Up to four channels are shown at first, where P1C-04 showed one. An image with one channel stays grey.
+- A palette with fewer colours than the image has channels gives them in turn. The note then says so if two that are shown get the same one. It names a palette only when that palette helps.
+- `lib/colour.ts` has the difference. It agrees with scikit-image to 0.01.
 - Carbon's slider reports values that were set elsewhere, one render late. Two of these in quick succession made it and the panel answer each other without end, and the page went blank. `components/SettledSlider.tsx` prevents this, also for point size and opacity.
 - Split in three, because it passes 600 lines: `p1c/05a-settled-sliders`, `p1c/05b-palettes`, then `p1c/05-channel-colours` for the picker and the wheel.
 

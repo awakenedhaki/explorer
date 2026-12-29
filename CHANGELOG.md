@@ -23,7 +23,10 @@ All notable changes to this project are recorded here. The format follows
   image before. Prepare a dataset again to have them all in its prepared store.
 - A panel for the channels of an image: show, solo, range over a histogram, gamma, and an
   automatic range that samples share unless you choose otherwise. The keys 1 to 8 show and
-  hide channels. They are all shown in grey for now.
+  hide channels.
+- A palette for the channels of an image. By default, up to four channels are shown at once,
+  in a palette friendly to colour blindness. A note names two channels whose colours are hard
+  to tell apart.
 - An image that is placed by landmarks has its own channel settings, beside those of the image
   under the cells.
 - The session keeps which image is on, also an added one, and the settings of every image. The
@@ -48,7 +51,7 @@ All notable changes to this project are recorded here. The format follows
   from elsewhere, such as by a session.
 - Images with fluorescent stains are no longer drawn in false colour. Of an image
   with four channels, the first three were taken for red, green and blue, and the
-  fourth was dropped. The first is now shown in grey. An image that was prepared
+  fourth was dropped. Each is now a channel of its own. An image that was prepared
   or added earlier keeps its colours: prepare the dataset again, or add the image
   again under another name.
 - An image that is mostly empty, such as a small area on a large slide, is no longer drawn

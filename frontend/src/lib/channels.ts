@@ -1,9 +1,12 @@
 /** How the channels of an image are drawn: the user's settings, and their defaults. */
+import { difference, rgbOf } from './colour';
 import type { LegendEntry } from './figure';
 import type { ImageInfo } from './imageTiles';
 
 /** More channels than this are not drawn at once. */
 export const MAX_CHANNELS = 8;
+/** Further channels are hidden until they are turned on. */
+const SHOWN_AT_FIRST = 4;
 
 export interface ChannelDisplay {
   visible: boolean;
@@ -40,9 +43,57 @@ export interface ChannelStyle {
   gamma: number;
 }
 
-function rgb(hex: string): [number, number, number] {
-  const n = Number.parseInt(hex.slice(1), 16);
-  return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+export interface Palette {
+  name: string;
+  /** In channel order; further channels take them in turn. */
+  colours: readonly string[];
+}
+
+const TWO: Palette = { name: 'Two channels', colours: ['#0080FF', '#FF7F00'] };
+const THREE: Palette = { name: 'Three channels', colours: ['#0060FF', '#D06000', '#FFFFFF'] };
+const FOUR: Palette = {
+  name: 'Four channels',
+  colours: ['#0060FF', '#00FFFF', '#D06060', '#FFFF00'],
+};
+export const PALETTES: readonly Palette[] = [
+  TWO,
+  { name: 'Two channels, magenta and green', colours: ['#FF00FF', '#00FF00'] },
+  THREE,
+  FOUR,
+  {
+    name: 'Classic, not friendly to colour blindness',
+    colours: ['#0000FF', '#00FF00', '#FF0000', '#FFFFFF'],
+  },
+];
+
+/** The palette for a number of channels; one channel alone is grey. */
+export function defaultPalette(n: number): Palette {
+  if (n === 1) return { name: 'Grey', colours: ['#FFFFFF'] };
+  return n === 2 ? TWO : n === 3 ? THREE : FOUR;
+}
+
+/** The colour a palette gives the channel at a place in the image. */
+export const colourAt = ({ colours }: Palette, channel: number) =>
+  colours[channel % colours.length] as string;
+
+/** The palette that gives these colours, in channel order; null if none does. */
+export const paletteOf = (colours: readonly string[]) =>
+  PALETTES.find((palette) => colours.every((colour, i) => colour === colourAt(palette, i))) ?? null;
+
+/** Colours that differ by less, on the measure of `difference`, are pointed out. Provisional. */
+const LEAST_DIFFERENCE = 20;
+
+/** The two most similar of some colours, by place, if they are hard to tell apart. */
+export function hardToTell(colours: readonly string[]): [number, number] | null {
+  let least = LEAST_DIFFERENCE;
+  let found: [number, number] | null = null;
+  colours.forEach((a, i) =>
+    colours.slice(0, i).forEach((b, j) => {
+      const d = difference(a, b);
+      if (d < least) [least, found] = [d, [j, i]];
+    }),
+  );
+  return found;
 }
 
 /** A channel's settings as they are in force, with its automatic range. */
@@ -56,9 +107,8 @@ export function settingsOf(
   const auto = shared?.[name] ?? (own[0] < own[1] ? own : limits);
   const changed = channels[name];
   return {
-    // The first is shown in grey until settings say otherwise.
-    visible: changed?.visible ?? channel === 0,
-    colour: changed?.colour ?? '#FFFFFF',
+    visible: changed?.visible ?? channel < SHOWN_AT_FIRST,
+    colour: changed?.colour ?? colourAt(defaultPalette(info.channels.length), channel),
     range: changed?.range ?? auto,
     gamma: changed?.gamma ?? 1,
     auto,
@@ -75,7 +125,7 @@ export function channelStyles(info: ImageInfo, display = DEFAULT_DISPLAY): Chann
       const [scale, offset] = info.scaling?.[channel] ?? [1, 0];
       return {
         channel,
-        colour: rgb(solo === null ? colour : '#FFFFFF'),
+        colour: rgbOf(solo === null ? colour : '#FFFFFF'),
         range: [(range[0] - offset) / scale, (range[1] - offset) / scale] as const,
         gamma,
       };

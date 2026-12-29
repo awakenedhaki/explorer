@@ -119,12 +119,14 @@ test('a session keeps which image is on, and the settings of each', async ({ pag
 
 test('the legend of a figure lists the channels that are drawn', async ({ page }) => {
   await open(page);
-  const fresh = page.getByRole('button', { name: 'Start fresh' });
-  if (await fresh.isVisible()) await fresh.click();
+  const status = await page.evaluate(() => window.__tessellum!.session().status);
+  if (status === 'offered') await page.getByRole('button', { name: 'Start fresh' }).click();
   await page.evaluate(async () => {
     const { spatial, channels } = window.__tessellum!;
     await spatial().setImage('stains');
     const range = [100, 30000.5];
+    for (const name of ['Interior RNA', 'Interior protein'])
+      channels().setChannel('stains', name, { visible: false });
     channels().setChannel('stains', 'Boundary', {
       visible: true,
       colour: '#0080FF',
