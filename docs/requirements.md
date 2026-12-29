@@ -15,7 +15,7 @@ The project delivers one Python backend and one web interface for fast explorati
 
 Each phase wraps the same interface and server; the server reads the data on disk and never writes to it.
 
-The work is built by Claude Code in 49 steps, one branch each, merged to `main` in order. The branch plan is at the end.
+The work is built by Claude Code in 67 steps, one branch each, merged to `main` in order. The branch plan is at the end.
 
 Several decisions were not settled in our discussion. The table lists what this document assumes; each is repeated under Open questions.
 
@@ -23,7 +23,7 @@ Several decisions were not settled in our discussion. The table lists what this 
 | --- | --- | --- |
 | Name | "Tessellum"; package and command `tessellum` | Provisional (owner, 2026-12-24) |
 | Role of the app | Explorer first (1A), then a guided standard workflow with a diagnostic at every step (1B) | A usable release early; diagnostics keep the analysis transparent |
-| Users | Phases 1 and 2: bioinformaticians at ease with a terminal. Phase 3: bench scientists | Matches the install effort of each phase |
+| Users | First, bench biologists who are new to this analysis or not comfortable in Python or R (owner, 2026-12-28). Phases 1 and 2 are installed from a terminal, so there they are bioinformaticians | The desktop app of Phase 3 needs no terminal |
 | Input formats | AnnData (`.h5ad`, `.zarr`) and SpatialData (`.zarr`); 10x Visium, Visium HD and Xenium outputs through a conversion command | The scverse formats built for on-disk access |
 | Reference laptop | 16 GB RAM, 8 cores, integrated graphics | A typical lab laptop; all speed targets refer to it |
 | Backend stack | Python 3.12 or later, FastAPI | Standard builds that the scientific stack supports today |
@@ -63,7 +63,7 @@ The project succeeds if a researcher can open a one-million-cell dataset on the 
 - P-values for cluster markers. Clusters are defined from the same data, so markers are reported as effect sizes only.
 - Differential expression that treats cells as replicates. Tests between conditions use pseudobulk by sample.
 - Automatic or deformable image registration, and automatic detection of tissue microarray cores.
-- Transcript-level (molecule) rendering for imaging platforms. The app renders cells, spots and bins.
+- Transcript-level (molecule) rendering for imaging platforms. The app renders cells, spots and bins. *Proposed: goes into scope with Phase 1D (draft); see its open questions.*
 - Reading Seurat or SingleCellExperiment objects directly. The documentation points to conversion tools.
 - User accounts, multi-user permissions and cloud hosting.
 - Editing source data. Results go to a separate analysis store; the source is never changed.
@@ -301,6 +301,55 @@ Draft (2026-12-27), and part of version 1.0.0 (owner, 2026-12-27). Phase 1C lets
 
 Phase 1C is complete when every Must requirement has a passing test, and you have looked at the three public images named in the spec: Xenium with four stains, H&E and IHC.
 
+## Phase 1D software requirements: workbench and transcripts
+
+Draft (2026-12-28), for the owner's review. Phase 1D puts the interface into one desktop workbench, adds choices and diagnostics to the workflow, and shows single transcripts. The steps are in `docs/specs/phase-1d.md`. It changes the methods of WF-F1, WF-F2, WF-F4, WF-F5 and WF-F6; analyses made before stay as they are.
+
+### Functional requirements
+
+| ID | Requirement | Priority |
+| --- | --- | --- |
+| WB-F1 | Plots, map, settings, checks and code are in one window, without changing pages | Must |
+| WB-F2 | Any step can be opened at any time, and shows its state | Must |
+| WB-F3 | Every check is shown, flagged or not, and a flag can be marked as reviewed | Must |
+| WB-F4 | The code for the settings as they are is shown, in Tessellum and scanpy form | Must |
+| WB-F5 | Adaptive, fixed or no limits for each quality measure by itself | Must |
+| WB-F6 | Quality measures follow the data, spike-ins and Xenium included; a usual one that is absent is named | Must |
+| WB-F7 | The effect of a limit is shown before anything is stored | Must |
+| WB-F8 | Quality measures per sample as a histogram with a choice of bins, a violin with a box, or a box plot | Must |
+| WB-F9 | Diagnostic plots of Pearson residuals, whichever values the PCA uses | Must |
+| WB-F10 | Library-size factors are always computed; markers and gene colours always use them, and the interface says so | Must |
+| WB-F11 | Residuals are not scaled for the PCA unless the user asks | Must |
+| WB-F12 | A scree plot with a cut that can be moved, any two components against each other, and loadings | Must |
+| WB-F13 | Clustering on a shared-nearest-neighbour graph | Must |
+| WB-F14 | Number of clusters, modularity and purity for each resolution, side by side | Must |
+| WB-F15 | Optional stability of the clusters: ARI over repeated draws of part of the cells | Should |
+| WB-F16 | A distance for each UMAP, with a check when it differs from that of the clusters | Must |
+| WB-F17 | For each marker, what it is ranked by, its effect sizes and its strength, in a list that can be made longer | Must |
+| WB-F18 | Tissue image, summaries, landmarks and regions work in the new window, also without an analysis | Must |
+| WB-F19 | Single transcripts as points on the tissue, for chosen genes | Must |
+| WB-F20 | Transcript density on a grid with an adjustable square | Must |
+| WB-F21 | Filter transcripts by quality and by place; a field that the file lacks is said to be absent | Must |
+| WB-F22 | The view says how many transcripts are drawn of how many; density counts them all | Must |
+| WB-F23 | Numbers for each gene, the densest squares, and transcripts in selected cells | Should |
+| WB-F24 | A start screen to open data by dropping, choosing or from a recent list | Must |
+
+### Non-functional requirements
+
+| ID | Requirement |
+| --- | --- |
+| WB-N1 | Analyses and sessions made by version 0.2.0 open, and their scripts reproduce them |
+| WB-N2 | Every control works by keyboard and meets WCAG 2.2 AA in light and dark |
+| WB-N3 | Usable at 1280 by 800 without scrolling the page |
+| WB-N4 | The preview of a limit equals the step on every cell, and takes less than 200 ms on 100 thousand cells |
+| WB-N5 | Transcripts are read in part, within the memory of S4 |
+| WB-N6 | Panning over transcripts holds 30 frames per second, on a section of a size to be agreed |
+| WB-N7 | Transcript points and counts equal a direct read of the source |
+
+### Acceptance for Phase 1D
+
+Phase 1D is complete when every Must requirement has a passing test, two or three bench biologists have taken a dataset from opening to labelled clusters, and you have looked at one real Xenium section with its transcripts.
+
 ## Phase 2 software requirements: container image
 
 Phase 2 delivers an image that runs the Phase 1 package on a lab server or a cluster node, with the interface viewed from a laptop browser. It adds a server mode to the package and no new analysis or interface features.
@@ -424,7 +473,7 @@ Each step in the branch plan is one branch and one pull request, merged to `main
 
 ## Branch plan
 
-The build is 49 steps: 15 in Phase 1A, 15 in Phase 1B, 8 in Phase 1C (draft), 4 in Phase 2 and 7 in Phase 3. Steps run in the order listed unless noted, and each ends with a merge to `main`. Steps marked high-risk get the second-opinion review described above.
+The build is 67 steps: 15 in Phase 1A, 15 in Phase 1B, 8 in Phase 1C (draft), 18 in Phase 1D (draft), 4 in Phase 2 and 7 in Phase 3. Steps run in the order listed unless noted, and each ends with a merge to `main`. Steps marked high-risk get the second-opinion review described above.
 
 ### Phase 1A: explorer package
 
@@ -484,6 +533,31 @@ P1B-12 and P1B-13 depend only on P1B-01 and P1-09, so they can run in parallel w
 | P1C-08 | `p1c/08-landmark-files` | Export and open landmarks, to share a placement (IM-F20 to F22) | A second run places the image with an identical matrix from the file alone |
 
 These steps can run in parallel with P3-04 to P3-06, and are merged before P3-07.
+
+### Phase 1D: workbench and transcripts (draft)
+
+| Step | Branch | Delivers | Done when |
+| --- | --- | --- | --- |
+| P1D-01 | `p1d/01-window` | The new window with everything the app does today (WB-F1, N2, N3) | Every end-to-end test that passed before still passes |
+| P1D-02 | `p1d/02-step-frame` | Steps in groups, their settings and states (WB-F2) | Each of the six states has a test |
+| P1D-03 | `p1d/03-checks` | Checks shown whether flagged or not, and reviews (WB-F3) | A review survives reopening, and later steps stay up to date |
+| P1D-04 | `p1d/04-code-dock` | Code for the settings as they are (WB-F4) | The code shown for a step that was run is that of the saved script |
+| P1D-05 | `p1d/05-qc-limits` (high-risk) | Limits and measures by kind of data, and a preview (WB-F5 to F7, N1, N4) | Preview and step agree on every cell |
+| P1D-06 | `p1d/06-qc-screen` | Quality control screen (WB-F7, F8) | Tests pass, with screenshots of single-cell and Xenium data |
+| P1D-07 | `p1d/07-residuals` | Residual diagnostics for both choices, and optional scaling (WB-F9 to F11, N1) | An analysis from 0.2.0 reproduces; S11 is met |
+| P1D-08 | `p1d/08-normalise-pca-screens` | Normalisation, variable genes and PCA screens (WB-F9 to F12) | Tests pass, with screenshots for both kinds of values |
+| P1D-09 | `p1d/09-snn-stability` (high-risk) | SNN graph and ARI on part of the cells (WB-F13 to F15, N1) | The graph agrees with `bluster`; S11 is met |
+| P1D-10 | `p1d/10-cluster-screen` | Resolutions side by side (WB-F14, F15) | Tests pass at 5 and at 30 clusters |
+| P1D-11 | `p1d/11-umap-distance` | A distance for each UMAP (WB-F16) | The script reproduces two layouts with different distances |
+| P1D-12 | `p1d/12-markers-compare` | Marker table with strength, labels and comparison (WB-F17) | Columns equal the stored effect sizes; weak markers are marked |
+| P1D-13 | `p1d/13-image-summaries` | Image, summaries, landmarks and regions in the window (WB-F18) | The old side panels are gone from the code |
+| P1D-14 | `p1d/14-transcripts` (high-risk) | Reading transcripts and outlines (WB-F19, F21, N5 to N7) | Points and counts equal a direct read; the agreed target is met |
+| P1D-15 | `p1d/15-transcript-points` | Points, genes and filters (WB-F19, F21, F22) | The same view always draws the same points |
+| P1D-16 | `p1d/16-transcript-density` | Density grid (WB-F20, F22) | Counts equal the backend's at every square size |
+| P1D-17 | `p1d/17-transcript-plots` | Numbers, densest squares and selection (WB-F23) | Every number equals pandas on the fixture |
+| P1D-18 | `p1d/18-start-screen` | Start screen and native menu (WB-F24) | A dataset is opened without a terminal |
+
+P1D-01 starts after P1C-07, and P1D-18 after P3-04. P1D-05, P1D-07 and P1D-09 depend on nothing. P1D-14 to P1D-17 wait for the decision on scope. Whether P3-07 waits for Phase 1D is open.
 
 ### Phase 2: container image
 
