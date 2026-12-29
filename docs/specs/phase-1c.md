@@ -275,6 +275,11 @@ The last column is the CIEDE2000 difference between the two most similar colours
 
 **Done when.** The tests pass, and the owner has looked at the presets on the public Xenium image.
 
+**As built.**
+
+- Carbon's slider reports values that were set elsewhere, one render late. Two of these in quick succession made it and the panel answer each other without end, and the page went blank. `components/SettledSlider.tsx` prevents this, also for point size and opacity.
+- Split in three, because it passes 600 lines: `p1c/05a-settled-sliders`, `p1c/05b-palettes`, then `p1c/05-channel-colours` for the picker and the wheel.
+
 ### P1C-06 Stain separation (high-risk)
 
 Branch `p1c/06-stain-views`. Depends on P1C-05. Covers IM-F12 to IM-F14, and IM-F17 for stains.
