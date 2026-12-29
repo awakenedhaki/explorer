@@ -173,7 +173,13 @@ def test_every_other_route_needs_the_token(
         body = blank_session(client.get("/api/dataset", headers=AUTH).json())
     # No such job or run; the small fixture has no tissue image, and the
     # server no folder of datasets.
-    missing = ("/api/jobs/", "/api/images/", "/api/runs/", "/api/datasets")
+    missing = (
+        "/api/jobs/",
+        "/api/images/",
+        "/api/image-ranges/",
+        "/api/runs/",
+        "/api/datasets",
+    )
     expected = 404 if url.startswith(missing) else 200
     if (method, url) == ("POST", "/api/runs"):
         body, expected = {"name": "not a name"}, 422

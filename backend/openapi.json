@@ -1605,6 +1605,46 @@
         }
       }
     },
+    "/api/image-ranges/{name}": {
+      "get": {
+        "summary": "Image Ranges",
+        "description": "The automatic range of each channel over every sample with the image.",
+        "operationId": "image_ranges_api_image_ranges__name__get",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImageRanges"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/select": {
       "post": {
         "summary": "Select",
@@ -4097,6 +4137,38 @@
         ],
         "title": "ImageLevelInfo",
         "description": "One level: its size, and level-0 pixels per pixel along x and y."
+      },
+      "ImageRanges": {
+        "properties": {
+          "samples": {
+            "type": "integer",
+            "title": "Samples"
+          },
+          "ranges": {
+            "additionalProperties": {
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "object",
+            "title": "Ranges"
+          }
+        },
+        "type": "object",
+        "required": [
+          "samples",
+          "ranges"
+        ],
+        "title": "ImageRanges",
+        "description": "What the samples that have an image of one name share.\n\n``samples`` counts them. ``ranges`` goes from the lowest to the highest of\ntheir automatic ranges, by channel name. A channel of one value in every\nsample has none."
       },
       "JobStatus": {
         "properties": {

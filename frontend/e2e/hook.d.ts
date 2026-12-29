@@ -54,7 +54,12 @@ interface TestSpatial {
   setSample: (name: string) => Promise<void>;
   setImage: (name: string) => Promise<void>;
   setCamera: (camera: { target: [number, number, number]; zoom: number }) => void;
-  image: { levels: unknown[]; source: string; to_sample: number[][] } | null;
+  image: {
+    levels: unknown[];
+    source: string;
+    to_sample: number[][];
+    channels: { auto: [number, number] }[];
+  } | null;
   showImage: boolean;
   imageOpacity: number;
   setShowImage: (show: boolean) => void;
@@ -114,6 +119,7 @@ declare global {
       summaries: () => TestSummaries;
       images: () => TestImages;
       channels: () => {
+        opacities: Record<string, number>;
         setChannel: (image: string, channel: string, change: object) => void;
       };
       frames: () => number;

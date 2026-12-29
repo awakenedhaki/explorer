@@ -1,74 +1,58 @@
-import { Dropdown, Slider, Toggle } from '@carbon/react';
+import { Slider, Toggle } from '@carbon/react';
 
+import { useChannels } from '../state/channels';
 import { useImages } from '../state/images';
+import { imageOn, keyOf, listImages, opacityOf, sameImage, turnOn } from '../state/imageSwitch';
 import { useSpatial } from '../state/spatial';
 
-// An added image may have the name of one of the dataset's.
-const OWN = 'own:';
-const ADDED = 'added:';
-const label = (item: string | null) => item?.replace(/^(own|added):/, '') ?? '';
-
-/** Choose the image under the cells, show or hide it, and set its opacity. */
+/** A switch for each image of the sample, and the opacity of the one that is on. */
 export function ImageControls({ id }: { id: string }) {
-  const { image: own, info, sample, showImage, imageOpacity } = useSpatial();
-  const { setImage, setShowImage, setImageOpacity } = useSpatial();
-  const { images, transforms, placing, shown, show } = useImages();
-  const added = images
-    .map((i) => i.name)
-    .filter(
-      (name) =>
-        transforms.some((t) => t.name === name && t.sample === sample) ||
-        (placing?.image.name === name && placing.fit !== null),
-    );
-  const items = [
-    ...(info?.images ?? []).map((name) => OWN + name),
-    ...added.map((name) => ADDED + name),
-  ];
+  const spatial = useSpatial();
+  const added = useImages();
+  const channels = useChannels();
+  const items = listImages(spatial, added);
   if (items.length === 0) return null;
-  const isAdded = shown !== null && added.includes(shown);
-  const current = isAdded ? ADDED + shown : own && OWN + own.source;
-  const choose = (item: string) => {
-    if (item.startsWith(ADDED)) return show(label(item));
-    show(null);
-    void setImage(label(item));
-  };
-  const old = isAdded ? images.find((i) => i.name === shown)?.cutoffs : own?.cutoffs;
+  const image = imageOn(spatial, added);
+  const on = keyOf(image);
   return (
-    <fieldset className="image-controls" aria-label="Tissue image">
-      {items.length > 1 && (
-        <Dropdown
-          id={`${id}-image`}
-          size="sm"
-          titleText="Image under the cells"
-          label="Choose an image"
-          items={items}
-          itemToString={label}
-          selectedItem={current}
-          onChange={({ selectedItem }) => selectedItem && choose(selectedItem)}
-        />
-      )}
-      <Toggle
-        id={`${id}-show-image`}
-        size="sm"
-        labelText={items.length > 1 ? 'Show it' : `Tissue image (${label(items[0] ?? null)})`}
-        toggled={showImage}
-        onToggle={setShowImage}
-      />
+    <fieldset className="image-controls" aria-label="Images">
+      <legend className="cds--label">{items.length > 1 ? 'Images, one at a time' : 'Image'}</legend>
+      {items.map(({ placed, ...key }) => (
+        <div key={`${key.added}-${key.name}`}>
+          <Toggle
+            id={`${id}-image-${key.added ? 'added' : 'own'}-${key.name}`}
+            size="sm"
+            labelText={key.name}
+            disabled={!placed}
+            toggled={sameImage(key, on)}
+            onToggle={(turned) => void turnOn(turned ? key : null)}
+          />
+          {!placed && (
+            <p className="summary-hint">
+              Not placed on this sample. Place it in the Workflow tab, under Regions.
+            </p>
+          )}
+        </div>
+      ))}
       <Slider
+        // One for each image, so that it does not report the change to another.
+        key={image?.source ?? ''}
         id={`${id}-image-opacity`}
         labelText="Image opacity"
         min={0}
         max={1}
         step={0.05}
-        value={imageOpacity}
-        disabled={!showImage}
-        onChange={({ value }) => setImageOpacity(value)}
+        value={opacityOf(image, channels, spatial)}
+        disabled={image === null}
+        onChange={({ value }) => {
+          if (image && value !== opacityOf(image)) channels.setOpacity(image.source, value);
+        }}
       />
-      {old && (
+      {image?.cutoffs && (
         <p className="summary-hint">
           An earlier version of Tessellum reduced this image to 8 bits. To keep all its channels and
           values,{' '}
-          {isAdded
+          {image.run !== undefined
             ? 'add the image again under another name.'
             : 'choose Prepare again in the list of datasets, or run tessellum prepare with --force.'}
         </p>

@@ -19,8 +19,11 @@ All notable changes to this project are recorded here. The format follows
 - An added image is read from the file you name when a set of files holds an image each,
   and a TIFF that is cut short or lacks a channel is refused. Before, either could give
   wrong pixels without a message.
-- Every tissue image of a sample can be chosen, where only one was read before. Prepare a
-  dataset again to have them all in its prepared store.
+- Every tissue image of a sample can be turned on, one at a time, where only one was read
+  before. Each keeps its own opacity, and the key `I` goes back to the image before. Prepare
+  a dataset again to have them all in its prepared store.
+- Samples that have the same image share its automatic range, so that their brightness can
+  be compared.
 - **Prepare again** in the list of datasets, which replaces the copy in the workspace.
 
 ### Changed

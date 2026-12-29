@@ -43,9 +43,17 @@ it can also make a gene look more widespread than it is. Check with the
 
 ## Points and images
 
-**Point size** and **Opacity** apply to both views. For a sample with a tissue
-image, a switch hides the image and a slider fades it. If the sample has several images,
-choose one under **Image under the cells**.
+**Point size** and **Opacity** apply to both views. Each tissue image of the sample has
+a switch. One image is on at a time, so turning one on turns the other off, and turning it
+off leaves only the cells. The slider fades the image that is on. Each image keeps its own
+opacity while it is off, and the view does not move. An image that you added has to be
+placed on the sample first.
+
+Click the spatial view, or go to it with Tab, and press `I` to go back and forth between
+two images.
+
+For an image with separate channels, all samples that have it share one automatic range,
+so that their brightness can be compared.
 
 ## Large datasets
 

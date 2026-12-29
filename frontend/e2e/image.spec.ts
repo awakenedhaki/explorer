@@ -140,15 +140,16 @@ test.describe('tissue image', () => {
 
   test('the image can be hidden and faded', async ({ page }) => {
     await open(page, server.url);
-    await expect(page.getByText('Tissue image (hires)')).toBeVisible();
-    await page.getByText('Tissue image (hires)').click();
+    const hires = page.getByRole('switch', { name: 'hires' });
+    await expect(hires).toBeChecked();
+    await page.getByText('hires', { exact: true }).click();
     await page.waitForFunction(() => !window.__tessellum!.spatial().showImage);
-    await page.getByText('Tissue image (hires)').click();
+    await page.getByText('hires', { exact: true }).click();
     await page.waitForFunction(() => window.__tessellum!.spatial().showImage);
     // The opacity slider works from the keyboard.
     await page.getByRole('slider', { name: 'Image opacity' }).focus();
     await page.keyboard.press('ArrowLeft');
-    await page.waitForFunction(() => window.__tessellum!.spatial().imageOpacity < 1);
+    await page.waitForFunction(() => window.__tessellum!.channels().opacities.hires! < 1);
   });
 });
 
@@ -204,26 +205,29 @@ test.describe('several images', () => {
     rmSync(folder, { recursive: true, force: true });
   });
 
-  test('any of them can be chosen, by keyboard too', async ({ page }) => {
+  test('any of them can be turned on, by keyboard too', async ({ page }) => {
     await open(page, server.url);
     const source = () => page.evaluate(() => window.__tessellum!.spatial().image?.source);
     const camera = () => page.evaluate(() => window.__tessellum!.spatial().camera);
     expect(await source()).toBe('hires');
     const before = await camera();
-    const list = page.getByRole('combobox', { name: 'Image under the cells' });
-    await list.click();
-    await expect(page.getByRole('option')).toHaveText(['hires', 'stains']);
+    const hires = page.getByRole('switch', { name: 'hires' });
+    const stains = page.getByRole('switch', { name: 'stains' });
+    await expect(hires).toBeChecked();
     const tile = page.waitForRequest((r) => /\/tiles\/.*[?&]name=stains/.test(r.url()));
-    await page.getByRole('option', { name: 'stains' }).click();
+    await page.getByText('stains', { exact: true }).click();
     expect((await (await tile).response())!.status()).toBe(200);
     await expect.poll(source).toBe('stains');
     expect(await camera()).toEqual(before);
     const { violations } = await new AxeBuilder({ page }).include('.image-controls').analyze();
     expect(violations.map((v) => v.id)).toEqual([]);
 
-    await list.focus();
-    for (const key of ['Enter', 'ArrowUp', 'Enter']) await page.keyboard.press(key);
+    await expect(stains).toBeChecked();
+    await expect(hires).not.toBeChecked();
+    await hires.focus();
+    await page.keyboard.press('Space');
     await expect.poll(source).toBe('hires');
+    await expect(stains).not.toBeChecked();
 
     // Going back before the other has loaded keeps this one.
     await page.evaluate(async () => {
@@ -232,10 +236,10 @@ test.describe('several images', () => {
     });
     expect(await source()).toBe('hires');
 
-    // The other sample has one image, so there is nothing to choose.
+    // The other sample has one image.
     await page.evaluate(() => window.__tessellum!.spatial().setSample('s2'));
-    await expect(page.getByText('Tissue image (hires)')).toBeVisible();
-    await expect(list).toHaveCount(0);
+    await expect(stains).toHaveCount(0);
+    await expect(hires).toBeChecked();
   });
 });
 

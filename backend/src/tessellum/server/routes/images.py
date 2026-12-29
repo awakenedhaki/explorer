@@ -65,6 +65,18 @@ class ImageInfo(BaseModel):
     cutoffs: list[float] | None
 
 
+class ImageRanges(BaseModel):
+    """What the samples that have an image of one name share.
+
+    ``samples`` counts them. ``ranges`` goes from the lowest to the highest of
+    their automatic ranges, by channel name. A channel of one value in every
+    sample has none.
+    """
+
+    samples: int
+    ranges: dict[str, tuple[float, float]]
+
+
 def _image(ds: Dataset, sample: str, name: str | None) -> SampleImage:
     image = ds.image(sample, name)
     if image is None:
@@ -103,6 +115,32 @@ def describe_image(ds: Dataset, sample: str, name: str | None = None) -> ImageIn
         scaling=image.scaling,
         cutoffs=image.cutoffs,
     )
+
+
+def shared_ranges(ds: Dataset, name: str) -> ImageRanges:
+    """Combine the automatic ranges of the images of one name.
+
+    Args:
+        ds: The open dataset.
+        name: The images' name.
+
+    Returns:
+        A range for each channel, in the source's values.
+
+    Raises:
+        KeyError: If no sample has such an image.
+    """
+    having = [sample for sample in ds.samples() if name in ds.images(sample)]
+    if not having:
+        raise KeyError(f"no sample has an image {name!r}")
+    ranges: dict[str, tuple[float, float]] = {}
+    for sample in having:
+        for channel in _image(ds, sample, name).channels:
+            low, high = channel.auto
+            if low < high:
+                before = ranges.get(channel.name, channel.auto)
+                ranges[channel.name] = (min(low, before[0]), max(high, before[1]))
+    return ImageRanges(samples=len(having), ranges=ranges)
 
 
 def jpeg_tile(
@@ -214,3 +252,9 @@ async def image_raw_tile(
     """One channel of a tile, as stored: rows by columns."""
     at = (level, col, row, channel)
     return await read(request, _raw, request, ds, sample, name, *at)
+
+
+@router.get("/image-ranges/{name}")
+async def image_ranges(name: str, request: Request, ds: DatasetDep) -> ImageRanges:
+    """The automatic range of each channel over every sample with the image."""
+    return await read(request, shared_ranges, ds, name)

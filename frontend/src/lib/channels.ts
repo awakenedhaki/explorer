@@ -14,8 +14,17 @@ export interface ChannelDisplay {
   gamma: number;
 }
 
-/** The settings that were changed, by channel name. */
-export type ImageDisplay = Readonly<Record<string, Partial<ChannelDisplay>>>;
+type Range = readonly [number, number];
+
+/** How one image is drawn. */
+export interface ImageDisplay {
+  /** The settings that were changed, by channel name. */
+  channels: Readonly<Record<string, Partial<ChannelDisplay>>>;
+  /** Automatic ranges over all samples, by channel name; null for those of the image. */
+  shared: Readonly<Record<string, Range>> | null;
+}
+
+export const DEFAULT_DISPLAY: ImageDisplay = { channels: {}, shared: null };
 
 /** One visible channel, as the graphics card needs it. */
 export interface ChannelStyle {
@@ -33,24 +42,38 @@ function rgb(hex: string): [number, number, number] {
   return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
 }
 
-/**
- * The visible channels, at most `MAX_CHANNELS`. The first is shown in grey
- * until settings say otherwise.
- */
-export function channelStyles(info: ImageInfo, display: ImageDisplay = {}): ChannelStyle[] {
+/** A channel's settings as they are in force, with its automatic range. */
+export function settingsOf(
+  info: ImageInfo,
+  channel: number,
+  { channels, shared }: ImageDisplay,
+): ChannelDisplay & { range: Range; auto: Range } {
+  const { name, auto: own, limits } = info.channels[channel] as ImageInfo['channels'][number];
+  // The automatic range has no width when nearly every pixel is the same.
+  const auto = shared?.[name] ?? (own[0] < own[1] ? own : limits);
+  const changed = channels[name];
+  return {
+    // The first is shown in grey until settings say otherwise.
+    visible: changed?.visible ?? channel === 0,
+    colour: changed?.colour ?? '#FFFFFF',
+    range: changed?.range ?? auto,
+    gamma: changed?.gamma ?? 1,
+    auto,
+  };
+}
+
+/** The channels to draw, at most `MAX_CHANNELS`. */
+export function channelStyles(info: ImageInfo, display = DEFAULT_DISPLAY): ChannelStyle[] {
   return info.channels
-    .flatMap(({ name, auto, limits }, channel) => {
-      const own = display[name];
-      if (!(own?.visible ?? channel === 0)) return [];
-      // The automatic range has no width when nearly every pixel is the same.
-      const automatic = auto[0] < auto[1] ? auto : limits;
+    .flatMap((_, channel) => {
+      const { visible, colour, range, gamma } = settingsOf(info, channel, display);
+      if (!visible) return [];
       const [scale, offset] = info.scaling?.[channel] ?? [1, 0];
-      const [low, high] = own?.range ?? automatic;
       return {
         channel,
-        colour: rgb(own?.colour ?? '#FFFFFF'),
-        range: [(low - offset) / scale, (high - offset) / scale] as const,
-        gamma: own?.gamma ?? 1,
+        colour: rgb(colour),
+        range: [(range[0] - offset) / scale, (range[1] - offset) / scale] as const,
+        gamma,
       };
     })
     .slice(0, MAX_CHANNELS);

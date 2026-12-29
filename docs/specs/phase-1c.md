@@ -228,9 +228,13 @@ Branch `p1c/04-channel-panel`. Depends on P1C-03. Covers IM-F5 to IM-F8, IM-F18 
 
 **As built.**
 
-- Split in three, because it passes 600 lines: `p1c/04a-automatic-range`, `p1c/04b-channel-panel`, then `p1c/04-channel-panel` for the session, the figure legend, the landmark pane and the cells.
+- Split in four, because it passes 600 lines: `p1c/04a-automatic-range`, `p1c/04b-image-switches`, `p1c/04c-channel-panel`, then `p1c/04-channel-panel` for the session, the figure legend, the landmark pane and the cells.
 - The automatic range leaves out the pixels of a channel's lowest value. In the Xenium example, 99% of the pixels are empty, and the top of the nuclei's range went from 2 to 8,855, of 9,589. A made-up dense tissue kept its ranges. The 99.9th percentile of all pixels still washed the Xenium stains out, and leaving out the commonest of 256 levels turned 32 to 70% of the dense tissue black.
 - The range is kept with the image, so one prepared or added since P1C-02 must be prepared or added again. No release has written them.
+- `GET /api/image-ranges/{name}` gives the range that the samples share. It reads after the image is shown, and until then a sample uses its own. For a dataset that is not prepared, it opens the image of every sample.
+- An added image lies on one sample, so it shares no range.
+- Each image has its own opacity. Until the session keeps them all, it saves that of the image that is on.
+- The Images section is in the View tab. The switches are also with the images of a run, to check one that was placed.
 
 ### P1C-05 Channel colours
 
