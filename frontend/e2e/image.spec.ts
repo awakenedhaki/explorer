@@ -140,11 +140,11 @@ test.describe('tissue image', () => {
 
   test('the image can be hidden and faded', async ({ page }) => {
     await open(page, server.url);
-    const hires = page.getByRole('switch', { name: 'hires' });
+    const hires = page.locator('#right-panel').getByRole('switch', { name: 'hires' });
     await expect(hires).toBeChecked();
-    await page.getByText('hires', { exact: true }).click();
+    await page.locator('#right-panel').getByText('hires', { exact: true }).click();
     await page.waitForFunction(() => !window.__tessellum!.spatial().showImage);
-    await page.getByText('hires', { exact: true }).click();
+    await page.locator('#right-panel').getByText('hires', { exact: true }).click();
     await page.waitForFunction(() => window.__tessellum!.spatial().showImage);
     // The opacity slider works from the keyboard.
     await page.getByRole('slider', { name: 'Image opacity' }).focus();
@@ -211,11 +211,11 @@ test.describe('several images', () => {
     const camera = () => page.evaluate(() => window.__tessellum!.spatial().camera);
     expect(await source()).toBe('hires');
     const before = await camera();
-    const hires = page.getByRole('switch', { name: 'hires' });
-    const stains = page.getByRole('switch', { name: 'stains' });
+    const hires = page.locator('#right-panel').getByRole('switch', { name: 'hires' });
+    const stains = page.locator('#right-panel').getByRole('switch', { name: 'stains' });
     await expect(hires).toBeChecked();
     const tile = page.waitForRequest((r) => /\/tiles\/.*[?&]name=stains/.test(r.url()));
-    await page.getByText('stains', { exact: true }).click();
+    await page.locator('#right-panel').getByText('stains', { exact: true }).click();
     expect((await (await tile).response())!.status()).toBe(200);
     await expect.poll(source).toBe('stains');
     expect(await camera()).toEqual(before);

@@ -2,6 +2,7 @@ import { expect, test, type Page } from './test';
 
 import { DIMMED_ALPHA } from '../src/lib/selection';
 import { TOKEN } from '../playwright.config';
+import { openTab } from './window';
 
 const DIM = Math.round(DIMMED_ALPHA * 255);
 
@@ -155,7 +156,8 @@ test('selections can be saved, renamed, recalled and deleted', async ({ page }) 
   const c3 = await blob(page, 3);
   await lassoAround(page, 3);
   await page.getByLabel('Name', { exact: true }).fill('blob three');
-  await page.getByRole('button', { name: 'Save set' }).click();
+  await page.getByRole('button', { name: 'Save as cell set' }).click();
+  await openTab(page, 'Cell sets');
   await page.getByRole('button', { name: 'Clear' }).click();
   expect(await selected(page)).toEqual([]);
   await page.getByRole('button', { name: 'Rename blob three' }).click();

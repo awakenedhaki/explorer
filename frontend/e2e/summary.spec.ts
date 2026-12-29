@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from './test';
 
 import { TOKEN } from '../playwright.config';
+import { openTab } from './window';
 
 const AUTH = { Authorization: `Bearer ${TOKEN}` };
 const CAVEAT =
@@ -14,6 +15,7 @@ async function openWithSelection(page: Page): Promise<number[]> {
   await page.setViewportSize({ width: 1600, height: 1000 });
   await page.goto(`/?token=${TOKEN}`);
   await page.waitForFunction(() => window.__tessellum?.view().firstFrameAt != null);
+  await openTab(page, 'Both');
   await page.evaluate(async () => {
     const { codes, coords, embedding } = window.__tessellum!.view();
     const cells: number[] = [];
@@ -128,7 +130,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       timeout: 60_000,
     });
     const results = await new AxeBuilder({ page })
-      .include('[aria-label="Summary"]')
+      .include('[aria-label="Plots"]')
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
       .analyze();
     const serious = results.violations.filter(

@@ -5,12 +5,13 @@ import path from 'node:path';
 
 import AxeBuilder from '@axe-core/playwright';
 // Not from './test', which hides sessions.
-import { expect, type Download, type Page } from '@playwright/test';
+import { expect, type Download, type FileChooser, type Page } from '@playwright/test';
 
 import { MARGIN, TITLE_HEIGHT } from '../src/lib/figure';
 import { TOKEN } from '../playwright.config';
 import { test } from './policy';
 import { serve, type Server } from './serve';
+import { command, openTab } from './window';
 
 // The spots fixture has a tissue image; the tests share a server, in order.
 test.describe.configure({ mode: 'serial' });
@@ -83,6 +84,12 @@ async function work(page: Page) {
   });
 }
 
+async function openSession(page: Page, file: Parameters<FileChooser['setFiles']>[0]) {
+  const choosing = page.waitForEvent('filechooser');
+  await command(page, 'File', 'Open session…');
+  await (await choosing).setFiles(file);
+}
+
 async function saveDownload(download: Download) {
   const file = path.join(folder, 'data-downloads', download.suggestedFilename());
   await download.saveAs(file);
@@ -151,14 +158,14 @@ test('a session file opens in a fresh session, with gene colouring', async ({ pa
   await page.waitForFunction(() => window.__tessellum!.view().shownRange?.max === 3);
   const before = await state(page);
   const downloading = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Download session' }).click();
+  await command(page, 'File', 'Download session');
   const download = await downloading;
   expect(download.suggestedFilename()).toBe('spots.h5ad.session.json');
   const file = await saveDownload(download);
 
   await open(page);
   await page.getByRole('button', { name: 'Start fresh' }).click();
-  await page.locator('input[type=file]').setInputFiles(file);
+  await openSession(page, file);
   await page.waitForFunction(() => window.__tessellum!.selection().sets.length === 2);
   await page.waitForFunction(() => window.__tessellum!.session().status === 'on');
   expect(await state(page)).toEqual(before);
@@ -167,16 +174,20 @@ test('a session file opens in a fresh session, with gene colouring', async ({ pa
   const text = readFileSync(file, 'utf8');
   const checksum = (JSON.parse(text) as { dataset_checksum: string }).dataset_checksum;
   const other = text.replace(checksum, 'b'.repeat(64));
-  await page
-    .locator('input[type=file]')
-    .setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from(other) });
+  await openSession(page, {
+    name: 'x.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(other),
+  });
   const error = page.locator('.session-error');
   await expect(error).toContainText('b'.repeat(64));
   await expect(error).toContainText(checksum);
   expect(await state(page)).toEqual(before);
-  await page
-    .locator('input[type=file]')
-    .setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('no') });
+  await openSession(page, {
+    name: 'x.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from('no'),
+  });
   await expect(error).toContainText('x.json is not a session file');
 });
 
@@ -186,6 +197,7 @@ test('exports match the backend and leave the source unchanged', async ({ page }
   await page.getByRole('button', { name: 'Restore' }).click();
   await page.waitForFunction(() => window.__tessellum!.selection().sets.length === 2);
 
+  await openTab(page, 'Cell sets');
   let downloading = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download left, half as CSV' }).click();
   const ids = readFileSync(await saveDownload(await downloading), 'utf8')

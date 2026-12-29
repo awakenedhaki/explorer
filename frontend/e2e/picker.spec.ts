@@ -7,6 +7,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { TOKEN } from '../playwright.config';
 import { startServer, type Server } from './serve';
 import { expect, test, type Page } from './test';
+import { command } from './window';
 
 const PORT = 8819;
 const SMALL = path.resolve('../benchmarks/fixtures/small.h5ad');
@@ -53,12 +54,12 @@ test('a dataset is chosen, prepared and opened below a path', async ({ page }) =
   await expect(page.getByText('prepared store')).toBeVisible();
 
   // The memory for a step is half the limit.
-  await page.getByRole('tab', { name: 'Workflow' }).click();
-  await page.getByLabel('New run').fill(`run-${Date.now()}`);
+  await page.getByRole('tab', { name: 'Project' }).click();
+  await page.getByLabel('New analysis').fill(`run-${Date.now()}`);
   await page.getByRole('button', { name: 'Create' }).click();
   await expect(page.getByLabel('Memory for each step (GB)')).toHaveValue('2.5');
 
-  await page.getByRole('button', { name: 'Change dataset' }).click();
+  await command(page, 'File', 'Change dataset');
   await expect(page.getByRole('heading', { name: 'Choose a dataset' })).toBeVisible();
   expect(page.url()).not.toContain(TOKEN);
   await expect(

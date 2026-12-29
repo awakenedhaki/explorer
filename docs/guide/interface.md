@@ -1,7 +1,24 @@
 # The interface
 
-Controls are on the left, the two views in the middle and summaries on the
-right. Both side panels collapse. Light or dark follows your system setting.
+## The window
+
+| Part | What it holds |
+| --- | --- |
+| Menus | Every command, with its keyboard shortcut |
+| Toolbar | Tools for selecting, what the centre shows, and what colours the cells |
+| Left panel | **Project**: your analyses and what is in the dataset. **Workflow**: the steps. **Cell sets**: saved selections |
+| Centre | **Map**: the two views. **Plots**: summaries of your selection. **Both**: side by side |
+| Right panel | How the views draw: points, images, channels and the legend |
+| Code | The script of the analysis. Closed at first |
+| Status bar | Whether the analysis engine answers, what is running, and whether your changes are saved |
+
+Drag the edge of a panel to resize it, or go to the edge with Tab and use the arrow keys;
+Home and End go to the limits. The buttons at the ends of the toolbar, and the **View** menu,
+hide and show the panels. **View** also has the light and dark themes; the system's is used until
+you choose one. The layout is saved with [your session](sessions-export.md).
+
+**Help > Keyboard shortcuts** lists the keys. In the menus, the left and right arrows go from
+one to the next.
 
 ## The two views
 
@@ -19,7 +36,7 @@ Both views share the same colours, filters and selection.
 
 ## Colouring
 
-**Colour by cell column** uses any column of the file. **Colour by gene** finds
+In the toolbar, **Colour by** uses any column of the file, and **Gene** finds
 genes by symbol or identifier. If the file has layers, **Expression layer**
 chooses which one gene values come from.
 
@@ -39,7 +56,7 @@ zeros.
 
 Cells with higher values are drawn on top. This makes a rare signal visible, but
 it can also make a gene look more widespread than it is. Check with the
-**Expression** tab, which counts every cell.
+**Expression** tab under **Plots**, which counts every cell.
 
 ## Points and images
 

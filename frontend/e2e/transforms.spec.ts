@@ -107,8 +107,8 @@ const start = async (page: Page, run: string) => {
   await page.setViewportSize({ width: 1440, height: 1400 });
   await page.goto(`${server.url}/?token=${TOKEN}`);
   await page.waitForFunction(() => window.__tessellum?.spatial().firstFrameAt != null);
-  await page.getByRole('tab', { name: 'Workflow' }).click();
-  await page.getByLabel('New run').fill(run);
+  await page.getByRole('tab', { name: 'Project' }).click();
+  await page.getByLabel('New analysis').fill(run);
   await page.getByRole('button', { name: 'Create' }).click();
   await page.getByRole('button', { name: /^Regions/ }).click();
 };
@@ -235,7 +235,7 @@ test('a slide is placed by landmarks, and regions drawn on it are used', async (
   await expect(panel.getByRole('row')).toHaveCount(6);
   await panel.getByRole('button', { name: 'Delete pair 5' }).click();
   await panel.getByRole('button', { name: 'Save' }).click();
-  await expect(page.locator('.workflow-panel')).toContainText('results are out of date');
+  await expect(page.locator('#left-panel')).toContainText('results are out of date');
 });
 
 test('a slide is placed by a matrix, inverted if need be', async ({ page }) => {
@@ -249,7 +249,7 @@ test('a slide is placed by a matrix, inverted if need be', async ({ page }) => {
   ];
   const file = page.locator('.run-images input[type=file]').first();
   await file.setInputFiles({ name: 'a.csv', mimeType: 'text/csv', buffer: Buffer.from('1,2\n') });
-  await expect(page.locator('.workflow-panel')).toContainText('2 or 3 rows of 3 numbers');
+  await expect(page.locator('#left-panel')).toContainText('2 or 3 rows of 3 numbers');
   await file.setInputFiles({
     name: 'he_imagealignment.csv',
     mimeType: 'text/csv',
@@ -279,7 +279,7 @@ test('landmarks are exported from one run, and repeat the placement in another',
   const panel = page.getByTestId('landmark-panel');
   const exported = page.getByRole('group', { name: 'Export landmarks' });
   const input = panel.locator('input[type=file]');
-  const errors = page.locator('.workflow-panel');
+  const errors = page.locator('#left-panel');
   const matrix = () =>
     page.evaluate(() => window.__tessellum!.images().transforms[0]?.matrix ?? null);
   const pairs = () => page.evaluate(() => window.__tessellum!.images().placing!.pairs);

@@ -32,8 +32,8 @@ const upload = (page: Page, name: string, text: string) =>
 test('a sample table is joined, reported and shown', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1600 });
   await page.goto(`${server.url}/?token=${TOKEN}`);
-  await page.getByRole('tab', { name: 'Workflow' }).click();
-  await page.getByLabel('New run').fill('first');
+  await page.getByRole('tab', { name: 'Project' }).click();
+  await page.getByLabel('New analysis').fill('first');
   await page.getByRole('button', { name: 'Create' }).click();
   await page.getByRole('button', { name: /^Sample metadata/ }).click();
   await expect(page.locator('#step-sample_metadata-seed')).toHaveCount(0);
@@ -41,7 +41,7 @@ test('a sample table is joined, reported and shown', async ({ page }) => {
 
   // A table that is not one is refused when it is added.
   await upload(page, 'bad.csv', 'id,id\ns1,x\n');
-  await expect(page.locator('.workflow-panel')).toContainText('the header repeats');
+  await expect(page.locator('#left-panel')).toContainText('the header repeats');
 
   // Two rows for one sample: the message says which.
   await upload(page, 'twice.csv', 'id,arm\ns1,a\ns1,b\n');
@@ -64,7 +64,7 @@ test('a sample table is joined, reported and shown', async ({ page }) => {
   await expect(report).toBeVisible({ timeout: 20_000 });
   await expect(report).toContainText('s6 (not in the sample table)');
   await expect(report).toContainText('Rows that match no cell (1)');
-  await expect(page.locator('.workflow-panel')).toContainText("Samples without a row: 's6'");
+  await expect(page.locator('#left-panel')).toContainText("Samples without a row: 's6'");
   // Its colour fades in as it is enabled; contrast is measured after that.
   await page.mouse.move(0, 0);
   await expect(page.getByRole('button', { name: 'Run again' })).toHaveCSS(
@@ -78,7 +78,6 @@ test('a sample table is joined, reported and shown', async ({ page }) => {
     .evaluate((panel) => panel.scrollWidth - panel.clientWidth);
   expect(overflow).toBe(0);
 
-  await page.getByRole('tab', { name: 'View' }).click();
   await page.locator('#colour-by').click();
   await expect(page.getByRole('option', { name: 'Donor ID' })).toBeVisible();
   await page.getByRole('option', { name: 'treatment' }).click();

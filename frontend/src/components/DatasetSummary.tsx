@@ -1,12 +1,18 @@
 import { InlineNotification, SkeletonText, Tag } from '@carbon/react';
 
 import { useDataset } from '../state/dataset';
+import { useImages } from '../state/images';
+import { listImages } from '../state/imageSwitch';
+import { useSpatial } from '../state/spatial';
 
 const number = new Intl.NumberFormat();
 
-/** Counts, columns, embeddings and samples of the open dataset. */
+/** Counts, columns, embeddings, images and samples of the open dataset. */
 export function DatasetSummary() {
   const { status, info, error } = useDataset();
+  const spatial = useSpatial();
+  const images = listImages(spatial, useImages());
+  const { sample } = spatial;
   if (status === 'error') {
     return (
       <InlineNotification
@@ -31,7 +37,7 @@ export function DatasetSummary() {
         <dt>Storage</dt>
         <dd>{info.prepared ? 'prepared store' : 'source file'}</dd>
       </dl>
-      <h3>Embeddings</h3>
+      <h2>Embeddings</h2>
       <ul>
         {info.embeddings.length ? (
           info.embeddings.map((name) => <li key={name}>{name}</li>)
@@ -39,7 +45,22 @@ export function DatasetSummary() {
           <li>none</li>
         )}
       </ul>
-      <h3>Samples</h3>
+      {images.length > 0 && (
+        <>
+          <h2>Images of {sample}</h2>
+          <ul>
+            {images.map(({ name, added, placed }) => (
+              <li key={`${added}-${name}`}>
+                <span>{name}</span>
+                <Tag size="sm" type={placed ? 'cool-gray' : 'gray'}>
+                  {!placed ? 'not placed' : added ? 'added' : 'in the dataset'}
+                </Tag>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <h2>Samples</h2>
       <ul>
         {info.samples.length ? (
           info.samples.map((name) => <li key={name}>{name}</li>)
@@ -47,7 +68,7 @@ export function DatasetSummary() {
           <li>no spatial coordinates</li>
         )}
       </ul>
-      <h3>Columns</h3>
+      <h2>Columns</h2>
       <ul>
         {info.columns.map((column) => (
           <li key={column.name}>

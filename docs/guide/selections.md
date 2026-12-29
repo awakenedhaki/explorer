@@ -2,12 +2,12 @@
 
 ## Selecting cells
 
-Choose **Box** or **Lasso** and draw in either view. Choose **Pan** to move
-around again. The selected cells stay bright in both views, and the panel counts
+Choose **Lasso** or **Box** and draw in either view. Choose **Move** to move
+around again. The selected cells stay bright in both views, and a bar below them counts
 how many are selected, how many of them the embedding shows, and how many are in
 the current sample.
 
-**Mode** decides what happens to the cells you draw around:
+**Mode**, in the toolbar while a lasso or box is chosen, decides what happens to the cells you draw around:
 
 | Mode | Key to hold | Result |
 | --- | --- | --- |
@@ -19,12 +19,13 @@ the current sample.
 A selection in the spatial view covers the current sample only. Cells of hidden
 categories are never selected.
 
-Give a selection a name and choose **Save set** to keep it, up to 50 sets.
-Choose a saved set to select its cells again.
+Give a selection a name and choose **Save as cell set** to keep it, up to 50 sets.
+Choose a saved set in the **Cell sets** tab to select its cells again. **Clear**, or the
+Esc key, ends the selection.
 
 ## Summaries
 
-The tabs on the right describe the dataset and your selection.
+Choose **Plots** or **Both** in the toolbar for summaries of your selection.
 
 **Composition** compares the selection with all cells, by any categorical
 column.

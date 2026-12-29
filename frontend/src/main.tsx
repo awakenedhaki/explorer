@@ -5,6 +5,7 @@ import { takeTokenFromUrl } from './api/token';
 import { App } from './App';
 import { useDataset } from './state/dataset';
 import { useImages } from './state/images';
+import { useLayout } from './state/layout';
 import { useLod } from './state/lod';
 import { useSelection } from './state/selection';
 import { useChannels } from './state/channels';
@@ -31,6 +32,7 @@ if (import.meta.env.MODE === 'e2e') {
     workflow: () => useWorkflow.getState(),
     images: () => useImages.getState(),
     channels: () => useChannels.getState(),
+    layout: () => useLayout.getState().layout,
     frames: () => frameCounter.count,
   };
 }

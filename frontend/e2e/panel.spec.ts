@@ -69,11 +69,12 @@ test('one image is on at a time, and each keeps its settings', async ({ page }) 
   const first = await page.evaluate(() => window.__tessellum!.spatial().image!.source);
   const other = first === 'stains' ? 'decimals' : 'stains';
   expect(new Set(fetched)).toEqual(new Set([first]));
-  const image = (name: string) => page.getByRole('switch', { name, exact: true });
+  const image = (name: string) =>
+    page.locator('#right-panel').getByRole('switch', { name, exact: true });
   await expect(image(first)).toBeChecked();
   await expect(image(other)).not.toBeChecked();
 
-  const opacity = page.getByRole('slider', { name: 'Image opacity' });
+  const opacity = page.locator('#right-panel').getByRole('slider', { name: 'Image opacity' });
   await opacity.focus();
   await page.keyboard.press('ArrowLeft');
   await page.getByRole('checkbox', { name: 'Boundary' }).focus();
@@ -99,13 +100,13 @@ test('one image is on at a time, and each keeps its settings', async ({ page }) 
   await expect(opacity).toHaveAttribute('aria-valuenow', '0.95');
 
   // Off leaves only the cells, and turning on another fetches only that one.
-  await page.getByText(first, { exact: true }).click();
+  await page.locator('#right-panel').getByText(first, { exact: true }).click();
   await expect(image(first)).not.toBeChecked();
   await expect(image(other)).not.toBeChecked();
   await expect(page.getByRole('group', { name: 'Channels', exact: true })).toHaveCount(0);
   await settle(page);
   fetched.length = 0;
-  await page.getByText(other, { exact: true }).click();
+  await page.locator('#right-panel').getByText(other, { exact: true }).click();
   await expect(image(other)).toBeChecked();
   await settle(page);
   expect(fetched).not.toContain(first);
@@ -249,16 +250,15 @@ test('samples share the automatic range, unless told otherwise', async ({ page }
 
 test('an added image that is not placed is listed, and says why it is off', async ({ page }) => {
   await open(page, stains);
-  await page.getByRole('tab', { name: 'Workflow' }).click();
-  await page.getByLabel('New run').fill('panel');
+  await page.getByRole('tab', { name: 'Project' }).click();
+  await page.getByLabel('New analysis').fill('panel');
   await page.getByRole('button', { name: 'Create' }).click();
   await page.getByRole('button', { name: /^Regions/ }).click();
   await page.getByLabel('Add an image').fill(path.join(folder, 'stains.ome.tif'));
   await page.getByLabel('Name for it').fill('slide');
   await page.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(page.getByText('Not placed yet.')).toBeVisible({ timeout: 20_000 });
-  await page.getByRole('tab', { name: 'View' }).click();
-  await expect(page.getByRole('switch', { name: 'slide' })).toBeDisabled();
+  await expect(page.locator('#right-panel').getByRole('switch', { name: 'slide' })).toBeDisabled();
   await expect(
     page.locator('.view-controls').getByText('Not placed on this sample.'),
   ).toBeVisible();

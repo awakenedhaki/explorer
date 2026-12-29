@@ -1,6 +1,7 @@
 import type { useChannels } from './state/channels';
 import type { useDataset } from './state/dataset';
 import type { useImages } from './state/images';
+import type { Layout } from './state/layout';
 import type { useLod } from './state/lod';
 import type { useSelection } from './state/selection';
 import type { useSession } from './state/session';
@@ -23,6 +24,7 @@ declare global {
       workflow: () => ReturnType<typeof useWorkflow.getState>;
       images: () => ReturnType<typeof useImages.getState>;
       channels: () => ReturnType<typeof useChannels.getState>;
+      layout: () => Layout;
       frames: () => number;
     };
   }

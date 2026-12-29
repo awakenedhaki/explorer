@@ -1,6 +1,6 @@
 # The workflow
 
-The **Workflow** tab, beside the view controls, takes a dataset from raw counts to
+The **Workflow** tab, in the left panel, takes a dataset from raw counts to
 differential expression, one step at a time:
 
 1. [Sample metadata](sample-metadata.md)
@@ -27,12 +27,12 @@ The workflow leaves some things out on purpose. Read [Three limits](limits.md) b
 rely on markers or on differential expression. It does not look for doublets, remove
 ambient RNA or correct batches: do that before, if your data needs it.
 
-## Runs
+## Analyses
 
-A run is one analysis of one dataset. Type a name under **New run** and choose
-**Create**. Your data file is never changed: everything a run makes is kept in a
-folder of its own, whose path is shown under the run's name. Start the app with
-`--workspace` to keep runs somewhere else.
+A dataset can have several analyses, each with its own settings and results. In the
+**Project** tab, type a name under **New analysis** and choose **Create**. Your data file is
+never changed: everything an analysis makes is kept in a folder of its own, whose path is
+shown under its name. Start the app with `--workspace` to keep analyses somewhere else.
 
 ```bash
 tessellum launch pbmc.tessellum.zarr --workspace ~/analyses
@@ -43,25 +43,24 @@ and when it ran. Results appear in the lists of columns and embeddings like
 those of your file. When an earlier step is run again, results that depended on
 it are marked **(stale)** until you run their step again.
 
-Choosing no run shows only what is in your file.
+Choosing no analysis shows only what is in your file.
 
-## Read and share a run
+The steps are in the **Analyse** menu too, which opens the one you choose.
+
+## Read and share an analysis
 
 Each result has a note, **How to read this**, that says what it shows, what to look
 for and what it cannot tell.
 
-**Export run**, below the name of the run, has two choices:
+**Save report**, in the **File** menu, gives one HTML file with every result, its notes and
+warnings, and every parameter and seed. It opens in any browser, without the app or a
+network, and can be printed. Results that are out of date are marked. It holds the names of
+your samples and genes and their results, so share it with care.
 
-- **HTML report**: one file with every result, its notes and warnings, and every
-  parameter and seed. It opens in any browser, without the app or a network, and
-  can be printed. Results that are out of date are marked. It holds the names
-  of your samples and genes and their results, so share it with care.
-- **Python script**: see below.
+## Repeat an analysis
 
-## Repeat a run
-
-The script of a run, from **Export run**, holds every step that is up to date, with
-every parameter and seed. It makes a new run, so the first one stays as it is.
+**Save script**, in the **Script** menu, gives a Python script with every step that is up to
+date, and every parameter and seed. It makes a new analysis, so the first one stays as it is.
 
 ```bash
 python first.py              # makes first-rerun
@@ -69,7 +68,7 @@ python first.py second-try   # or another name
 ```
 
 It first checks that the dataset, the tables and the region files are the same as
-they were, and stops if one is not. It reads those files from the first run's
+they were, and stops if one is not. It reads those files from the first one's
 folder, so keep that folder. If other package versions are installed it says so,
 because results can then differ slightly. On the same computer, with the same
 versions, they are identical.

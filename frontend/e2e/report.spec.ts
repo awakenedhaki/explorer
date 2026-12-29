@@ -10,6 +10,7 @@ import type { RunState } from '../src/api/client';
 import { TOKEN } from '../playwright.config';
 import { serve, type Server } from './serve';
 import { expect, test } from './test';
+import { command, openTab } from './window';
 
 /** The whole workflow, in order. */
 const STEPS: [string, Record<string, unknown>][] = [
@@ -101,15 +102,15 @@ async function open(page: Page) {
       window.__tessellum?.view().firstFrameAt != null &&
       window.__tessellum.session().status !== 'checking',
   );
-  await page.getByRole('tab', { name: 'Workflow' }).click();
+  await openTab(page, 'Project');
   await page.locator('#run-picker').click();
   await page.getByRole('option', { name: 'all', exact: true }).click();
+  await openTab(page, 'Workflow');
 }
 
-async function exported(page: Page, item: string) {
-  await page.getByRole('button', { name: 'Export run' }).click();
+async function exported(page: Page, menu: string, item: string) {
   const waiting = page.waitForEvent('download', { timeout: 60_000 });
-  await page.getByRole('menuitem', { name: item }).click();
+  await command(page, menu, item);
   const download = await waiting;
   const file = path.join(folder, download.suggestedFilename());
   await download.saveAs(file);
@@ -118,7 +119,7 @@ async function exported(page: Page, item: string) {
 
 test('the script is downloaded from the run', async ({ page }) => {
   await open(page);
-  const file = await exported(page, 'Python script');
+  const file = await exported(page, 'Script', 'Save script');
   expect(path.basename(file)).toBe('all.py');
   const text = readFileSync(file, 'utf-8');
   for (const step of ['sample_metadata', 'regions', 'qc', 'umap', 'markers', 'de'])
@@ -131,7 +132,7 @@ test('the report has every diagnostic, flag and note, and needs nothing else', a
 }, info) => {
   test.setTimeout(120_000);
   await open(page);
-  const file = await exported(page, 'HTML report');
+  const file = await exported(page, 'File', 'Save report');
   expect(path.basename(file)).toBe('all-report.html');
   const html = readFileSync(file, 'utf-8');
   info.annotations.push({ type: 'size', description: `${(html.length / 1e6).toFixed(1)} MB` });
@@ -187,7 +188,7 @@ test('each diagnostic has its note in the panel', async ({ page }) => {
   const { violations } = await new AxeBuilder({ page }).include('.workflow-panel').analyze();
   expect(violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
   if (process.env.SHOTS) {
-    await page.getByRole('button', { name: 'Export run' }).click();
+    await page.getByRole('menuitem', { name: 'File' }).click();
     await page.screenshot({ path: `${process.env.SHOTS}/report-menu.png` });
   }
 });

@@ -71,6 +71,7 @@ interface TestSpatial {
 }
 
 interface TestSelection {
+  setTool: (tool: 'pan' | 'box' | 'lasso') => void;
   cells: Uint32Array | null;
   busy: boolean;
   clear: () => void;
@@ -143,6 +144,19 @@ declare global {
         setStain: (image: string, stain: string, change: object) => void;
         setOther: (image: string, names: string[]) => void;
         setBackground: (image: string, background: number[] | null) => void;
+      };
+      workflow: () => { steps: unknown[] };
+      layout: () => {
+        left_tab: string;
+        centre: string;
+        step?: string | null;
+        left_width: number;
+        right_width: number;
+        code_height: number;
+        left_open: boolean;
+        right_open: boolean;
+        code_open: boolean;
+        theme: string;
       };
       frames: () => number;
     };

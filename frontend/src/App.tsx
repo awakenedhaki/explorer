@@ -1,22 +1,25 @@
-import { Button, Theme } from '@carbon/react';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { Theme } from '@carbon/react';
+import { useEffect, useSyncExternalStore } from 'react';
 
-import { restart } from './api/token';
+import { CodeDock } from './components/CodeDock';
 import { DatasetPicker } from './components/DatasetPicker';
-import { SessionControls, SessionError, SessionPrompt } from './components/SessionControls';
-import { SidePanel } from './components/SidePanel';
+import { Dock } from './components/Dock';
+import { MenuBar } from './components/MenuBar';
+import { SessionError, SessionPrompt } from './components/SessionControls';
+import { ShortcutsDialog } from './components/ShortcutsDialog';
+import { StatusBar } from './components/StatusBar';
+import { Toolbar } from './components/Toolbar';
+import { ViewControls } from './components/ViewControls';
 import { defaultColumn, defaultEmbedding } from './lib/outputs';
+import { useShortcuts } from './state/commands';
 import { useDataset } from './state/dataset';
+import { useLayout } from './state/layout';
 import { useSession } from './state/session';
-import { useImages } from './state/images';
-import { useView } from './state/view';
 import { useSpatial } from './state/spatial';
+import { useView } from './state/view';
 import { useWorkflow } from './state/workflow';
-import { ControlsPanel } from './views/ControlsPanel';
-import { EmbeddingView } from './views/EmbeddingView';
-import { LandmarkTool } from './views/LandmarkTool';
-import { SpatialView } from './views/SpatialView';
-import { SummaryPanel } from './views/SummaryPanel';
+import { Centre } from './views/Centre';
+import { LeftPanel } from './views/LeftPanel';
 
 const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
 
@@ -30,21 +33,13 @@ function usePrefersDark(): boolean {
   );
 }
 
-const number = new Intl.NumberFormat();
-
-/** Go back to the folder of datasets, once the session is saved. */
-async function changeDataset() {
-  await useSession.getState().flush();
-  if (useSession.getState().error === null) restart();
-}
-
 export function App() {
-  const dark = usePrefersDark();
-  const { status, info, server, load } = useDataset();
+  const { theme, left_open, right_open, code_open } = useLayout((s) => s.layout);
+  const prefersDark = usePrefersDark();
+  const dark = theme === 'system' ? prefersDark : theme === 'dark';
+  const { status, info, load } = useDataset();
+  useShortcuts();
   const checksum = info?.checksum;
-  const placing = useImages((s) => s.placing);
-  const run = useWorkflow((s) => s.run?.name);
-  const [maximised, setMaximised] = useState<'embedding' | 'spatial' | null>(null);
   useEffect(() => {
     void load();
   }, [load]);
@@ -66,43 +61,53 @@ export function App() {
   return (
     <Theme theme={dark ? 'g100' : 'g10'} className="app">
       <header className="app-header">
+        <MenuBar />
         <h1>{info?.name ?? 'Tessellum'}</h1>
-        {info && <span>{number.format(info.n_obs)} cells</span>}
-        {info && server?.choose && (
-          <Button size="sm" kind="ghost" onClick={() => void changeDataset()}>
-            Change dataset
-          </Button>
-        )}
-        {status !== 'choosing' && <SessionControls />}
       </header>
       <SessionError />
       <SessionPrompt />
+      <ShortcutsDialog />
       {status === 'choosing' ? (
         <DatasetPicker />
       ) : (
-        <div className="app-body">
-          <SidePanel title="Controls" side="left">
-            <ControlsPanel />
-          </SidePanel>
-          <main
-            className={`views${placing ? ' placing' : maximised ? ` maximised-${maximised}` : ''}`}
-            aria-label="Views"
+        <div className="workbench">
+          <Toolbar />
+          <div className="app-body">
+            <Dock
+              id="left-panel"
+              label="Project panel"
+              open={left_open}
+              size="left_width"
+              className="side-panel left"
+            >
+              <LeftPanel />
+            </Dock>
+            <Centre />
+            <Dock
+              id="right-panel"
+              label="Settings panel"
+              open={right_open}
+              size="right_width"
+              className="side-panel right"
+            >
+              <div className="dock-header">
+                <h2>View settings</h2>
+              </div>
+              <ViewControls />
+            </Dock>
+          </div>
+          <Dock
+            id="code-dock"
+            label="Code"
+            open={code_open}
+            size="code_height"
+            className="code-dock"
           >
-            {placing && run !== undefined && <LandmarkTool placing={placing} run={run} />}
-            <EmbeddingView
-              maximised={maximised === 'embedding'}
-              onMaximise={() => setMaximised(maximised === 'embedding' ? null : 'embedding')}
-            />
-            <SpatialView
-              maximised={maximised === 'spatial'}
-              onMaximise={() => setMaximised(maximised === 'spatial' ? null : 'spatial')}
-            />
-          </main>
-          <SidePanel title="Summary" side="right">
-            <SummaryPanel />
-          </SidePanel>
+            <CodeDock />
+          </Dock>
         </div>
       )}
+      <StatusBar />
     </Theme>
   );
 }

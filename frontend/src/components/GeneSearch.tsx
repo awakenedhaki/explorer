@@ -18,6 +18,7 @@ function label(gene: Gene | null | undefined): string {
 interface GeneComboBoxProps {
   id: string;
   titleText: string;
+  size?: 'sm' | 'md';
   /** Keep showing the chosen gene; false clears the field after each choice. */
   keepChoice: boolean;
   /** Whether the shown choice is still current. */
@@ -29,6 +30,7 @@ interface GeneComboBoxProps {
 export function GeneComboBox({
   id,
   titleText,
+  size = 'md',
   keepChoice,
   isCurrent,
   onChoose,
@@ -56,6 +58,7 @@ export function GeneComboBox({
     <ComboBox<Gene>
       id={id}
       titleText={titleText}
+      size={size}
       placeholder="Symbol or identifier"
       items={query.trim() === '' ? [] : genes}
       itemToString={label}
@@ -76,7 +79,8 @@ export function GeneSearch() {
   return (
     <GeneComboBox
       id="gene-search"
-      titleText="Colour by gene"
+      size="sm"
+      titleText="Gene"
       keepChoice
       isCurrent={(gene) => colourKind === 'gene' && gene.name === colourBy}
       onChoose={(gene) => void setGene(gene.name)}

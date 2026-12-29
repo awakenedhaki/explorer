@@ -23,7 +23,7 @@ async function backendValues(page: Page, gene: string): Promise<Float32Array> {
 }
 
 async function chooseGene(page: Page, gene: string) {
-  const search = page.getByRole('combobox', { name: 'Colour by gene' });
+  const search = page.getByRole('combobox', { name: 'Gene', exact: true });
   await search.fill(gene.toLowerCase());
   await page.getByRole('option', { name: new RegExp(`^${gene} `) }).click();
   await page.waitForFunction((g) => {
@@ -48,7 +48,7 @@ async function screenPosition(page: Page, index: number) {
 
 test('the search finds genes by symbol and identifier', async ({ page }) => {
   await open(page);
-  const search = page.getByRole('combobox', { name: 'Colour by gene' });
+  const search = page.getByRole('combobox', { name: 'Gene', exact: true });
   await search.fill('ensfix00000000247');
   await expect(page.getByRole('option').first()).toHaveText(`${GENE} (ENSFIX00000000247)`);
   await page.getByRole('option').first().click();
@@ -96,7 +96,7 @@ test('hovering the highest cell shows its value from /api/expression', async ({ 
 
 test('a continuous column colours without grey zeros', async ({ page }) => {
   await open(page);
-  await page.getByRole('combobox', { name: 'Colour by cell column' }).click();
+  await page.getByRole('combobox', { name: 'Colour by' }).click();
   await page.getByRole('option', { name: 'n_counts' }).click();
   await expect(page.getByTestId('legend-source')).toHaveText('n_counts (cell column)');
   await expect(page.getByRole('switch', { name: 'Zeros in grey' })).not.toBeChecked();

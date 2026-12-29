@@ -190,8 +190,8 @@ test('stains are chosen by keyboard, fetch nothing again, and are saved', async 
 
 test('hematoxylin is shown while an image is placed', async ({ page }) => {
   await open(page);
-  await page.getByRole('tab', { name: 'Workflow' }).click();
-  await page.getByLabel('New run').fill('stains');
+  await page.getByRole('tab', { name: 'Project' }).click();
+  await page.getByLabel('New analysis').fill('stains');
   await page.getByRole('button', { name: 'Create' }).click();
   await page.getByRole('button', { name: /^Regions/ }).click();
   await page.getByLabel('Add an image').fill(path.join(folder, 'slide.tif'));
