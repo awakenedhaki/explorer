@@ -90,10 +90,15 @@ test('a session keeps which image is on, and the settings of each', async ({ pag
   expect(before.images.decimals?.solo).toBe('Boundary');
   await saved(page);
 
-  await open(page);
-  await page.waitForLoadState('networkidle');
   const fetched: string[] = [];
   page.on('request', (r) => /\/(raw|tiles)\//.test(r.url()) && fetched.push(r.url()));
+  await open(page);
+  // The network can be idle before the first tiles are asked for, so wait for those.
+  for (let before = -1; before !== fetched.length || before === 0;) {
+    before = fetched.length;
+    await page.waitForTimeout(1000);
+  }
+  fetched.length = 0;
   await page.getByRole('button', { name: 'Restore' }).click();
   await page.waitForFunction(() => window.__tessellum!.session().status === 'on');
   expect(await state(page)).toEqual(before);

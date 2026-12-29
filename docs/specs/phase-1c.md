@@ -292,7 +292,7 @@ Branch `p1c/06-stain-views`. Depends on P1C-05. Covers IM-F12 to IM-F14, and IM-
 
 **Build.**
 
-- **Image type**: fluorescence, H&E, H-DAB or other brightfield. An image with channels starts as fluorescence. A colour image starts as H&E, and the user corrects it. Changing the type changes only the display.
+- **Image type**: fluorescence, H&E or H-DAB. Other brightfield comes with P1C-07, where its stains are named (owner, 2026-12-28). An image with channels is always fluorescence. A colour image starts as H&E, and the user corrects it. Changing the type changes only the display.
 - **View**: Original, each stain by name, and Residual. Keys 1 to 4 choose them, as in QuPath.
 - `data/stains.py` is the reference, and the shader does the same. For a pixel `I` and background `B`:
 
@@ -311,7 +311,7 @@ Branch `p1c/06-stain-views`. Depends on P1C-05. Covers IM-F12 to IM-F14, and IM-
   | Eosin | 0.07 | 0.99 | 0.11 |
   | DAB | 0.27 | 0.57 | 0.78 |
 
-- A stain is drawn on white, in its own colour `10^-vector`, or in any colour from P1C-05, or in grey. Its range and gamma work as for channels. The residual can be negative, and its size is what is drawn.
+- A stain is drawn on white, in its own colour `10^-vector`, or in any colour from P1C-05, or in grey. Its gamma works as for channels. Its range starts from 0 to 1 in optical density, the same for every stain and image, because an automatic one made tissue without DAB look positive (owner, 2026-12-28). The residual can be negative, and its size is what is drawn.
 - Stain views need tiles without loss, from the raw route. Original keeps the JPEG tiles.
 - Zoomed out, stains are separated from averaged pixels, which is not quite the average of separated ones. The guide says to zoom in to judge a stain.
 - The views work in the landmark pane too. Hematoxylin and DAPI both show nuclei, so the guide suggests matching the hematoxylin view of an H&E with the DAPI channel.
@@ -320,6 +320,13 @@ Branch `p1c/06-stain-views`. Depends on P1C-05. Covers IM-F12 to IM-F14, and IM-
 **Tests.** `data/stains.py` against `skimage.color.separate_stains` with the same vectors: equal up to the constant factor `ln(10) / -ln(1e-6)`. Known amounts of two stains come back within 0.03 from 8-bit pixels, for amounts up to 0.8. Pixels at 0 and at the background give finite values. Playwright: drawn pixels equal the Python reference, to 2 of 255; the hematoxylin view in the landmark pane.
 
 **Done when.** The tests pass, with screenshots of each view of an H&E image and an H-DAB image.
+
+**As built.**
+
+- Known amounts come back within 0.024 from 8 bits. scikit-image sets negative amounts to 0, so the test compares after doing the same.
+- On the IHC image, with 95% of its DAB taken away by calculation, an automatic range drew nearly the same picture as before. From 0 to 1, almost nothing is left.
+- `ImageDisplay` has `image_type`, `view` and `stains`, the changed settings by the name of a stain. `stain-3`, the vectors and the background come with P1C-07.
+- Split in three, because it passes 600 lines: `p1c/06a-stain-reference`, `p1c/06b-stain-drawing`, then `p1c/06-stain-views` for the controls.
 
 ### P1C-07 Stain colours from the image
 
@@ -335,7 +342,7 @@ Branch `p1c/07-stain-picking`. Depends on P1C-06. Covers IM-F15, IM-F16.
 - The box is refused, with the reason, when a stain has almost no colour (an optical density below 0.15).
 - The vectors are shown, can be typed, and can be reset.
 - A note appears when two stains are within 15 degrees of each other, because the amounts then become unstable. Hematoxylin and eosin start 39 degrees apart, and hematoxylin and DAB 37.
-- **Other** brightfield asks for the names of two or three stains.
+- **Other** brightfield, a new image type, asks for the names of two or three stains.
 - User guide: a page on images, with channels, colours, stain views, what the residual tells and what not to conclude.
 
 **Tests.** A synthetic slide with other vectors: boxes on each stain recover them within 2 degrees. The refusals. Boxes on a rotated image. Playwright: set a stain from a box and see it change.
