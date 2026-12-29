@@ -31,8 +31,24 @@ const auth: Middleware = {
   },
 };
 
+/** Told after every request whether it was answered, whatever the answer. */
+let heard: (answered: boolean) => void = () => {};
+
+export function onContact(listener: (answered: boolean) => void): void {
+  heard = listener;
+}
+
+const contact: Middleware = {
+  onResponse() {
+    heard(true);
+  },
+  onError({ error }) {
+    if (!(error instanceof DOMException && error.name === 'AbortError')) heard(false);
+  },
+};
+
 export const api = createClient<paths>({ baseUrl: baseUrl() });
-api.use(auth);
+api.use(auth, contact);
 
 export class ApiError extends Error {
   constructor(
@@ -83,6 +99,11 @@ export async function readBox(
 
 export type ServerInfo = components['schemas']['ServerInfo'];
 export type DatasetEntry = components['schemas']['DatasetEntry'];
+
+/** Ask only for an answer; `onContact` hears whether there was one. */
+export async function ping(): Promise<void> {
+  await api.GET('/api/health').catch(() => undefined);
+}
 
 /** Whether datasets are chosen from a folder, and the memory for a step. */
 export async function fetchServer(): Promise<ServerInfo> {
