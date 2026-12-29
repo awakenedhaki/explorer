@@ -1,9 +1,10 @@
-import { Slider, Toggle } from '@carbon/react';
+import { Toggle } from '@carbon/react';
 
 import { useChannels } from '../state/channels';
 import { useImages } from '../state/images';
 import { imageOn, keyOf, listImages, opacityOf, sameImage, turnOn } from '../state/imageSwitch';
 import { useSpatial } from '../state/spatial';
+import { SettledSlider } from './SettledSlider';
 
 /** A switch for each image of the sample, and the opacity of the one that is on. */
 export function ImageControls({ id }: { id: string }) {
@@ -34,9 +35,7 @@ export function ImageControls({ id }: { id: string }) {
           )}
         </div>
       ))}
-      <Slider
-        // One for each image, so that it does not report the change to another.
-        key={image?.source ?? ''}
+      <SettledSlider
         id={`${id}-image-opacity`}
         labelText="Image opacity"
         min={0}
@@ -45,7 +44,7 @@ export function ImageControls({ id }: { id: string }) {
         value={opacityOf(image, channels, spatial)}
         disabled={image === null}
         onChange={({ value }) => {
-          if (image && value !== opacityOf(image)) channels.setOpacity(image.source, value);
+          if (image) channels.setOpacity(image.source, value);
         }}
       />
       {image?.cutoffs && (

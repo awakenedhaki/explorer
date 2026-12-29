@@ -1,4 +1,4 @@
-import { Dropdown, Slider } from '@carbon/react';
+import { Dropdown } from '@carbon/react';
 
 import { useDataset } from '../state/dataset';
 import { useImages } from '../state/images';
@@ -13,6 +13,7 @@ import { GeneSearch } from './GeneSearch';
 import { ImageControls } from './ImageControls';
 import { Legend } from './Legend';
 import { SelectionPanel } from './SelectionPanel';
+import { SettledSlider } from './SettledSlider';
 
 const number = new Intl.NumberFormat();
 const NONE = '(none)';
@@ -59,7 +60,7 @@ export function ViewControls() {
           }
         />
       )}
-      <Slider
+      <SettledSlider
         id="point-size"
         labelText="Point size (pixels)"
         min={1}
@@ -68,7 +69,7 @@ export function ViewControls() {
         value={pointSize}
         onChange={({ value }) => setPointSize(value)}
       />
-      <Slider
+      <SettledSlider
         id="opacity"
         labelText="Opacity"
         min={0.05}

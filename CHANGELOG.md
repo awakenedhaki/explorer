@@ -44,6 +44,8 @@ All notable changes to this project are recorded here. The format follows
 
 ### Fixed
 
+- A slider no longer blanks the whole page when its value changes twice in quick succession
+  from elsewhere, such as by a session.
 - Images with fluorescent stains are no longer drawn in false colour. Of an image
   with four channels, the first three were taken for red, green and blue, and the
   fourth was dropped. The first is now shown in grey. An image that was prepared

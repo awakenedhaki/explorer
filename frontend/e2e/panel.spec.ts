@@ -196,6 +196,31 @@ test('each control of a channel works by mouse and by keyboard', async ({ page }
   expect(violations.map((v) => v.id)).toEqual([]);
 });
 
+test('settings that change elsewhere in quick succession reach the sliders', async ({ page }) => {
+  await open(page, stains);
+  await page.evaluate(() => window.__tessellum!.spatial().setImage('stains'));
+  const channel = page.getByRole('group', { name: 'DAPI', exact: true });
+  await expect(channel).toBeVisible();
+  // Carbon's own slider would answer each with the one before, until the page stops.
+  await page.evaluate(async () => {
+    for (const k of [1, 2, 3, 4]) {
+      const change = { range: [100 * k, 9000 * k], gamma: k };
+      window.__tessellum!.channels().setChannel('stains', 'DAPI', change);
+      window.__tessellum!.view().setPointSize(k + 2);
+      window.__tessellum!.view().setOpacity(k / 10);
+      await Promise.resolve();
+    }
+  });
+  const slider = (name: string | RegExp) => channel.getByRole('slider', { name });
+  await expect(slider('Minimum of DAPI')).toHaveAttribute('aria-valuenow', '400');
+  await expect(slider('Maximum of DAPI')).toHaveAttribute('aria-valuenow', '36000');
+  await expect(slider(/^Gamma/)).toHaveAttribute('aria-valuenow', '4');
+  const point = page.getByRole('slider', { name: 'Point size (pixels)' });
+  await expect(point).toHaveAttribute('aria-valuenow', '6');
+  const opacity = page.getByRole('slider', { name: 'Opacity', exact: true });
+  await expect(opacity).toHaveAttribute('aria-valuenow', '0.4');
+});
+
 test('samples share the automatic range, unless told otherwise', async ({ page }) => {
   await open(page, grey);
   const maximum = page.getByRole('spinbutton', { name: 'Maximum' });

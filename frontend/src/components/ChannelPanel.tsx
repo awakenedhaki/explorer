@@ -1,4 +1,4 @@
-import { Button, Checkbox, NumberInput, Slider, Toggle } from '@carbon/react';
+import { Button, Checkbox, NumberInput, Toggle } from '@carbon/react';
 
 import {
   isMixed,
@@ -11,6 +11,7 @@ import {
 import { formatValue } from '../lib/continuous';
 import type { ShownImage } from '../lib/landmarks';
 import { displayOf, toggleChannel, useChannels } from '../state/channels';
+import { SettledSlider } from './SettledSlider';
 
 const STEPS = 1000;
 /** The histogram is drawn on this many units, and stretched to the panel. */
@@ -73,9 +74,6 @@ function ChannelSettings({
   const from = Math.min(limits[0] as number, low);
   const to = Math.max(limits[1] as number, high);
   const step = (to - from) / STEPS || 1;
-  // The slider also reports, rounded to a step, values that were set elsewhere.
-  const moved = (value: number, before: number) =>
-    Math.abs(value - before) > 0.6 * step ? value : before;
   const change = (to: Partial<ChannelDisplay>) => setChannel(image.source, name, to);
   const typed = (which: 0 | 1, text: string | number | undefined) => {
     const value = Number(text);
@@ -92,7 +90,7 @@ function ChannelSettings({
         domain={[from, to]}
         range={range}
       />
-      <Slider
+      <SettledSlider
         className="channel-range"
         id={`${id}-range`}
         labelText={`Range of ${name}`}
@@ -105,10 +103,9 @@ function ChannelSettings({
         step={step}
         value={low}
         unstable_valueUpper={high}
-        onChange={({ value, valueUpper = high }) => {
-          const next = [moved(value, low), moved(valueUpper, high)] as const;
-          if (next[0] < next[1] && (next[0] !== low || next[1] !== high)) change({ range: next });
-        }}
+        onChange={({ value, valueUpper = high }) =>
+          value < valueUpper && change({ range: [value, valueUpper] })
+        }
       />
       <div className="range-inputs">
         {(['Minimum', 'Maximum'] as const).map((label, which) => (
@@ -126,7 +123,7 @@ function ChannelSettings({
           />
         ))}
       </div>
-      <Slider
+      <SettledSlider
         id={`${id}-gamma`}
         labelText="Gamma"
         ariaLabelInput={`Gamma of ${name}`}
@@ -134,7 +131,7 @@ function ChannelSettings({
         max={5}
         step={0.1}
         value={gamma}
-        onChange={({ value }) => value !== gamma && change({ gamma: value })}
+        onChange={({ value }) => change({ gamma: value })}
       />
     </>
   );
