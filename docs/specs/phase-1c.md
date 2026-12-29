@@ -233,8 +233,10 @@ Branch `p1c/04-channel-panel`. Depends on P1C-03. Covers IM-F5 to IM-F8, IM-F18 
 - The range is kept with the image, so one prepared or added since P1C-02 must be prepared or added again. No release has written them.
 - `GET /api/image-ranges/{name}` gives the range that the samples share. It reads after the image is shown, and until then a sample uses its own. For a dataset that is not prepared, it opens the image of every sample.
 - An added image lies on one sample, so it shares no range.
+- All channels are grey until P1C-05 gives them colours, so two that overlap cannot be told apart yet. Solo helps.
+- The Xenium names are used only when an image has all four stains, in any order of the markers.
 - Each image has its own opacity. Until the session keeps them all, it saves that of the image that is on.
-- The Images section is in the View tab. The switches are also with the images of a run, to check one that was placed.
+- The Images section is in the View tab, with the channels. The switches are also with the images of a run, to check one that was placed.
 
 ### P1C-05 Channel colours
 

@@ -46,14 +46,34 @@ it can also make a gene look more widespread than it is. Check with the
 **Point size** and **Opacity** apply to both views. Each tissue image of the sample has
 a switch. One image is on at a time, so turning one on turns the other off, and turning it
 off leaves only the cells. The slider fades the image that is on. Each image keeps its own
-opacity while it is off, and the view does not move. An image that you added has to be
+settings while it is off, and the view does not move. An image that you added has to be
 placed on the sample first.
 
 Click the spatial view, or go to it with Tab, and press `I` to go back and forth between
 two images.
 
-For an image with separate channels, all samples that have it share one automatic range,
-so that their brightness can be compared.
+### Channels
+
+An image with several stains lists its channels below the switches. For each one:
+
+- The checkbox shows or hides it. At most 8 channels are shown at once. The keys 1 to 8 do
+  the same when the spatial view has the focus.
+- **Solo** shows that channel alone. Choose it again to go back to what was shown.
+- The slider sets the values drawn as black and at full brightness. The histogram above it
+  counts pixels on a logarithmic height. Type exact values in the fields below it.
+- **Gamma** below 1 brings out faint signal, and above 1 holds it back. The brightness is
+  then no longer in proportion to the signal.
+- **Auto** goes back to the automatic range and to gamma 1.
+
+These settings change what you see, and never the data or a result.
+
+The automatic range is the same for all samples that have the image, so that their
+brightness can be compared. **Range for each sample** gives each its own, which can bring
+out a faint sample but makes that comparison wrong.
+
+The four stains of Xenium's cell segmentation are named by what they are for: nuclear,
+boundary, interior RNA and interior protein. Some channels mix several markers. Their
+signal does not say which marker is present.
 
 ## Large datasets
 

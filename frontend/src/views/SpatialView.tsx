@@ -12,7 +12,7 @@ import { SelectionOverlay } from '../components/SelectionOverlay';
 import { Tooltip } from '../components/Tooltip';
 import type { Point } from '../lib/imageTiles';
 import { scaleBar } from '../lib/scalebar';
-import { displayOf, useChannels } from '../state/channels';
+import { displayOf, toggleChannel, useChannels } from '../state/channels';
 import { useDataset } from '../state/dataset';
 import { useImages } from '../state/images';
 import { imageOn, opacityOf, turnBack } from '../state/imageSwitch';
@@ -74,6 +74,7 @@ export function SpatialView(maximising: Maximising) {
   const onKey = ({ key, ctrlKey, metaKey, altKey, repeat }: KeyboardEvent) => {
     if (ctrlKey || metaKey || altKey || repeat) return;
     if (key.toLowerCase() === 'i') void turnBack();
+    if (/^[1-8]$/.test(key) && image?.kind === 'channels') toggleChannel(image, Number(key) - 1);
   };
 
   const bar = camera && info ? scaleBar(camera.zoom, info.microns_per_unit ?? null) : null;
@@ -111,7 +112,7 @@ export function SpatialView(maximising: Maximising) {
           ref={ref}
           data-testid="spatial-canvas"
           role="group"
-          aria-label="Tissue. The key I goes to the image before."
+          aria-label="Tissue. Keys 1 to 8 show or hide channels, I goes to the image before."
           tabIndex={0}
           onKeyDown={onKey}
         >

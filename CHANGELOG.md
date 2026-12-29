@@ -11,8 +11,7 @@ All notable changes to this project are recorded here. The format follows
 - A choice of distance for the neighbour graph, and so for UMAP and clustering:
   Euclidean, cosine, correlation or Manhattan. Purity is measured by the same one.
 - Prepared stores and added images keep every channel of an image, at its original
-  values and with its name. The interface still shows the first; controls for the
-  others follow. An image in one file per stain, as Xenium writes them, is read whole
+  values and with its name. An image in one file per stain, as Xenium writes them, is read whole
   from any of its files, and refused when some are missing. So is a TIFF that does not
   say what its pages are, or whose channels are colour images themselves: until now
   only the first was kept, without a message.
@@ -20,10 +19,11 @@ All notable changes to this project are recorded here. The format follows
   and a TIFF that is cut short or lacks a channel is refused. Before, either could give
   wrong pixels without a message.
 - Every tissue image of a sample can be turned on, one at a time, where only one was read
-  before. Each keeps its own opacity, and the key `I` goes back to the image before. Prepare
-  a dataset again to have them all in its prepared store.
-- Samples that have the same image share its automatic range, so that their brightness can
-  be compared.
+  before. Each keeps its own opacity and channel settings, and the key `I` goes back to the
+  image before. Prepare a dataset again to have them all in its prepared store.
+- A panel for the channels of an image: show, solo, range over a histogram, gamma, and an
+  automatic range that samples share unless you choose otherwise. The keys 1 to 8 show and
+  hide channels. They are all shown in grey for now, and the settings are not yet saved.
 - **Prepare again** in the list of datasets, which replaces the copy in the workspace.
 
 ### Changed
