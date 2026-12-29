@@ -13,3 +13,15 @@ export function downloadBlob(blob: Blob, name: string): void {
 export function fileName(name: string): string {
   return name.replace(/[^\p{L}\p{N}._ -]+/gu, '_').trim() || 'export';
 }
+
+/** Let the user choose a file with these endings, such as `.json`. */
+export function chooseFile(accept: string, onFile: (file: File) => void): void {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = accept;
+  input.onchange = () => {
+    const file = input.files?.[0];
+    if (file) onFile(file);
+  };
+  input.click();
+}
