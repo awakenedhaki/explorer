@@ -24,6 +24,7 @@ nav:
   - Quick start: quick-start.md
   - Preparing data: preparing-data.md
   - The interface: interface.md
+  - Images, channels and stains: images.md
   - Selections and summaries: selections.md
   - Workflow:
       - workflow/index.md

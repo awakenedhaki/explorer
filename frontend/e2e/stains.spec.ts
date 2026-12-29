@@ -217,4 +217,161 @@ test('hematoxylin is shown while an image is placed', async ({ page }) => {
   });
   expect(checked).toBeGreaterThan(20_000);
   expect(worst).toBeLessThanOrEqual(2);
+
+  // A box can be drawn here too, on an image that is not placed yet.
+  await pane.getByRole('button', { name: 'Stains' }).click();
+  await pane.getByRole('button', { name: 'Stain colours' }).click();
+  const set = pane.getByRole('button', { name: 'Set from the image: background' });
+  await set.click();
+  await expect(set).toBeHidden(); // the settings would cover the image
+  await pane.getByRole('button', { name: 'Stop' }).click();
+  await expect(set).toBeFocused();
+  await set.click();
+  await settle(page); // the view grows into the place of the settings
+  await dragBox(page, 'image', [480, 480], [520, 520]);
+  await expect(page.getByTestId('box-overlay')).toHaveCount(0);
+  const background = await page.evaluate(
+    () => window.__tessellum!.channels().images.added?.background,
+  );
+  for (const light of background!) expect(Math.abs(light - 128)).toBeLessThan(15);
+  expect(await page.evaluate(() => window.__tessellum!.images().placing?.pairs ?? [])).toEqual([]);
+});
+
+/** Drag a box between two places, in pixels of the image. */
+async function dragBox(
+  page: Page,
+  view: 'spatial' | 'image',
+  from: [number, number],
+  to: [number, number],
+) {
+  const canvas = (await page.getByTestId(`${view}-canvas`).boundingBox())!;
+  const at = await page.evaluate(
+    ({ view, places }) => {
+      const hook = window.__tessellum!;
+      const { target, zoom } = (view === 'image' ? hook.images() : hook.spatial()).camera!;
+      const m =
+        view === 'image'
+          ? [
+              [1, 0, 0],
+              [0, 1, 0],
+            ]
+          : hook.spatial().image!.to_sample;
+      return places.map(([u, v]) =>
+        [0, 1].map((k) => (m[k]![0]! * u! + m[k]![1]! * v! + m[k]![2]! - target[k]!) * 2 ** zoom),
+      );
+    },
+    { view, places: [from, to] },
+  );
+  const [a, b] = at.map(([x, y]) => [
+    canvas.x + canvas.width / 2 + x!,
+    canvas.y + canvas.height / 2 + y!,
+  ]) as [[number, number], [number, number]];
+  await page.mouse.move(...a);
+  await page.mouse.down();
+  await page.mouse.move(...b, { steps: 4 });
+  await page.mouse.up();
+}
+
+/** Degrees between two vectors. */
+const angle = (a: readonly number[], b: readonly number[]) => {
+  const dot = (p: readonly number[], q: readonly number[]) =>
+    p.reduce((sum, x, i) => sum + x * q[i]!, 0);
+  return (Math.acos(Math.min(1, dot(a, b) / Math.sqrt(dot(a, a) * dot(b, b)))) * 180) / Math.PI;
+};
+
+test('stains and the background are set from boxes on a turned image', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => {
+    window.__tessellum!.view().setOpacity(0);
+    return window.__tessellum!.spatial().setImage('patches');
+  });
+  await settle(page);
+  const panel = page.getByRole('group', { name: 'Stains', exact: true });
+  const settings = () => page.evaluate(() => window.__tessellum!.channels().images.patches);
+  const overlay = page.getByTestId('box-overlay');
+  await panel.getByRole('button', { name: 'Stain colours' }).click();
+
+  await panel.getByRole('button', { name: 'Set from the image: background' }).click();
+  await dragBox(page, 'spatial', [250, 420], [420, 540]);
+  await expect(overlay).toHaveCount(0);
+  const paper = (await settings())!.background!;
+  paper.forEach((light, i) => expect(Math.abs(light - [241, 236, 228][i]!)).toBeLessThanOrEqual(1));
+
+  // First on the paper, which is refused; the box can then be drawn again.
+  await panel.getByRole('button', { name: 'Set from the image: Eosin' }).click();
+  await dragBox(page, 'spatial', [250, 420], [420, 540]);
+  await expect(page.locator('.box-hint').getByRole('alert')).toContainText('almost no colour');
+  expect((await settings())?.stains.Eosin?.vector).toBeUndefined();
+  const canvas = page.getByTestId('spatial-canvas');
+  const original = (await canvas.screenshot()).toString();
+  await dragBox(page, 'spatial', [450, 180], [550, 230]);
+  await expect(overlay).toHaveCount(0);
+  await expect(panel.getByRole('radio', { name: 'Eosin' })).toBeChecked();
+  expect(angle((await settings())!.stains.Eosin!.vector!, [0.2, 0.9, 0.4])).toBeLessThan(2);
+  await settle(page);
+  expect((await canvas.screenshot()).toString()).not.toBe(original);
+
+  await panel.getByRole('button', { name: 'Set from the image: Hematoxylin' }).click();
+  await page.keyboard.press('Escape');
+  await expect(overlay).toHaveCount(0);
+  await panel.getByRole('button', { name: 'Set from the image: Hematoxylin' }).click();
+  await dragBox(page, 'spatial', [150, 180], [250, 230]);
+  await expect(overlay).toHaveCount(0);
+  const { stains } = (await settings())!;
+  expect(angle(stains.Hematoxylin!.vector!, [0.55, 0.75, 0.35])).toBeLessThan(2);
+
+  await panel.getByRole('button', { name: 'Reset the stain colour of Eosin' }).click();
+  await expect(
+    panel.getByRole('group', { name: 'Stain colour of Eosin' }).getByLabel('Green'),
+  ).toHaveValue('0.99');
+});
+
+test('other stains are named and typed, by keyboard, and saved', async ({ page }) => {
+  await openAndSave(page);
+  await zoomIn(page, 'slide');
+  const panel = page.getByRole('group', { name: 'Stains', exact: true });
+  await panel.getByRole('combobox', { name: 'Image type' }).click();
+  await page.getByRole('option', { name: 'Other brightfield' }).click();
+  await expect(panel.getByRole('radio')).toHaveCount(0);
+  const name = panel.getByLabel('Name of a stain');
+  for (const stain of ['Hematoxylin', 'hematoxylin', 'Fast Red']) {
+    await name.fill(stain);
+    await name.press('Enter');
+    if (stain === 'hematoxylin') await expect(panel.getByText(/already/)).toBeVisible();
+  }
+  await expect(panel.getByText('Not set yet.')).toBeVisible();
+  await expect(panel.getByRole('radio')).toHaveCount(0);
+  const type = async (values: string[]) => {
+    const fields = panel.getByRole('group', { name: 'Stain colour of Fast Red' });
+    for (const [i, part] of ['Red', 'Green', 'Blue'].entries()) {
+      await fields.getByLabel(part).focus();
+      await page.keyboard.press('ControlOrMeta+a');
+      await page.keyboard.type(values[i]!);
+      await page.keyboard.press('Tab');
+    }
+  };
+  await type(['0.6', '0.72', '0.3']);
+  await expect(panel.getByText(/only \d+ degrees apart/)).toBeVisible();
+  await type(['0.21', '0.85', '0.48']);
+  await expect(panel.getByText(/degrees apart/)).toHaveCount(0);
+  await expect(panel.getByRole('radio')).toHaveCount(4);
+  const { violations } = await new AxeBuilder({ page }).include('.channel-panel').analyze();
+  expect(violations.map((v) => v.id)).toEqual([]);
+
+  const settings = () => page.evaluate(() => window.__tessellum!.channels().images.slide);
+  const before = await settings();
+  expect(before).toMatchObject({ type: 'other', other: ['Hematoxylin', 'Fast Red'] });
+  expect(before!.stains['Fast Red']!.vector).toEqual([0.21, 0.85, 0.48]);
+  await page.waitForResponse(
+    (r) =>
+      r.url().includes('/api/session') &&
+      r.request().method() === 'PUT' &&
+      (r.request().postData() ?? '').includes('0.85'),
+  );
+  await open(page);
+  await page.getByRole('button', { name: 'Restore' }).click();
+  await page.waitForFunction(() => window.__tessellum!.session().status === 'on');
+  expect(await settings()).toEqual(before);
+  await panel.getByRole('button', { name: 'Remove Fast Red' }).click();
+  await expect(panel.getByRole('radio')).toHaveCount(0);
 });
