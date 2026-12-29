@@ -12,7 +12,7 @@ import { SelectionOverlay } from '../components/SelectionOverlay';
 import { Tooltip } from '../components/Tooltip';
 import type { Point } from '../lib/imageTiles';
 import { scaleBar } from '../lib/scalebar';
-import { displayOf, toggleChannel, useChannels } from '../state/channels';
+import { displayOf, onChannelKey, useChannels } from '../state/channels';
 import { useDataset } from '../state/dataset';
 import { useImages } from '../state/images';
 import { imageOn, opacityOf, turnBack } from '../state/imageSwitch';
@@ -60,6 +60,7 @@ export function SpatialView(maximising: Maximising) {
       image,
       opacityOf(image, channels, spatial),
       image ? displayOf(channels, image) : undefined,
+      spatial.cellStyle,
     ),
     ...regions.layers,
   ];
@@ -71,10 +72,11 @@ export function SpatialView(maximising: Maximising) {
         : null,
     );
 
-  const onKey = ({ key, ctrlKey, metaKey, altKey, repeat }: KeyboardEvent) => {
+  const onKey = (event: KeyboardEvent) => {
+    onChannelKey(event, image);
+    const { key, ctrlKey, metaKey, altKey, repeat } = event;
     if (ctrlKey || metaKey || altKey || repeat) return;
     if (key.toLowerCase() === 'i') void turnBack();
-    if (/^[1-8]$/.test(key) && image?.kind === 'channels') toggleChannel(image, Number(key) - 1);
   };
 
   const bar = camera && info ? scaleBar(camera.zoom, info.microns_per_unit ?? null) : null;

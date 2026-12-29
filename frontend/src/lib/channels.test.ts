@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { channelStyles, DEFAULT_DISPLAY, isMixed, MAX_CHANNELS, purposes } from './channels';
+import {
+  channelLegend,
+  channelStyles,
+  DEFAULT_DISPLAY,
+  isMixed,
+  MAX_CHANNELS,
+  purposes,
+} from './channels';
 import type { ImageInfo } from './imageTiles';
 
 const channel = (name: string, auto: [number, number]) => ({
@@ -101,5 +108,16 @@ describe('purposes', () => {
 
   it('tells names of several markers', () => {
     expect(stains.map(isMixed)).toEqual([false, true, false, true]);
+  });
+});
+
+describe('channelLegend', () => {
+  it('lists what is drawn, with the values of the source', () => {
+    const settings = { SMA: { visible: true, colour: '#0080FF', range: [0.5, 1234.5], gamma: 2 } };
+    const legend = channelLegend(image, changed(settings as never));
+    expect(legend.at(-1)).toEqual({ rgb: [0, 128, 255], label: 'SMA: 0.5 to 1,234.5, gamma 2' });
+    expect(legend).toHaveLength(2);
+    expect(channelLegend(image, { ...DEFAULT_DISPLAY, solo: 'SMA' })).toHaveLength(1);
+    expect(channelLegend({ ...image, kind: 'colour' })).toEqual([]);
   });
 });

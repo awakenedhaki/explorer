@@ -47,13 +47,49 @@ class EmbeddingState(_Strict):
     camera: Camera | None
 
 
+class ChannelDisplay(_Strict):
+    """How a channel is drawn. A null is the default, such as the automatic range."""
+
+    visible: bool | None = None
+    colour: Annotated[str, Field(pattern="^#[0-9A-Fa-f]{6}$")] | None = None
+    range: tuple[Finite, Finite] | None = None
+    gamma: Annotated[float, Field(ge=0.1, le=5)] | None = None
+
+
+class ImageDisplay(_Strict):
+    """How an image is drawn, in every sample that has it.
+
+    ``channels`` has the channels whose settings were changed. ``solo`` is the
+    only one shown, if any. A null ``opacity`` is that of the spatial view.
+    """
+
+    channels: dict[str, ChannelDisplay] = {}
+    solo: str | None = None
+    per_sample: bool = False
+    opacity: Fraction | None = None
+
+
+class ImageKey(_Strict):
+    """An image of the dataset, or one that was added to the run."""
+
+    name: str
+    added: bool
+
+
 class SpatialState(_Strict):
-    """The spatial view."""
+    """The spatial view.
+
+    ``image`` is the one that is on; null for the sample's first, or for none
+    if ``show_image`` is false. ``images`` has the settings by image name.
+    """
 
     sample: str | None
     camera: Camera | None
     show_image: bool
     image_opacity: Fraction
+    image: ImageKey | None = None
+    images: dict[str, ImageDisplay] = {}
+    cells: Literal["colour", "neutral", "hidden"] = "colour"
 
 
 class ColouringState(_Strict):

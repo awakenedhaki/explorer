@@ -235,7 +235,11 @@ Branch `p1c/04-channel-panel`. Depends on P1C-03. Covers IM-F5 to IM-F8, IM-F18 
 - An added image lies on one sample, so it shares no range.
 - All channels are grey until P1C-05 gives them colours, so two that overlap cannot be told apart yet. Solo helps.
 - The Xenium names are used only when an image has all four stains, in any order of the markers.
-- Each image has its own opacity. Until the session keeps them all, it saves that of the image that is on.
+- Each image has its own opacity.
+- The session keeps only the settings that were changed, by image name and channel name; null is the default. So a default that changes later, such as the colours of P1C-05, also reaches old sessions. `ImageDisplay` has `solo`, `per_sample` and `opacity` too. The fields for stains come with P1C-06.
+- An added image and one of the dataset with the same name share their settings, because these are kept by name.
+- The neutral colour is `#8D8D8D`, at least 3 to 1 against black and white. It applies to the spatial view and its figures, and keeps the opacity that shows the selection.
+- In the landmark pane, a **Channels** button opens the controls above the image, over at most half of the pane.
 - The Images section is in the View tab, with the channels. The switches are also with the images of a run, to check one that was placed.
 
 ### P1C-05 Channel colours

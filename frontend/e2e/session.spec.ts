@@ -252,6 +252,21 @@ test('an exported figure shows each spot where it is, in its colour', async ({ p
     expect(colours).toEqual(spots.map((s) => s.rgb));
   }
 
+  // In one colour, and hidden.
+  for (const style of ['neutral', 'hidden'] as const) {
+    await page.evaluate((to) => window.__tessellum!.spatial().setCellStyle(to), style);
+    const png = readFileSync(await exportFigure(page, 'spatial', 'PNG, 1×'));
+    const points = spots.map(({ x, y }): [number, number] => [MARGIN + x, TITLE_HEIGHT + y]);
+    const { colours } = await pixels(page, png, points);
+    const grey = colours.filter((rgb) => rgb.every((part) => part === 141));
+    expect(grey).toHaveLength(style === 'neutral' ? spots.length : 0);
+    const svg = readFileSync(await exportFigure(page, 'spatial', 'SVG'), 'utf8');
+    const text = { neutral: `cells, in one colour (${spots.length})`, hidden: 'Cells are hidden' };
+    expect(svg).toContain(`>${text[style]}</text>`);
+    expect(svg).toContain('>Image: hires</text>');
+  }
+  await page.evaluate(() => window.__tessellum!.spatial().setCellStyle('colour'));
+
   const svg = readFileSync(await exportFigure(page, 'spatial', 'SVG'), 'utf8');
   expect(svg.match(/<image /g)).toHaveLength(1);
   expect(svg).toContain('spots.h5ad: sample s1</text>');

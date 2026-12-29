@@ -11,9 +11,6 @@ import {
 import { formatValue } from '../lib/continuous';
 import type { ShownImage } from '../lib/landmarks';
 import { displayOf, toggleChannel, useChannels } from '../state/channels';
-import { useImages } from '../state/images';
-import { imageOn } from '../state/imageSwitch';
-import { useSpatial } from '../state/spatial';
 
 const STEPS = 1000;
 /** The histogram is drawn on this many units, and stretched to the panel. */
@@ -143,9 +140,8 @@ function ChannelSettings({
   );
 }
 
-/** What each channel of the image that is on shows, and how. */
-export function ChannelPanel({ id }: { id: string }) {
-  const image = imageOn(useSpatial(), useImages());
+/** What each channel of an image shows, and how. */
+export function ChannelPanel({ id, image }: { id: string; image: ShownImage | null }) {
   const state = useChannels();
   if (image === null || image.kind !== 'channels') return null;
   const display = displayOf(state, image);

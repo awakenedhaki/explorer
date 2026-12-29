@@ -23,7 +23,12 @@ All notable changes to this project are recorded here. The format follows
   image before. Prepare a dataset again to have them all in its prepared store.
 - A panel for the channels of an image: show, solo, range over a histogram, gamma, and an
   automatic range that samples share unless you choose otherwise. The keys 1 to 8 show and
-  hide channels. They are all shown in grey for now, and the settings are not yet saved.
+  hide channels. They are all shown in grey for now.
+- An image that is placed by landmarks has its own channel settings, beside those of the image
+  under the cells.
+- The session keeps which image is on, also an added one, and the settings of every image. The
+  legend of an exported figure names the image and lists each channel with its range and gamma.
+- Cells in the spatial view can be shown in one neutral colour, or hidden.
 - **Prepare again** in the list of datasets, which replaces the copy in the workspace.
 
 ### Changed

@@ -3,7 +3,8 @@
 ## Sessions
 
 Tessellum saves your work about 5 seconds after each change: the views,
-colouring, filters, current selection and saved sets. The next time you open the
+colouring, filters, current selection and saved sets. It also keeps which image is on, and
+the opacity and channel settings of every image. The next time you open the
 same dataset it offers to restore them.
 
 If you choose **Start fresh**, your next change replaces the saved session. To
@@ -54,5 +55,9 @@ bar, as it is currently framed and coloured.
 - **PNG** at 1×, 2× or 4×. Use 4× for print.
 - **SVG** has the text, legend and scale bar as editable shapes and the cells as
   an embedded image, so the file stays small however many cells there are.
+
+With a tissue image on, the legend names it. For an image with channels, it lists each one
+that is drawn, with its colour, the values drawn as black and at full brightness, and its
+gamma.
 
 Figures use the light or dark colours you see on screen.

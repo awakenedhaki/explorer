@@ -1,7 +1,8 @@
 /** How images are drawn. Kept by image name, so that samples are drawn alike. */
+import type { KeyboardEvent } from 'react';
 import { create } from 'zustand';
 
-import { fetchImageRanges, type ImageRanges } from '../api/client';
+import { fetchImageRanges, type ImageRanges, type Session } from '../api/client';
 import { MAX_CHANNELS, settingsOf, type ChannelDisplay, type ImageDisplay } from '../lib/channels';
 import type { ShownImage } from '../lib/landmarks';
 import { useDataset } from './dataset';
@@ -88,4 +89,39 @@ export function toggleChannel(image: ShownImage, channel: number): void {
   if (name === undefined) return;
   if (!visible[channel] && visible.filter(Boolean).length >= MAX_CHANNELS) return;
   state.setChannel(image.source, name, { visible: !visible[channel] });
+}
+
+/** Keys 1 to 8 show and hide the channels of the image in the pane with the focus. */
+export function onChannelKey(event: KeyboardEvent, image: ShownImage | null): void {
+  const { key, ctrlKey, metaKey, altKey, repeat } = event;
+  if (ctrlKey || metaKey || altKey || repeat || image?.kind !== 'channels') return;
+  if (/^[1-8]$/.test(key)) toggleChannel(image, Number(key) - 1);
+}
+
+type Saved = Session['spatial']['images'];
+
+/** The settings of all images, as a session keeps them. */
+export function savedDisplays(): Saved {
+  const { images, opacities } = useChannels.getState();
+  const names = new Set([...Object.keys(images), ...Object.keys(opacities)]);
+  const saved = [...names].map((name) => {
+    const { perSample, ...display } = images[name] ?? UNCHANGED;
+    return [name, { ...display, per_sample: perSample, opacity: opacities[name] ?? null }];
+  });
+  return Object.fromEntries(saved) as Saved;
+}
+
+export function restoreDisplays(saved: Saved): void {
+  const images: Record<string, Settings> = {};
+  const opacities: Record<string, number> = {};
+  for (const [name, { channels, solo, per_sample, opacity }] of Object.entries(saved)) {
+    const changed = Object.entries(channels).map(([channel, settings]) => [
+      channel,
+      Object.fromEntries(Object.entries(settings).filter(([, value]) => value !== null)),
+    ]);
+    const channelsOf = Object.fromEntries(changed) as Settings['channels'];
+    images[name] = { channels: channelsOf, solo: solo ?? null, perSample: per_sample };
+    if (opacity != null) opacities[name] = opacity;
+  }
+  useChannels.setState({ images, opacities });
 }

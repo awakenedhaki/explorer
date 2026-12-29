@@ -26,6 +26,8 @@ export interface Figure {
   heading: string;
   entries: LegendEntry[];
   colourBar: ColourBar | null;
+  /** The tissue image and its channels, above the cells; null without one. */
+  image?: { heading: string; entries: LegendEntry[] } | null;
   scaleBar: ScaleBar | null;
   dark: boolean;
 }
@@ -61,29 +63,54 @@ interface Layout {
   columnWidth: number;
 }
 
+/** Height of what the legend says of the image, with a gap below. */
+const imageHeight = ({ image }: Figure) => (image ? (image.entries.length + 1.5) * ROW : 0);
+
 /** Overall size; a long legend wraps into columns as high as the view. */
-export function layout({ width, height, heading, entries, colourBar }: Figure): Layout {
-  const top = ROW + (colourBar ? 2 * ROW : 0);
+export function layout(figure: Figure): Layout {
+  const { width, height, heading, entries, colourBar, image } = figure;
+  const top = imageHeight(figure) + ROW + (colourBar ? 2 * ROW : 0);
   const rows = Math.max(1, Math.floor((height - top) / ROW));
   const columnWidth = Math.ceil(24 + Math.max(0, ...entries.map((e) => textWidth(e.label))));
   const legend = Math.max(
     textWidth(heading),
+    ...(image ? [textWidth(image.heading)] : []),
+    ...(image?.entries ?? []).map(({ label }) => 24 + textWidth(label)),
     colourBar ? BAR_WIDTH : 0,
     Math.ceil(entries.length / rows) * columnWidth,
   );
   return {
     width: Math.ceil(MARGIN + width + (legend > 0 ? MARGIN + legend : 0) + MARGIN),
-    height: Math.ceil(TITLE_HEIGHT + height + MARGIN),
+    height: Math.ceil(TITLE_HEIGHT + Math.max(height, image ? top + ROW : 0) + MARGIN),
     rows,
     columnWidth,
   };
 }
 
+/** `outlined` is for colours like that of the paper. */
+function entrySvg({ rgb, label }: LegendEntry, left: number, middle: number, outlined = false) {
+  return (
+    `<circle cx="${left + 6}" cy="${middle}" r="6" fill="rgb(${rgb.join(',')})" ` +
+    `stroke="currentColor" stroke-opacity="${outlined ? 1 : 0}"/>` +
+    `<text x="${left + 20}" y="${middle + 4}">${escape(label)}</text>`
+  );
+}
+
+function headingSvg(text: string, x: number, y: number): string {
+  return `<text x="${x}" y="${y + 12}" font-weight="600">${escape(text)}</text>`;
+}
+
 function legendSvg(figure: Figure, { rows, columnWidth }: Layout): string {
-  const { heading, entries, colourBar } = figure;
+  const { heading, entries, colourBar, image } = figure;
   const x = MARGIN + figure.width + MARGIN;
   let y = TITLE_HEIGHT;
-  const parts = [`<text x="${x}" y="${y + 12}" font-weight="600">${escape(heading)}</text>`];
+  const parts: string[] = [];
+  if (image) {
+    parts.push(headingSvg(image.heading, x, y));
+    image.entries.forEach((entry, i) => parts.push(entrySvg(entry, x, y + (i + 1.5) * ROW, true)));
+    y += imageHeight(figure);
+  }
+  if (heading) parts.push(headingSvg(heading, x, y));
   y += ROW;
   if (colourBar) {
     const { stops, min, max } = colourBar;
@@ -98,13 +125,9 @@ function legendSvg(figure: Figure, { rows, columnWidth }: Layout): string {
     );
     y += 2 * ROW;
   }
-  entries.forEach(({ rgb, label }, i) => {
+  entries.forEach((entry, i) => {
     const left = x + Math.floor(i / rows) * columnWidth;
-    const middle = y + (i % rows) * ROW + ROW / 2;
-    parts.push(
-      `<circle cx="${left + 6}" cy="${middle}" r="6" fill="rgb(${rgb.join(',')})"/>`,
-      `<text x="${left + 20}" y="${middle + 4}">${escape(label)}</text>`,
-    );
+    parts.push(entrySvg(entry, left, y + (i % rows) * ROW + ROW / 2));
   });
   return parts.join('');
 }
@@ -143,7 +166,7 @@ export function figureSvg(figure: Figure, points: string | null, scale = 1): str
     `font-family="'IBM Plex Sans', Helvetica, Arial, sans-serif" font-size="12">` +
     drawn +
     `<text x="${MARGIN}" y="26" font-size="16" font-weight="600">${escape(figure.title)}</text>` +
-    (figure.heading ? legendSvg(figure, size) : '') +
+    (figure.heading || figure.image ? legendSvg(figure, size) : '') +
     (figure.scaleBar ? scaleBarSvg(figure.scaleBar, figure) : '') +
     '</svg>'
   );

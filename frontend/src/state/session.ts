@@ -15,9 +15,10 @@ import {
 } from '../api/client';
 import { decodeCells, encodeCells } from '../lib/bitmask';
 import { downloadBlob, fileName } from '../lib/download';
-import { useChannels } from './channels';
+import { restoreDisplays, savedDisplays, useChannels } from './channels';
 import { useDataset } from './dataset';
-import { imageOn, opacityOf } from './imageSwitch';
+import { useImages } from './images';
+import { imageOn, keyOf } from './imageSwitch';
 import { useSelection, type SelectionSet } from './selection';
 import { useSpatial } from './spatial';
 import { useView } from './view';
@@ -78,7 +79,10 @@ async function snapshot(): Promise<Session> {
       sample: spatial.sample,
       camera: spatial.camera,
       show_image: spatial.showImage,
-      image_opacity: opacityOf(imageOn() ?? spatial.image),
+      image_opacity: spatial.imageOpacity,
+      image: keyOf(imageOn()),
+      images: savedDisplays(),
+      cells: spatial.cellStyle,
     },
     colouring: {
       kind: view.colourKind,
@@ -105,7 +109,10 @@ async function apply(session: Session): Promise<void> {
   );
   // First, since the views may show the run's outputs.
   await useWorkflow.getState().open(session.run ?? null);
-  useChannels.setState({ opacities: {} });
+  const { image, images } = session.spatial;
+  if (image?.added) await useImages.getState().load();
+  useImages.getState().show(image?.added ? image.name : null);
+  restoreDisplays(images);
   await Promise.all([
     useView.getState().restore(session),
     useSpatial.getState().restore(session.spatial),
@@ -119,13 +126,15 @@ async function apply(session: Session): Promise<void> {
 function watched(): unknown[] {
   const view = useView.getState();
   const spatial = useSpatial.getState();
+  const channels = useChannels.getState();
   const { cells, sets } = useSelection.getState();
   return [
     useDataset.getState().run,
     ...[view.embedding, view.camera, view.colourBy, view.colourKind, view.layer, view.colourMap],
     ...[view.range, view.zerosGrey, view.hidden, view.pointSize, view.opacity],
     ...[spatial.sample, spatial.camera, spatial.showImage, spatial.imageOpacity],
-    useChannels.getState().opacities,
+    ...[spatial.image?.source, spatial.cellStyle, useImages.getState().shown],
+    ...[channels.images, channels.opacities],
     ...[cells, sets],
   ];
 }
@@ -166,6 +175,7 @@ export const useSession = create<SessionState>((set, get) => {
   useView.subscribe(noticeChanges);
   useSpatial.subscribe(noticeChanges);
   useChannels.subscribe(noticeChanges);
+  useImages.subscribe(noticeChanges);
   useSelection.subscribe(noticeChanges);
 
   async function attempt(action: () => Promise<unknown>) {

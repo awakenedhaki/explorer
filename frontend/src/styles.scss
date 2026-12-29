@@ -144,6 +144,18 @@ body,
   overflow: hidden;
 }
 
+.pane-channels {
+  max-height: 50%;
+  overflow-y: auto;
+  padding: 0.5rem 1rem 1rem;
+  background: var(--cds-layer-01);
+  border-bottom: 1px solid var(--cds-border-subtle-01);
+}
+
+.pane-channels[hidden] {
+  display: none;
+}
+
 .tooltip {
   position: absolute;
   z-index: 1;
@@ -242,17 +254,17 @@ body,
 }
 
 // Carbon sliders have a wide minimum; let them fit the controls panel.
-:is(.view-controls, .image-controls) .cds--slider-container {
+:is(.view-controls, .image-controls, .channel-panel) .cds--slider-container {
   width: 100%;
 }
 
-:is(.view-controls, .image-controls) .cds--slider {
+:is(.view-controls, .image-controls, .channel-panel) .cds--slider {
   flex: 1;
   min-width: 0;
   margin: 0 0.75rem;
 }
 
-:is(.view-controls, .image-controls) .cds--slider-text-input {
+:is(.view-controls, .image-controls, .channel-panel) .cds--slider-text-input {
   width: 3.5rem;
 }
 
@@ -296,11 +308,11 @@ body,
 // The handles sit at the ends of the histogram above, and the fields are below:
 // Carbon's own would round what is typed, and without them it names a handle
 // by its value alone.
-.view-controls .channel-range :is(.cds--slider__range-label, .cds--slider-text-input-wrapper) {
+.channel-panel .channel-range :is(.cds--slider__range-label, .cds--slider-text-input-wrapper) {
   display: none;
 }
 
-.view-controls .channel-range .cds--slider {
+.channel-panel .channel-range .cds--slider {
   margin: 0;
 }
 
