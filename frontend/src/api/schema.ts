@@ -252,6 +252,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run}/images/{name}/landmarks/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Landmark File
+         * @description Landmarks as a file to share. Nothing is saved.
+         */
+        post: operations["landmark_file_api_runs__run__images__name__landmarks_file_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run}/images/{name}/landmarks/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open Landmarks
+         * @description Check a file of landmarks against an image and the dataset. Nothing is saved.
+         */
+        post: operations["open_landmarks_api_runs__run__images__name__landmarks_open_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/transforms/matrix": {
         parameters: {
             query?: never;
@@ -1769,6 +1809,33 @@ export interface components {
             ];
         };
         /**
+         * LandmarksToRead
+         * @description A file of landmarks, and the sample to open it on.
+         */
+        LandmarksToRead: {
+            /** Name */
+            name: string;
+            /** Text */
+            text: string;
+            /** Sample */
+            sample: string;
+        };
+        /**
+         * LandmarksToWrite
+         * @description Landmarks as they are now, saved or not, and the file to write.
+         */
+        LandmarksToWrite: {
+            /** Sample */
+            sample: string;
+            origin: components["schemas"]["FromLandmarks"];
+            /**
+             * Form
+             * @default json
+             * @enum {string}
+             */
+            form: "json" | "csv";
+        };
+        /**
          * MarkerRow
          * @description One gene in one group, against the other groups. Effect sizes only.
          *
@@ -1793,16 +1860,6 @@ export interface components {
             mean: number | null;
             /** Detected */
             detected: number | null;
-        };
-        /**
-         * MatrixText
-         * @description A matrix file's contents.
-         */
-        MatrixText: {
-            /** Name */
-            name: string;
-            /** Text */
-            text: string;
         };
         /**
          * NewImage
@@ -1834,6 +1891,19 @@ export interface components {
             sample: string;
             /** Origin */
             origin: components["schemas"]["FromLandmarks"] | components["schemas"]["FromMatrix"];
+        };
+        /**
+         * Note
+         * @description Something to know about a file that was opened.
+         */
+        Note: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "warning" | "info";
+            /** Text */
+            text: string;
         };
         /**
          * OpenRequest
@@ -1870,6 +1940,22 @@ export interface components {
             /** Dataset */
             dataset?: string | null;
             job?: components["schemas"]["JobStatus"] | null;
+        };
+        /**
+         * OpenedLandmarks
+         * @description The pairs of a file, which are not saved.
+         *
+         *     ``model`` and ``mirrored`` are None when the file does not say, as in CSV.
+         */
+        OpenedLandmarks: {
+            /** Landmarks */
+            landmarks: components["schemas"]["Landmark"][];
+            /** Model */
+            model: ("similarity" | "affine") | null;
+            /** Mirrored */
+            mirrored: boolean | null;
+            /** Notes */
+            notes: components["schemas"]["Note"][];
         };
         /**
          * RankRequest
@@ -2391,6 +2477,16 @@ export interface components {
             columns: string[];
         };
         /**
+         * TextFile
+         * @description A text file's name and contents.
+         */
+        TextFile: {
+            /** Name */
+            name: string;
+            /** Text */
+            text: string;
+        };
+        /**
          * Transform
          * @description A saved transform.
          *
@@ -2873,6 +2969,78 @@ export interface operations {
             };
         };
     };
+    landmark_file_api_runs__run__images__name__landmarks_file_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LandmarksToWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TextFile"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    open_landmarks_api_runs__run__images__name__landmarks_open_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+                run: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LandmarksToRead"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenedLandmarks"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     parse_matrix_api_transforms_matrix_post: {
         parameters: {
             query?: never;
@@ -2882,7 +3050,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["MatrixText"];
+                "application/json": components["schemas"]["TextFile"];
             };
         };
         responses: {

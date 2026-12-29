@@ -3,15 +3,17 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Body, Request, Response
 from pydantic import BaseModel, Field
 
+from tessellum.data.dataset import Dataset
 from tessellum.data.images import TILE, rgb8_tile
 from tessellum.jobs import JobContext, JobRunner
 from tessellum.server.binary import BINARY_RESPONSE
 from tessellum.server.deps import DatasetDep, RunDep, read
+from tessellum.server.routes.cells import describe_sample
 from tessellum.server.routes.images import (
     CACHE,
     BoxColour,
@@ -21,6 +23,7 @@ from tessellum.server.routes.images import (
     read_box,
 )
 from tessellum.server.routes.summaries import JobStatus, status_of
+from tessellum.workflow import landmark_files as lf
 from tessellum.workflow import transforms as tf
 from tessellum.workflow.run import AnalysisRun
 from tessellum.workflow.run_images import RunImage, add_image, open_image, run_images
@@ -41,8 +44,8 @@ class RunImageInfo(RunImage, frozen=True):
     tile_size: int
 
 
-class MatrixText(BaseModel):
-    """A matrix file's contents."""
+class TextFile(BaseModel):
+    """A text file's name and contents."""
 
     name: str
     text: str
@@ -72,6 +75,32 @@ class NewTransform(BaseModel):
 
     sample: str
     origin: tf.Origin
+
+
+class LandmarksToWrite(BaseModel):
+    """Landmarks as they are now, saved or not, and the file to write."""
+
+    sample: str
+    origin: tf.FromLandmarks
+    form: Literal["json", "csv"] = "json"
+
+
+class LandmarksToRead(TextFile):
+    """A file of landmarks, and the sample to open it on."""
+
+    sample: str
+
+
+class OpenedLandmarks(BaseModel):
+    """The pairs of a file, which are not saved.
+
+    ``model`` and ``mirrored`` are None when the file does not say, as in CSV.
+    """
+
+    landmarks: list[tf.Landmark]
+    model: tf.Model | None
+    mirrored: bool | None
+    notes: list[lf.Note]
 
 
 @router.get("/runs/{run}/images")
@@ -141,8 +170,32 @@ async def run_image_stain(
     return await read(request, _box, run, name, box)
 
 
+@router.post("/runs/{run}/images/{name}/landmarks/file")
+async def landmark_file(
+    request: Request,
+    ds: DatasetDep,
+    run: RunDep,
+    name: str,
+    body: Annotated[LandmarksToWrite, Body()],
+) -> TextFile:
+    """Landmarks as a file to share. Nothing is saved."""
+    return await read(request, _write_landmarks, ds, run, name, body)
+
+
+@router.post("/runs/{run}/images/{name}/landmarks/open")
+async def open_landmarks(
+    request: Request,
+    ds: DatasetDep,
+    run: RunDep,
+    name: str,
+    body: Annotated[LandmarksToRead, Body()],
+) -> OpenedLandmarks:
+    """Check a file of landmarks against an image and the dataset. Nothing is saved."""
+    return await read(request, _read_landmarks, ds, run, name, body)
+
+
 @router.post("/transforms/matrix")
-async def parse_matrix(body: Annotated[MatrixText, Body()]) -> tf.FromMatrix:
+async def parse_matrix(body: Annotated[TextFile, Body()]) -> tf.FromMatrix:
     """Read a matrix from a file's text."""
     return tf.FromMatrix(file=body.name, matrix=tf.read_matrix(body.text, body.name))
 
@@ -180,6 +233,45 @@ async def save_transform(
     if body.sample not in ds.samples():
         raise KeyError(f"no spatial sample {body.sample!r}")
     return await read(request, run.save_transform, name, body.sample, body.origin)
+
+
+def _identities(
+    ds: Dataset, run: AnalysisRun, name: str, sample: str
+) -> tuple[lf.ImageIdentity, lf.DatasetIdentity]:
+    image = next((image for image in run_images(run) if image.name == name), None)
+    if image is None:
+        raise KeyError(f"run {run.name!r} has no image {name!r}")
+    if sample not in ds.samples():
+        raise KeyError(f"no spatial sample {sample!r}")
+    dataset = lf.DatasetIdentity(
+        checksum=run.info.dataset_checksum,
+        sample=sample,
+        microns_per_unit=describe_sample(ds, sample).microns_per_unit,
+    )
+    return lf.image_identity(image), dataset
+
+
+def _write_landmarks(
+    ds: Dataset, run: AnalysisRun, name: str, body: LandmarksToWrite
+) -> TextFile:
+    image, dataset = _identities(ds, run, name, body.sample)
+    if body.form == "json":
+        text = lf.write_json(body.origin, image, dataset)
+    else:
+        text = lf.write_csv(body.origin, image)
+    return TextFile(name=f"{name}-landmarks.{body.form}", text=text)
+
+
+def _read_landmarks(
+    ds: Dataset, run: AnalysisRun, name: str, body: LandmarksToRead
+) -> OpenedLandmarks:
+    file = lf.read_file(body.text, body.name)
+    notes = lf.check_file(file, *_identities(ds, run, name, body.sample))
+    if isinstance(file, list):
+        return OpenedLandmarks(landmarks=file, model=None, mirrored=None, notes=notes)
+    return OpenedLandmarks(
+        landmarks=file.landmarks, model=file.model, mirrored=file.mirrored, notes=notes
+    )
 
 
 def _jpeg(run: AnalysisRun, name: str, level: int, col: int, row: int) -> bytes:

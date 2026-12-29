@@ -656,6 +656,124 @@
         }
       }
     },
+    "/api/runs/{run}/images/{name}/landmarks/file": {
+      "post": {
+        "summary": "Landmark File",
+        "description": "Landmarks as a file to share. Nothing is saved.",
+        "operationId": "landmark_file_api_runs__run__images__name__landmarks_file_post",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          },
+          {
+            "name": "run",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LandmarksToWrite"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TextFile"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/runs/{run}/images/{name}/landmarks/open": {
+      "post": {
+        "summary": "Open Landmarks",
+        "description": "Check a file of landmarks against an image and the dataset. Nothing is saved.",
+        "operationId": "open_landmarks_api_runs__run__images__name__landmarks_open_post",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          },
+          {
+            "name": "run",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LandmarksToRead"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenedLandmarks"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/transforms/matrix": {
       "post": {
         "summary": "Parse Matrix",
@@ -665,7 +783,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/MatrixText"
+                "$ref": "#/components/schemas/TextFile"
               }
             }
           },
@@ -4629,6 +4747,57 @@
         "title": "Landmark",
         "description": "The same place in the image and in the sample."
       },
+      "LandmarksToRead": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "sample": {
+            "type": "string",
+            "title": "Sample"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "text",
+          "sample"
+        ],
+        "title": "LandmarksToRead",
+        "description": "A file of landmarks, and the sample to open it on."
+      },
+      "LandmarksToWrite": {
+        "properties": {
+          "sample": {
+            "type": "string",
+            "title": "Sample"
+          },
+          "origin": {
+            "$ref": "#/components/schemas/FromLandmarks"
+          },
+          "form": {
+            "type": "string",
+            "enum": [
+              "json",
+              "csv"
+            ],
+            "title": "Form",
+            "default": "json"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sample",
+          "origin"
+        ],
+        "title": "LandmarksToWrite",
+        "description": "Landmarks as they are now, saved or not, and the file to write."
+      },
       "MarkerRow": {
         "properties": {
           "gene": {
@@ -4711,25 +4880,6 @@
         "title": "MarkerRow",
         "description": "One gene in one group, against the other groups. Effect sizes only.\n\nThe effect sizes are the chosen summary; None where it is not finite."
       },
-      "MatrixText": {
-        "properties": {
-          "name": {
-            "type": "string",
-            "title": "Name"
-          },
-          "text": {
-            "type": "string",
-            "title": "Text"
-          }
-        },
-        "type": "object",
-        "required": [
-          "name",
-          "text"
-        ],
-        "title": "MatrixText",
-        "description": "A matrix file's contents."
-      },
       "NewImage": {
         "properties": {
           "path": {
@@ -4797,6 +4947,29 @@
         "title": "NewTransform",
         "description": "How to place an image on a sample."
       },
+      "Note": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "warning",
+              "info"
+            ],
+            "title": "Kind"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "text"
+        ],
+        "title": "Note",
+        "description": "Something to know about a file that was opened."
+      },
       "OpenRequest": {
         "properties": {
           "path": {
@@ -4851,6 +5024,59 @@
         "type": "object",
         "title": "Opened",
         "description": "An open dataset, or the job that prepares it.\n\n``dataset`` goes in the ``X-Tessellum-Dataset`` header of every request\nabout it. When a ``job`` is given instead, open the dataset again once it\nis done."
+      },
+      "OpenedLandmarks": {
+        "properties": {
+          "landmarks": {
+            "items": {
+              "$ref": "#/components/schemas/Landmark"
+            },
+            "type": "array",
+            "title": "Landmarks"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "similarity",
+                  "affine"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "mirrored": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mirrored"
+          },
+          "notes": {
+            "items": {
+              "$ref": "#/components/schemas/Note"
+            },
+            "type": "array",
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "landmarks",
+          "model",
+          "mirrored",
+          "notes"
+        ],
+        "title": "OpenedLandmarks",
+        "description": "The pairs of a file, which are not saved.\n\n``model`` and ``mirrored`` are None when the file does not say, as in CSV."
       },
       "RankRequest": {
         "properties": {
@@ -6036,6 +6262,25 @@
         ],
         "title": "TableInfo",
         "description": "A table kept with the run, and its columns."
+      },
+      "TextFile": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "text"
+        ],
+        "title": "TextFile",
+        "description": "A text file's name and contents."
       },
       "Transform": {
         "properties": {

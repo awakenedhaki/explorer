@@ -136,6 +136,8 @@ api.regions(
 # Outlines drawn on another image: say where that image lies on the sample first.
 he = api.matrix_file("he_imagealignment.csv", pixel_size=0.2125)
 api.place_image(run, "he", sample="s1", origin=he)
+# Or repeat a placement from landmarks that the interface exported:
+#   api.place_image(run, "he", "s1", api.read_landmarks("he-landmarks.json"))
 # Then: api.RegionFile(file="tumour.geojson", coordinate_system="image:he")
 
 api.de(
