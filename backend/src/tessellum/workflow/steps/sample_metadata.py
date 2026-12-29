@@ -12,7 +12,7 @@ from pydantic.config import JsonDict
 
 from tessellum.data.dataset import MAX_CATEGORIES
 from tessellum.workflow.run import AnalysisRun
-from tessellum.workflow.step import DiagnosticSet, Flag, Step, StepContext, StepParams
+from tessellum.workflow.step import Check, DiagnosticSet, Step, StepContext, StepParams
 from tessellum.workflow.tables import EXACT_INTEGERS, read_table, typed
 
 NAME = "sample_metadata"
@@ -368,33 +368,54 @@ def _sample_sizes(samples: CellKeys, described: np.ndarray | None) -> dict[str, 
 
 def _diagnostics(run: AnalysisRun) -> DiagnosticSet:
     joins, samples = run.data(NAME, "joins"), run.data(NAME, "samples")
-    flags = [flag for join in joins for flag in _join_flags(join)]
-    return DiagnosticSet({"joins": joins, "samples": samples}, flags)
+    checks = [check for join in joins for check in join_checks(join)]
+    return DiagnosticSet({"joins": joins, "samples": samples}, checks)
 
 
-def _join_flags(join: dict[str, Any]) -> list[Flag]:
-    flags = []
+def join_checks(join: dict[str, Any]) -> list[Check]:
+    """Look at the cells and the rows of one table that match nothing.
+
+    Args:
+        join: The report of the table.
+
+    Returns:
+        Two checks.
+    """
+    table, file = join["table"], join["file"]
+    rows = Check(
+        code=f"{table}_unmatched_rows",
+        title=f"No row of {file} is left over",
+        message=f"All {join['rows']:,} rows match a cell.",
+    )
+    cells = Check(
+        code=f"{table}_unmatched_cells",
+        title=f"No cell is without a row in {file}",
+        message=f"All {join['cells']:,} cells have one.",
+    )
     if join["unmatched_cells"] > 0:
         what = (
             f"{join['unmatched_cells']:,} of {join['cells']:,} cells have no row in "
-            f"{join['file']}, so their values are missing"
+            f"{file}, so their values are missing"
         )
-        if join["table"] == "samples" and join["unmatched_cell_keys"]:
+        if table == "samples" and join["unmatched_cell_keys"]:
             names = _listed(join["unmatched_cell_keys"])
             what += f". Samples without a row: {names}"
-        code = f"{join['table']}_unmatched_cells"
-        flags.append(Flag(code=code, level="warning", message=f"{what}."))
-    if join["unmatched_rows"] > 0:
-        # A table of cells often covers cells that were filtered out.
-        flags.append(
-            Flag(
-                code=f"{join['table']}_unmatched_rows",
-                level="info" if join["table"] == "cells" else "warning",
-                message=f"{join['unmatched_rows']:,} of {join['rows']:,} rows of "
-                f"{join['file']} match no cell: {_listed(join['unmatched_row_keys'])}.",
-            )
+        cells = Check(
+            code=cells.code,
+            level="warning",
+            title=f"Cells without a row in {file}",
+            message=f"{what}.",
         )
-    return flags
+    if join["unmatched_rows"] > 0:
+        rows = Check(
+            code=rows.code,
+            # A table of cells often covers cells that were filtered out.
+            level="info" if table == "cells" else "warning",
+            title=f"Rows of {file} that match no cell",
+            message=f"{join['unmatched_rows']:,} of {join['rows']:,} rows of "
+            f"{file} match no cell: {_listed(join['unmatched_row_keys'])}.",
+        )
+    return [cells, rows]
 
 
 def _listed(keys: list[str], limit: int = 5) -> str:

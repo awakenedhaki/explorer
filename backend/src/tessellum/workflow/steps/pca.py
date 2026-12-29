@@ -22,7 +22,7 @@ from tessellum.workflow.matrix import (
 )
 from tessellum.workflow.residuals import residuals, sum_counts
 from tessellum.workflow.run import AnalysisRun
-from tessellum.workflow.step import DiagnosticSet, Flag, Step, StepContext, StepParams
+from tessellum.workflow.step import Check, DiagnosticSet, Step, StepContext, StepParams
 
 NAME = "pca"
 HELD_SHARE = 0.4
@@ -355,26 +355,49 @@ def _ranks(values: np.ndarray) -> np.ndarray:
 def _diagnostics(run: AnalysisRun) -> DiagnosticSet:
     names = ("variance_ratio", "loadings", "correlations", "facts")
     data = {name: run.data(NAME, name) for name in names}
+    return DiagnosticSet(data, checks(data))
+
+
+def checks(data: dict[str, Any]) -> list[Check]:
+    """Look at how the first components follow the quality of cells.
+
+    Args:
+        data: The step's diagnostic data.
+
+    Returns:
+        One check; none if no measure could be compared.
+    """
     correlations = data["correlations"]
-    tracked = [
-        f"component {i + 1} with {title.lower()} ({value:.2f})"
+    found = [
+        (abs(value), f"component {i + 1} with {title.lower()} ({value:.2f})")
         for title, values in zip(
             correlations["metrics"], correlations["values"], strict=True
         )
         for i, value in enumerate(values[:FLAGGED_COMPONENTS])
-        if value is not None and abs(value) > HIGH_CORRELATION
+        if value is not None
     ]
-    flags = []
-    if tracked:
-        flags.append(
-            Flag(
-                code="component_tracks_quality",
-                level="info",
-                message=f"Correlated: {', '.join(tracked)}. These components may "
-                "reflect cell quality or sequencing depth as well as biology.",
+    if not found:
+        return []
+    code = "component_tracks_quality"
+    tracked = [text for size, text in found if size > HIGH_CORRELATION]
+    if not tracked:
+        return [
+            Check(
+                code=code,
+                title="No early component follows cell quality closely",
+                message=f"The strongest correlation of the first {FLAGGED_COMPONENTS} "
+                f"is {max(found)[1]}. Those above {HIGH_CORRELATION} are flagged.",
             )
+        ]
+    return [
+        Check(
+            code=code,
+            level="info",
+            title="Components follow cell quality",
+            message=f"Correlated: {', '.join(tracked)}. These components may "
+            "reflect cell quality or sequencing depth as well as biology.",
         )
-    return DiagnosticSet(data, flags)
+    ]
 
 
 PCA = Step(

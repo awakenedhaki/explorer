@@ -40,17 +40,46 @@ class Flag(BaseModel, frozen=True):
     message: str
 
 
+class Check(BaseModel, frozen=True):
+    """Something a diagnostic looked at, whether or not it was flagged.
+
+    Like a flag, it advises: one that was not flagged does not show that a
+    result is right, and its text must not say so.
+
+    Attributes:
+        code: Short identifier, the same whatever the data.
+        title: What was seen, in a few words.
+        message: The number, and what to do next if it was flagged.
+        level: How much attention it asks for; ``none`` if it was not flagged.
+    """
+
+    code: str
+    title: str
+    message: str
+    level: Literal["none", "info", "warning"] = "none"
+
+
 @dataclass(frozen=True)
 class DiagnosticSet:
     """What a step's diagnostic shows.
 
     Attributes:
         data: Tables and arrays, ready for JSON. Never one value per cell.
-        flags: Advice drawn from the data.
+        checks: What was looked at in the data. One that does not apply, such as
+            a check of samples without any, is left out.
     """
 
     data: dict[str, Any] = field(default_factory=dict)
-    flags: list[Flag] = field(default_factory=list)
+    checks: list[Check] = field(default_factory=list)
+
+    @property
+    def flags(self) -> list[Flag]:
+        """The checks that were flagged, as the step's record keeps them."""
+        return [
+            Flag(code=check.code, level=check.level, message=check.message)
+            for check in self.checks
+            if check.level != "none"
+        ]
 
 
 @dataclass(frozen=True)

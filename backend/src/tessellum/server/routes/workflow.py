@@ -22,7 +22,7 @@ from tessellum.workflow.run import (
     table_of,
 )
 from tessellum.workflow.script import run_script
-from tessellum.workflow.step import SMALLEST_BUDGET, Flag, Step, StepParams
+from tessellum.workflow.step import SMALLEST_BUDGET, Check, Flag, Step, StepParams
 from tessellum.workflow.steps.markers import (
     EFFECTS,
     Effect,
@@ -98,10 +98,10 @@ class StartStep(BaseModel):
 
 
 class Diagnostic(BaseModel):
-    """What a step's diagnostic shows."""
+    """What a step's diagnostic shows, and everything it looked at."""
 
     data: dict[str, Any]
-    flags: list[Flag]
+    checks: list[Check]
 
 
 class Table(BaseModel):
@@ -220,7 +220,7 @@ async def step_diagnostics(request: Request, run: RunDep, step: str) -> Diagnost
     chosen = get_step(step)
     run.record(step)
     found = await read(request, chosen.diagnostics, run)
-    return Diagnostic(data=found.data, flags=found.flags)
+    return Diagnostic(data=found.data, checks=found.checks)
 
 
 @router.get("/runs/{run}/steps/{step}/record")
