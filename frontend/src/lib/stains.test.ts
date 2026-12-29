@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { channelLegend, DEFAULT_DISPLAY } from './channels';
 import type { ImageInfo } from './imageTiles';
-import { eightBit, stainShown, viewNames, weights } from './stains';
+import { eightBit, separation, stainShown, viewsOf, weights, wrongName } from './stains';
 
 const channel = (name: string, auto: [number, number]) => ({
   name,
@@ -25,7 +25,9 @@ describe('weights', () => {
     ] as const;
     type Three = readonly [number, number, number];
     const dot = (a: Three, b: Three) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-    const [first, second, residual] = weights(h, e);
+    const found = weights([h, e]);
+    if (found === null) throw new Error('not separated');
+    const [first, second, residual] = found;
     expect(dot(first, h)).toBeCloseTo(Math.hypot(...h));
     expect(dot(first, e)).toBeCloseTo(0);
     expect(dot(second, e)).toBeCloseTo(Math.hypot(...e));
@@ -53,8 +55,52 @@ describe('stainShown', () => {
     expect(stainShown(image, DEFAULT_DISPLAY)).toBeNull();
     expect(stainShown(image, { ...showing('stain-1'), type: 'fluorescence' })).toBeNull();
     expect(stainShown({ ...image, kind: 'channels' }, showing('stain-1'))).toBeNull();
-    expect(viewNames('fluorescence')).toBeNull();
+    expect(viewsOf({ ...DEFAULT_DISPLAY, type: 'fluorescence' })).toHaveLength(1);
   });
+});
+
+describe('stains that the user names', () => {
+  const other = { ...DEFAULT_DISPLAY, type: 'other' } as const;
+  const names = (display: typeof DEFAULT_DISPLAY) => viewsOf(display).map(({ name }) => name);
+
+  it('are shown once each has a colour', () => {
+    const two = { ...other, other: ['eosin', 'Fast Red'] };
+    expect(names(two)).toEqual(['Original']);
+    const set = { ...two, stains: { 'Fast Red': { vector: [0.2, 0.8, 0.5] as const } } };
+    expect(names(set)).toEqual(['Original', 'eosin', 'Fast Red', 'Residual']);
+    // Three colours of light leave nothing over for a residual of three stains.
+    expect(names({ ...set, other: ['eosin', 'Fast Red', 'Hematoxylin'] })).toHaveLength(4);
+    expect(names({ ...other, other: ['DAB'] })).toEqual(['Original']);
+  });
+
+  it('cannot be separated when two are the same', () => {
+    const vector = [0.65, 0.7, 0.29] as const;
+    expect(weights([vector, vector])).toBeNull();
+    expect(names({ ...DEFAULT_DISPLAY, stains: { Eosin: { vector } } })).toEqual(['Original']);
+  });
+
+  it('need names of their own', () => {
+    expect(wrongName('dab', ['DAB'])).toMatch('already');
+    expect(wrongName('residual', [])).toMatch('view');
+    expect(wrongName('', [])).not.toBeNull();
+    expect(wrongName('Fast Red', ['DAB'])).toBeNull();
+  });
+});
+
+it('separation is the angle to the other stains', () => {
+  const [h, e, dab] = [
+    [0.65, 0.7, 0.29],
+    [0.07, 0.99, 0.11],
+    [0.27, 0.57, 0.78],
+  ] as const;
+  expect(separation([h, e])).toBeCloseTo(39.4, 1);
+  expect(separation([h, dab])).toBeCloseTo(36.9, 1);
+  expect(separation([h, e, dab])).toBeGreaterThan(15);
+  // No two of these are alike, but the third is a mix of the others.
+  const mix = [0.72, 1.69, 0.4] as const;
+  expect(separation([h, e, mix])).toBeCloseTo(0, 5);
+  expect(separation([h, h])).toBeCloseTo(0, 5);
+  expect(separation([h, h, e])).toBeLessThan(1);
 });
 
 describe('eightBit', () => {

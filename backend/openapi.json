@@ -4272,7 +4272,8 @@
             "enum": [
               "fluorescence",
               "h&e",
-              "h-dab"
+              "h-dab",
+              "other"
             ],
             "title": "Image Type",
             "default": "h&e"
@@ -4283,6 +4284,7 @@
               "original",
               "stain-1",
               "stain-2",
+              "stain-3",
               "residual"
             ],
             "title": "View",
@@ -4295,12 +4297,51 @@
             "type": "object",
             "title": "Stains",
             "default": {}
+          },
+          "other": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 3,
+            "title": "Other",
+            "default": []
+          },
+          "background": {
+            "anyOf": [
+              {
+                "prefixItems": [
+                  {
+                    "type": "number",
+                    "maximum": 255.0,
+                    "minimum": 1.0
+                  },
+                  {
+                    "type": "number",
+                    "maximum": 255.0,
+                    "minimum": 1.0
+                  },
+                  {
+                    "type": "number",
+                    "maximum": 255.0,
+                    "minimum": 1.0
+                  }
+                ],
+                "type": "array",
+                "maxItems": 3,
+                "minItems": 3
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Background"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "title": "ImageDisplay",
-        "description": "How an image is drawn, in every sample that has it.\n\n``channels`` has the channels whose settings were changed. ``solo`` is the\nonly one shown, if any. A null ``opacity`` is that of the spatial view.\n``image_type``, ``view`` and ``stains`` are for colour images. ``stains``\nhas the stains whose settings were changed, by name, and the residual."
+        "description": "How an image is drawn, in every sample that has it.\n\n``channels`` has the channels whose settings were changed. ``solo`` is the\nonly one shown, if any. A null ``opacity`` is that of the spatial view.\n``image_type``, ``view`` and ``stains`` are for colour images. ``stains``\nhas the stains whose settings were changed, by name, and the residual.\n``other`` names the stains of the type ``other``. A null ``background`` is\nwhite."
       },
       "ImageInfo": {
         "properties": {
@@ -5687,12 +5728,42 @@
               }
             ],
             "title": "Gamma"
+          },
+          "vector": {
+            "anyOf": [
+              {
+                "prefixItems": [
+                  {
+                    "type": "number",
+                    "maximum": 10.0,
+                    "minimum": 0.0
+                  },
+                  {
+                    "type": "number",
+                    "maximum": 10.0,
+                    "minimum": 0.0
+                  },
+                  {
+                    "type": "number",
+                    "maximum": 10.0,
+                    "minimum": 0.0
+                  }
+                ],
+                "type": "array",
+                "maxItems": 3,
+                "minItems": 3
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vector"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "title": "StainDisplay",
-        "description": "How a separated stain is drawn. A null is the default."
+        "description": "How a separated stain is drawn, and its optical density in each colour."
       },
       "StartStep": {
         "properties": {

@@ -8,25 +8,37 @@ import { hexOf, rgbOf } from './colour';
 import type { LegendEntry } from './figure';
 import type { ImageInfo } from './imageTiles';
 
-type Vector = readonly [number, number, number];
+export type Vector = readonly [number, number, number];
 
 /** Optical density in red, green and blue, from Ruifrok and Johnston (2001). */
-const HEMATOXYLIN = { name: 'Hematoxylin', vector: [0.65, 0.7, 0.29] } as const;
-const EOSIN = { name: 'Eosin', vector: [0.07, 0.99, 0.11] } as const;
-const DAB = { name: 'DAB', vector: [0.27, 0.57, 0.78] } as const;
+const KNOWN: Readonly<Record<string, Vector>> = {
+  Hematoxylin: [0.65, 0.7, 0.29],
+  Eosin: [0.07, 0.99, 0.11],
+  DAB: [0.27, 0.57, 0.78],
+};
 
-/** What a colour image can be, with its stains; without any it has no stain views. */
+/** What a colour image can be, with its stains; `other` has those the user names. */
 export const IMAGE_TYPES = {
-  'h&e': { label: 'H&E', stains: [HEMATOXYLIN, EOSIN] },
-  'h-dab': { label: 'H-DAB', stains: [HEMATOXYLIN, DAB] },
+  'h&e': { label: 'H&E', stains: ['Hematoxylin', 'Eosin'] },
+  'h-dab': { label: 'H-DAB', stains: ['Hematoxylin', 'DAB'] },
+  other: { label: 'Other brightfield', stains: [] },
   fluorescence: { label: 'Fluorescence', stains: [] },
 } as const;
 export type ImageType = keyof typeof IMAGE_TYPES;
+export type StainView = 'original' | 'stain-1' | 'stain-2' | 'stain-3' | 'residual';
 
-export const VIEWS = ['original', 'stain-1', 'stain-2', 'residual'] as const;
-export type StainView = (typeof VIEWS)[number];
+/** More stains than this cannot be told apart by three colours. */
+export const MAX_STAINS = 3;
+export const WHITE: Vector = [255, 255, 255];
 
-export type StainDisplay = Omit<ChannelDisplay, 'visible'>;
+/** The settings of a stain that were changed; null for the default. */
+export interface StainDisplay {
+  colour: string | null;
+  range: ChannelDisplay['range'];
+  gamma: number;
+  /** Its optical density in red, green and blue, of any length. */
+  vector: Vector | null;
+}
 
 /**
  * In optical density, and the same for every stain and image. A range fitted
@@ -45,46 +57,90 @@ const cross = (a: Vector, b: Vector): Vector => [
 ];
 const dot = (a: Vector, b: Vector) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
-/** By stain and then the residual: the shares of red, green and blue density in its amount. */
-export function weights(first: Vector, second: Vector): [Vector, Vector, Vector] {
-  const [a, b] = [unit(first), unit(second)];
-  const c = unit(cross(a, b));
+const degrees = (sine: number) => (Math.asin(Math.min(1, Math.abs(sine))) * 180) / Math.PI;
+
+/**
+ * How far the most similar stain is from the others, in degrees: from the
+ * other one, or of three, from any mix of the other two.
+ */
+export function separation(vectors: readonly Vector[]): number {
+  const [a, b, c] = vectors.map(unit);
+  if (!a || !b) return 90;
+  if (!c) return degrees(Math.hypot(...cross(a, b)));
+  const size = dot(a, cross(b, c));
+  const from = (one: Vector, other: Vector) => degrees(size / Math.hypot(...cross(one, other)));
+  return Math.min(from(a, b), from(b, c), from(c, a)) || 0; // NaN if two are the same
+}
+
+/** Below this, in degrees, the amounts of two stains are unstable. */
+export const LEAST_SEPARATION = 15;
+/** Below this, the stains cannot be separated at all. */
+const NONE = 1;
+
+/**
+ * By stain, and then the residual if there are two: the shares of red, green
+ * and blue density in its amount. Null if they cannot be separated.
+ */
+export function weights(vectors: readonly Vector[]): [Vector, Vector, Vector] | null {
+  const [a, b, third] = vectors.map(unit);
+  if (!a || !b || separation(vectors) < NONE) return null;
+  const c = third ?? unit(cross(a, b));
   // The columns of the inverse of the matrix with rows a, b and c.
   const columns = [cross(b, c), cross(c, a), cross(a, b)];
   const size = dot(a, cross(b, c));
   return columns.map((v) => v.map((x) => x / size)) as unknown as [Vector, Vector, Vector];
 }
 
-/** The name of each view of an image. */
-export function viewNames(type: ImageType): Record<StainView, string> | null {
-  const [first, second] = IMAGE_TYPES[type].stains;
-  if (!first || !second) return null;
-  return {
-    original: 'Original',
-    'stain-1': first.name,
-    'stain-2': second.name,
-    residual: 'Residual',
-  };
+type Stains = Pick<ImageDisplay, 'type' | 'stains' | 'other'>;
+
+/** The stains of an image; the vector is null until it is set for one that is not known. */
+export function stainsOf({ type, stains, other }: Stains) {
+  const names: readonly string[] = type === 'other' ? other : IMAGE_TYPES[type].stains;
+  return names.map((name) => {
+    const known =
+      Object.entries(KNOWN).find(([k]) => k.toLowerCase() === name.toLowerCase())?.[1] ?? null;
+    return { name, known, vector: stains[name]?.vector ?? known };
+  });
+}
+
+/** The views of an image in the order of their keys; only the original until stains are set. */
+export function viewsOf(display: Stains): { view: StainView; name: string }[] {
+  const stains = stainsOf(display);
+  const vectors = stains.flatMap(({ vector }) => (vector ? [vector] : []));
+  const original = { view: 'original', name: 'Original' } as const;
+  if (vectors.length < stains.length || weights(vectors) === null) return [original];
+  const each = stains.map(({ name }, i) => ({ view: `stain-${i + 1}` as StainView, name }));
+  const residual = { view: 'residual', name: 'Residual' } as const;
+  return [original, ...each, ...(stains.length === 2 ? [residual] : [])];
 }
 
 /** The separated stain that is shown, with its settings; null for the original. */
-export function stainShown(info: ImageInfo, { type, view, stains }: ImageDisplay) {
-  const [first, second] = IMAGE_TYPES[type].stains;
-  if (info.kind !== 'colour' || view === 'original' || !first || !second) return null;
-  const place = VIEWS.indexOf(view) - 1;
-  const stain = [first, second][place];
+export function stainShown(info: ImageInfo, display: ImageDisplay) {
+  const place = viewsOf(display).findIndex(({ view }) => view === display.view) - 1;
+  if (info.kind !== 'colour' || place < 0) return null;
+  const stains = stainsOf(display);
+  const stain = stains[place];
   const name = stain?.name ?? 'Residual';
-  const own = stain
+  const own = stain?.vector
     ? hexOf(unit(stain.vector).map((d) => 10 ** -d) as [number, number, number])
     : '#000000';
-  const settings: StainDisplay = { colour: own, range: null, gamma: 1, ...stains[name] };
+  const changed = display.stains[name];
   return {
-    ...settings,
     name,
     own,
-    range: settings.range ?? RANGE,
-    weights: weights(first.vector, second.vector)[place] as Vector,
+    colour: changed?.colour ?? own,
+    range: changed?.range ?? RANGE,
+    gamma: changed?.gamma ?? 1,
+    weights: weights(stains.map(({ vector }) => vector as Vector))?.[place] as Vector,
   };
+}
+
+/** Why a name cannot be given to another stain; null if it can. */
+export function wrongName(name: string, others: readonly string[]): string | null {
+  const same = (a: string) => a.toLowerCase() === name.toLowerCase();
+  if (name === '') return 'Type the name of a stain.';
+  if (['Original', 'Residual'].some(same)) return `${name} is the name of a view.`;
+  return others.some(same) ? `There is a stain ${name} already.` : null;
 }
 
 /** A separated stain, as the graphics card needs it. */
@@ -92,13 +148,17 @@ export interface StainStyle extends Pick<ChannelStyle, 'colour' | 'range' | 'gam
   weights: Vector;
   /** The residual can be negative, and its size is what is drawn. */
   absolute: boolean;
+  /** Red, green and blue of a place without tissue, from 0 to 1. */
+  background: Vector;
 }
 
 export function stainStyle(info: ImageInfo, display: ImageDisplay): StainStyle | null {
   const shown = stainShown(info, display);
   if (shown === null) return null;
   const { colour, range, gamma, weights } = shown;
-  return { colour: rgbOf(colour), range, gamma, weights, absolute: display.view === 'residual' };
+  const background = (display.background ?? WHITE).map((x) => x / 255) as unknown as Vector;
+  const absolute = display.view === 'residual';
+  return { colour: rgbOf(colour), range, gamma, weights, absolute, background };
 }
 
 /** Of colours that the source has as fractions; `UNIT` in the backend. */

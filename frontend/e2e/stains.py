@@ -1,4 +1,4 @@
-"""Make two colour images, and what the interface must draw of their stains.
+"""Make colour images, and what the interface must draw of their stains.
 
 Usage: python stains.py <store to write> <cases.json> <folder for the results>
 
@@ -20,7 +20,7 @@ from spatialdata.models import Image2DModel, ShapesModel, TableModel
 from spatialdata.transformations import Affine
 
 from tessellum.data.dataset import open_dataset
-from tessellum.data.stains import VECTORS, separate
+from tessellum.data.stains import VECTORS, WHITE, separate, stain_matrix
 from tessellum.data.store import write_store
 
 HEIGHT, WIDTH, CELLS = 620, 700, 50
@@ -33,7 +33,15 @@ rng = np.random.default_rng(0)
 # Any colour, black too. The other image has fractions, which are kept in 16 bits.
 slide = rng.integers(0, 256, (HEIGHT, WIDTH, 3), dtype=np.uint8)
 fractions = rng.random((HEIGHT, WIDTH, 3), dtype=np.float32)
-images = {"slide": slide, "fractions": fractions}
+# Clean areas of two stains that are not the usual ones, on paper that is not white.
+SCANNER = ((0.55, 0.75, 0.35), (0.2, 0.9, 0.4))
+amounts = np.zeros((HEIGHT, WIDTH, 3))
+amounts[100:300, 100:300, 0] = 0.6
+amounts[100:300, 400:600, 1] = 0.5
+amounts += rng.normal(0, 0.02, amounts.shape)
+light = np.array([241, 236, 228]) * 10 ** -(amounts @ stain_matrix(SCANNER))
+patches = np.clip(np.rint(light), 0, 255).astype(np.uint8)
+images = {"slide": slide, "fractions": fractions, "patches": patches}
 matrix = np.vstack([np.column_stack([TURN, [40, -30]]), [0, 0, 1]])
 placed = {"global": Affine(matrix, input_axes=("x", "y"), output_axes=("x", "y"))}
 
@@ -69,8 +77,10 @@ tifffile.imwrite(folder / "slide.tif", slide, photometric="rgb")
 
 for name, case in json.loads(cases.read_text()).items():
     pixels = slide if case["image"] == "slide" else fractions * 255.0
-    vectors = [VECTORS[stain] for stain in STAINS[case["type"]]]
-    amount = separate(pixels, vectors)[..., ["stain-1", "stain-2", "residual"].index(case["view"])]
+    vectors = case.get("vectors") or [VECTORS[name] for name in STAINS[case["type"]]]
+    views = ["stain-1", "stain-2", "stain-3" if len(vectors) == 3 else "residual"]
+    amounts = separate(pixels, vectors, case.get("background", WHITE))
+    amount = amounts[..., views.index(case["view"])]
     if case["view"] == "residual":
         amount = np.abs(amount)
     low, high = case["range"]
