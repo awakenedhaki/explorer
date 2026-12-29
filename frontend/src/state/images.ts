@@ -9,8 +9,11 @@ import {
   fitLandmarks,
   parseMatrix,
   putTransform,
+  readLandmarks,
   startImage,
+  writeLandmarks,
   type JobStatus,
+  type OpenedLandmarks,
   type Transform,
 } from '../api/client';
 import {
@@ -28,6 +31,7 @@ import {
   type ShownImage,
   type Side,
 } from '../lib/landmarks';
+import { downloadBlob } from '../lib/download';
 import type { Point } from '../lib/imageTiles';
 import { useRegions } from './regions';
 import { useSelection } from './selection';
@@ -48,6 +52,8 @@ export interface Placing {
   fit: FitResult | null;
   /** Why there is no fit, when there are enough pairs. */
   problem: string | null;
+  /** What to know about the file that the pairs are from. */
+  notes: OpenedLandmarks['notes'];
 }
 
 interface ImagesState {
@@ -74,6 +80,17 @@ interface ImagesState {
   addPoint: (side: Side, at: Point) => void;
   movePoint: (i: number, side: Side, at: Point) => void;
   removePair: (i: number) => void;
+  /** Download landmarks as a file to share. */
+  exportLandmarks: (
+    name: string,
+    sample: string,
+    origin: FromLandmarks,
+    form: 'json' | 'csv',
+  ) => Promise<void>;
+  /** Read a file for the image being placed, and check it. Changes nothing. */
+  readLandmarks: (file: File) => Promise<OpenedLandmarks | null>;
+  /** Take the pairs of a file as the draft, in place of those there. */
+  openLandmarks: (opened: OpenedLandmarks) => void;
   /** Keep the fit with the run, and stop placing. */
   finish: () => Promise<void>;
   stop: () => void;
@@ -197,6 +214,7 @@ export const useImages = create<ImagesState>((set, get) => {
           pairs: from?.landmarks ?? [],
           fit: null,
           problem: null,
+          notes: [],
         },
       });
       void change({});
@@ -214,6 +232,28 @@ export const useImages = create<ImagesState>((set, get) => {
       const { placing } = get();
       if (placing) void change({ pairs: placing.pairs.filter((_, j) => j !== i) });
     },
+    exportLandmarks: async (name, sample, origin, form) => {
+      const file = await writeLandmarks(openRun(), name, { sample, origin, form });
+      const type = form === 'json' ? 'application/json' : 'text/csv';
+      downloadBlob(new Blob([file.text], { type }), file.name);
+    },
+    readLandmarks: async (file) => {
+      const { placing } = get();
+      if (placing === null) return null;
+      const { image, sample } = placing;
+      const text = await file.text();
+      const opened = await readLandmarks(openRun(), image.name, { name: file.name, text, sample });
+      const now = get().placing; // it may be another image by now
+      return now?.image === image && now.sample === sample ? opened : null;
+    },
+    openLandmarks: ({ landmarks, model, mirrored, notes }) =>
+      void change({
+        pairs: landmarks,
+        notes,
+        // A CSV file does not say, so the choice in the panel stays.
+        ...(model && { model }),
+        ...(mirrored !== null && { mirrored }),
+      }),
     finish: async () => {
       const { placing } = get();
       if (placing === null) return;

@@ -35,6 +35,9 @@ All notable changes to this project are recorded here. The format follows
   have two or three stains that you name.
 - An image that is placed by landmarks has its own channel settings, beside those of the image
   under the cells.
+- Landmarks can be exported to a file and opened by another user, who gets the same placement
+  to check before saving it. A file for another image is refused, and one from another dataset
+  gives a warning. `api.read_landmarks` reads such a file in a script.
 - The session keeps which image is on, also an added one, and the settings of every image. The
   legend of an exported figure names the image and lists each channel with its range and gamma.
 - Cells in the spatial view can be shown in one neutral colour, or hidden.

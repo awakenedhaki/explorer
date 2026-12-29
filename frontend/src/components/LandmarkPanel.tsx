@@ -6,6 +6,7 @@ import { NEEDED, type Model } from '../lib/landmarks';
 import { useImages, type Placing } from '../state/images';
 import { useSpatial } from '../state/spatial';
 import { useWorkflow } from '../state/workflow';
+import { LandmarkFiles } from './LandmarkFiles';
 
 const MODELS: Record<Model, string> = {
   similarity: 'Turn, scale and shift',
@@ -154,6 +155,7 @@ export function LandmarkPanel({ id, placing }: { id: string; placing: Placing })
       <Button size="sm" kind="ghost" onClick={centres}>
         Add a pair at the middle of both views
       </Button>
+      <LandmarkFiles placing={placing} />
       <div className="landmark-actions">
         <Button size="sm" disabled={fit === null} onClick={() => void attempt(finish)}>
           Save
