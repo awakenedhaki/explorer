@@ -23,6 +23,7 @@ from tessellum.server.app import create_app
 from tessellum.session import (
     CellSet,
     ChecksumMismatchError,
+    Layout,
     Session,
     check_session,
     data_dir,
@@ -111,6 +112,22 @@ displays = st.fixed_dictionaries(
         "background": st.none() | st.tuples(*[st.floats(1, 255)] * 3),
     }
 )
+pixels = st.integers(0, 10_000)
+layouts = st.fixed_dictionaries(
+    {},
+    optional={
+        "left_tab": st.sampled_from(["project", "workflow", "sets"]),
+        "centre": st.sampled_from(["plots", "both", "map"]),
+        "step": st.none() | names,
+        "left_width": pixels,
+        "right_width": pixels,
+        "code_height": pixels,
+        "left_open": st.booleans(),
+        "right_open": st.booleans(),
+        "code_open": st.booleans(),
+        "theme": st.sampled_from(["system", "light", "dark"]),
+    },
+)
 sessions = st.builds(
     Session.model_validate,
     st.fixed_dictionaries(
@@ -149,7 +166,9 @@ sessions = st.builds(
             "sets": st.lists(
                 st.fixed_dictionaries({"name": names, "cells": masks}), max_size=4
             ),
-        }
+        },
+        # Sessions saved before the window had a layout have none.
+        optional={"layout": layouts},
     ),
 )
 
@@ -314,6 +333,24 @@ def test_a_session_from_before_the_image_settings_still_opens(session: Session) 
     assert session.spatial.image is None
     assert session.spatial.images == {}
     assert session.spatial.cells == "colour"
+
+
+def test_a_session_from_before_the_layout_opens_with_the_first_one(
+    session: Session,
+) -> None:
+    assert "layout" not in session.model_fields_set
+    assert session.layout == Layout()
+
+
+@pytest.mark.parametrize(
+    "layout",
+    [{"left_tab": "view"}, {"left_width": -1}, {"theme": "blue"}, {"width": 100}],
+)
+def test_a_layout_that_the_window_does_not_have_is_refused(
+    session: Session, layout: dict[str, object]
+) -> None:
+    with pytest.raises(ValidationError):
+        Session.model_validate({**session.model_dump(), "layout": layout})
 
 
 @pytest.mark.parametrize(
