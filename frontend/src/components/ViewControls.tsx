@@ -4,6 +4,7 @@ import { useDataset } from '../state/dataset';
 import { useLod } from '../state/lod';
 import { useOutputLabels } from '../state/outputLabels';
 import { useView } from '../state/view';
+import { ChannelPanel } from './ChannelPanel';
 import { ContinuousLegend } from './ContinuousLegend';
 import { GeneSearch } from './GeneSearch';
 import { ImageControls } from './ImageControls';
@@ -68,6 +69,7 @@ export function ViewControls() {
       />
       <BudgetControl />
       <ImageControls id="view" />
+      <ChannelPanel id="view" />
       <SelectionPanel />
       <Legend />
       <ContinuousLegend />

@@ -20,11 +20,13 @@ type Range = readonly [number, number];
 export interface ImageDisplay {
   /** The settings that were changed, by channel name. */
   channels: Readonly<Record<string, Partial<ChannelDisplay>>>;
+  /** The only channel shown, in grey; null to show those that are visible. */
+  solo: string | null;
   /** Automatic ranges over all samples, by channel name; null for those of the image. */
   shared: Readonly<Record<string, Range>> | null;
 }
 
-export const DEFAULT_DISPLAY: ImageDisplay = { channels: {}, shared: null };
+export const DEFAULT_DISPLAY: ImageDisplay = { channels: {}, solo: null, shared: null };
 
 /** One visible channel, as the graphics card needs it. */
 export interface ChannelStyle {
@@ -64,17 +66,37 @@ export function settingsOf(
 
 /** The channels to draw, at most `MAX_CHANNELS`. */
 export function channelStyles(info: ImageInfo, display = DEFAULT_DISPLAY): ChannelStyle[] {
+  const solo = info.channels.some(({ name }) => name === display.solo) ? display.solo : null;
   return info.channels
-    .flatMap((_, channel) => {
+    .flatMap(({ name }, channel) => {
       const { visible, colour, range, gamma } = settingsOf(info, channel, display);
-      if (!visible) return [];
+      if (solo === null ? !visible : name !== solo) return [];
       const [scale, offset] = info.scaling?.[channel] ?? [1, 0];
       return {
         channel,
-        colour: rgb(colour),
+        colour: rgb(solo === null ? colour : '#FFFFFF'),
         range: [(range[0] - offset) / scale, (range[1] - offset) / scale] as const,
         gamma,
       };
     })
     .slice(0, MAX_CHANNELS);
 }
+
+/** The stains of 10x Genomics' cell segmentation, by what they are for. */
+const XENIUM: Record<string, string> = {
+  dapi: 'Nuclear',
+  'atp1a1/cd45/e-cadherin': 'Boundary',
+  '18s': 'Interior RNA',
+  'alphasma/vimentin': 'Interior protein',
+};
+const markers = (name: string) => name.toLowerCase().split('/').map((s) => s.trim()).sort(); // prettier-ignore
+
+/** What each channel is for, when the image has all of Xenium's stains; else null. */
+export function purposes(names: readonly string[]): (string | null)[] {
+  const found = names.map((name) => XENIUM[markers(name).join('/')] ?? null);
+  const all = Object.values(XENIUM).every((purpose) => found.includes(purpose));
+  return found.map((purpose) => (all ? purpose : null));
+}
+
+/** Whether a channel's name lists several markers. */
+export const isMixed = (name: string) => markers(name).filter((s) => s !== '').length > 1;

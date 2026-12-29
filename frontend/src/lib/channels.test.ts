@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { channelStyles, DEFAULT_DISPLAY, MAX_CHANNELS } from './channels';
+import { channelStyles, DEFAULT_DISPLAY, isMixed, MAX_CHANNELS, purposes } from './channels';
 import type { ImageInfo } from './imageTiles';
 
 const channel = (name: string, auto: [number, number]) => ({
@@ -66,6 +66,15 @@ describe('channelStyles', () => {
     expect(channelStyles(many, display)).toHaveLength(MAX_CHANNELS);
   });
 
+  it('shows one channel alone in grey, hidden or not, with its own range', () => {
+    const settings = { SMA: { colour: '#0080FF', gamma: 2 } };
+    expect(channelStyles(image, { ...changed(settings), solo: 'SMA' })).toEqual([
+      { channel: 2, colour: [1, 1, 1], range: [5, 50], gamma: 2 },
+    ]);
+    // Another sample's image can lack it.
+    expect(channelStyles(image, { ...changed({}), solo: 'CD3' })).toHaveLength(1);
+  });
+
   it('shares automatic ranges, but not over a range that was set', () => {
     const shared = { DAPI: [2, 1500], SMA: [1, 90] } as const;
     const settings = { SMA: { visible: true, range: [7, 8] as const } };
@@ -74,5 +83,23 @@ describe('channelStyles', () => {
       [2, 1500],
       [7, 8],
     ]);
+  });
+});
+
+describe('purposes', () => {
+  const stains = ['DAPI', 'ATP1A1/CD45/E-Cadherin', '18S', 'alphaSMA/Vimentin'];
+
+  it("names Xenium's four stains, in any order of their markers", () => {
+    const labels = ['Nuclear', 'Boundary', 'Interior RNA', 'Interior protein'];
+    expect(purposes(stains)).toEqual(labels);
+    expect(purposes(['DAPI', 'ATP1A1/E-cadherin/CD45', ...stains.slice(2)])).toEqual(labels);
+  });
+
+  it('leaves the names of other images alone', () => {
+    expect(purposes(['DAPI', 'CD3'])).toEqual([null, null]);
+  });
+
+  it('tells names of several markers', () => {
+    expect(stains.map(isMixed)).toEqual([false, true, false, true]);
   });
 });

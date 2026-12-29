@@ -119,6 +119,10 @@ declare global {
       summaries: () => TestSummaries;
       images: () => TestImages;
       channels: () => {
+        images: Record<
+          string,
+          { channels: Record<string, Record<string, unknown>>; solo: string | null }
+        >;
         opacities: Record<string, number>;
         setChannel: (image: string, channel: string, change: object) => void;
       };
