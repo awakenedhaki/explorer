@@ -112,8 +112,10 @@ async function showOutputs(run: string | null, changed: readonly string[]): Prom
     if (!info.columns.some((c) => c.name === name)) return otherwise;
     return isNew(columnStep(before, name), columnStep(info, name)) ? name : undefined;
   };
-  if (view.colourKind !== 'gene') {
-    const column = reload(view.colourBy, defaultColumn(info));
+  // A choice still loading was asked of the run before, so it is the one to load again.
+  const { name, gene } = view.loading ?? { name: view.colourBy, gene: view.colourKind === 'gene' };
+  if (!gene) {
+    const column = reload(name, defaultColumn(info));
     if (column !== undefined) await view.setColourBy(column);
   }
   const summaries = useSummaries.getState();

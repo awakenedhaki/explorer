@@ -68,6 +68,9 @@ All notable changes to this project are recorded here. The format follows
 
 ### Fixed
 
+- When a cell column, a gene or a layer cannot be loaded, the legend keeps the name of what the
+  colours show. It named the new one over the colours, categories and counts of the one before,
+  and could do so briefly while loading.
 - A slider no longer blanks the whole page when its value changes twice in quick succession
   from elsewhere, such as by a session.
 - Images with fluorescent stains are no longer drawn in false colour. Of an image
