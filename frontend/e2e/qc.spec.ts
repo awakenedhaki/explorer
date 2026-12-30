@@ -160,7 +160,7 @@ test('components are computed, explained and shown', async ({ page }) => {
 
   await checkStep(page);
   await page.locator('#embedding-picker').click();
-  await page.getByRole('option', { name: /pca/ }).last().click();
+  await page.getByRole('option', { name: 'PCA (this analysis)' }).click();
   await report.scrollIntoViewIfNeeded();
   await page.screenshot({ path: 'test-results/pca.png' });
 });

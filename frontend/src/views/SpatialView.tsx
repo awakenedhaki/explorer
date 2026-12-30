@@ -12,6 +12,7 @@ import { BoxOverlay } from '../components/BoxOverlay';
 import { SelectionOverlay } from '../components/SelectionOverlay';
 import { usePicking, whilePicking } from '../state/picking';
 import { Tooltip } from '../components/Tooltip';
+import { ViewWaiting } from '../components/ViewWaiting';
 import type { Point } from '../lib/imageTiles';
 import { scaleBar } from '../lib/scalebar';
 import { displayOf, onChannelKey, useChannels } from '../state/channels';
@@ -32,6 +33,8 @@ const KIND_LABEL = { spots: 'spots', bins: 'bins', cells: 'cells' } as const;
 export function SpatialView(maximising: Maximising) {
   // Select the stable array; `?? []` in a selector makes a new one each render.
   const samples = useDataset((s) => s.info?.samples) ?? NO_SAMPLES;
+  const loaded = useDataset((s) => s.info !== null);
+  const failed = useDataset((s) => s.status === 'error');
   const spatial = useSpatial();
   const { sample, info, coords, positions, colours, cells, visible, camera, error } = spatial;
   const added = useImages();
@@ -109,7 +112,9 @@ export function SpatialView(maximising: Maximising) {
         )}
         <MaximiseButton view="spatial" {...maximising} />
       </div>
-      {samples.length === 0 ? (
+      {!loaded ? (
+        <ViewWaiting failed={failed} />
+      ) : samples.length === 0 ? (
         <div className="view-placeholder">This dataset has no spatial coordinates.</div>
       ) : (
         <div

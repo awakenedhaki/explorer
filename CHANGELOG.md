@@ -57,6 +57,11 @@ All notable changes to this project are recorded here. The format follows
 
 ### Changed
 
+- A reload of the page keeps working when the page's address is on your own computer and not
+  under a path prefix: the tab then keeps the access token until you close it. Elsewhere, and
+  wherever access was lost, the page says to open Tessellum again from where you started it.
+- The embedding picker says where each embedding is from, such as `UMAP A (this analysis)` or
+  `UMAP (from the file)`.
 - An image with channels is drawn from its original values, up to 16 bits, where it was
   drawn from compressed 8-bit pictures. The view, exported figures and placing by
   landmarks draw it alike. More data is sent for each part of such an image, which shows
@@ -68,6 +73,8 @@ All notable changes to this project are recorded here. The format follows
 
 ### Fixed
 
+- While a dataset is loading, or if it could not be loaded, no view says that it has no
+  coordinates.
 - When an embedding cannot be loaded, its picker, sessions and exported figures keep the name of
   the one drawn. They named the new one over the positions of the one before, and could do so
   briefly while loading. A session whose embedding cannot be loaded says so when restored.

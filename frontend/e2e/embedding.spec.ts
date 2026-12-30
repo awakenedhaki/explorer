@@ -114,12 +114,12 @@ test('an embedding that fails to load leaves the name of the one drawn', async (
   const before = await drawn();
   await page.route('**/api/embeddings/X_pca*', (route) => route.abort(), { times: 1 });
   const failed = page.waitForEvent('requestfailed');
-  await choose('X_pca');
+  await choose('PCA (from the file)');
   await failed;
-  await expect(picker).toContainText('X_umap');
+  await expect(picker).toContainText('UMAP (from the file)');
   expect(await drawn()).toEqual(before);
 
-  await choose('X_pca');
-  await expect(picker).toContainText('X_pca');
+  await choose('PCA (from the file)');
+  await expect(picker).toContainText('PCA (from the file)');
   expect(await drawn()).not.toEqual(before);
 });
