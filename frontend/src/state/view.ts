@@ -25,12 +25,21 @@ export interface Hover {
 /** What colours the cells: a cell column of either kind, or a gene. */
 export type ColourKind = 'categorical' | 'continuous' | 'gene';
 
+/** A choice of what to colour by: a gene, a cell column, or nothing when `name` is null. */
+interface Colouring {
+  name: string | null;
+  gene: boolean;
+  layer: string | null;
+}
+
 interface ViewState {
   embedding: string | null;
   coords: Float32Array | null;
   /** A column name or a gene symbol, as `colourKind` says. */
   colourBy: string | null;
   colourKind: ColourKind | null;
+  /** The choice being loaded. The rest tells of the one before until its colours are ready. */
+  loading: Colouring | null;
   /** The expression layer genes are read from; null for the main matrix. */
   layer: string | null;
   codes: Int32Array | null;
@@ -113,15 +122,23 @@ const NO_COLOUR = {
 };
 
 export const useView = create<ViewState>((set, get) => {
-  async function recolour() {
-    const { codes, values, coords, hidden, selected, opacity, dark } = get();
+  /** Compute the colours; `next` is a new colouring, which is shown together with them. */
+  async function recolour(next: Partial<ViewState> = {}): Promise<void> {
+    const { codes, values, coords, hidden, selected, opacity, dark, ...rest } = {
+      ...get(),
+      ...next,
+    };
     const info = useDataset.getState().info;
     // Without an embedding there is nothing to wait for: the spatial view
     // still needs the colours.
-    if (info === null || (coords === null && info.embeddings.length > 0)) return;
+    if (info === null || (coords === null && info.embeddings.length > 0)) {
+      set(next);
+      return;
+    }
     const marks = { codes, hidden, selected };
     const seq = ++recolourSeq;
-    const { colourMap: map, range, zerosGrey } = get();
+    const choice = colourSeq;
+    const { colourMap: map, range, zerosGrey } = rest;
     const result =
       values !== null && values.length === info.n_obs
         ? await computeColours({
@@ -142,9 +159,14 @@ export const useView = create<ViewState>((set, get) => {
             dark,
             ...marks,
           });
-    if (seq !== recolourSeq) return;
+    if (seq !== recolourSeq) {
+      // A setting changed meanwhile, with the colouring before: do this one again.
+      if ('colourBy' in next && choice === colourSeq) await recolour(next);
+      return;
+    }
     const positions = result.positions ?? coords;
     set({
+      ...next,
       colours: result.colours,
       positions,
       order: result.order,
@@ -168,11 +190,56 @@ export const useView = create<ViewState>((set, get) => {
     set({ error: error instanceof Error ? error.message : String(error) });
   }
 
+  /** The name, kind and values of a cell column. */
+  async function column(name: string): Promise<Partial<ViewState>> {
+    const kind = useDataset.getState().info?.columns.find((c) => c.name === name)?.kind;
+    if (kind === 'unsupported' || kind === undefined) throw new Error(`cannot colour by ${name}`);
+    const query = runQuery(useDataset.getState().run);
+    const named = { ...NO_COLOUR, colourBy: name, colourKind: kind };
+    if (kind === 'continuous') {
+      const { data } = await fetchArray('/api/obs/{name}', { path: { name }, query });
+      return { ...named, values: data as Float32Array, zerosGrey: false };
+    }
+    const [codes, info] = await Promise.all([
+      fetchArray('/api/obs/{name}', { path: { name }, query }),
+      api.GET('/api/obs/{name}/categories', { params: { path: { name }, query } }),
+    ]);
+    if (info.data === undefined) throw new Error(`no categories for ${name}`);
+    const { categories, counts, missing } = info.data;
+    const hidden = categories.map(() => false);
+    return { ...named, codes: codes.data as Int32Array, categories, counts, missing, hidden };
+  }
+
+  /** Load a choice and show it whole; if that fails, the one before stays. */
+  async function colour(choice: Colouring): Promise<void> {
+    const { name, gene, layer } = choice;
+    const seq = ++colourSeq;
+    set({ loading: choice, error: null });
+    try {
+      let next: Partial<ViewState> = { ...NO_COLOUR, colourBy: null, colourKind: null };
+      if (name !== null && gene) {
+        const values = await expression(name, layer);
+        next = { ...NO_COLOUR, colourBy: name, colourKind: 'gene', values, zerosGrey: true };
+      } else if (name !== null) {
+        next = await column(name);
+      }
+      if (seq === colourSeq) await recolour({ ...next, layer });
+    } catch (error) {
+      if (seq === colourSeq) fail(error);
+    } finally {
+      if (seq === colourSeq) set({ loading: null });
+    }
+  }
+
+  /** The layer chosen last, whether or not it has loaded. */
+  const chosenLayer = () => (get().loading ?? get()).layer;
+
   return {
     embedding: null,
     coords: null,
     colourBy: null,
     colourKind: null,
+    loading: null,
     layer: null,
     codes: null,
     values: null,
@@ -223,64 +290,14 @@ export const useView = create<ViewState>((set, get) => {
       }
     },
 
-    setColourBy: async (name) => {
-      const seq = ++colourSeq;
-      const kind =
-        name === null
-          ? null
-          : useDataset.getState().info?.columns.find((c) => c.name === name)?.kind;
-      if (kind === 'unsupported' || kind === undefined) {
-        set({ colourBy: null, colourKind: null, error: `cannot colour by ${name}` });
-        return;
-      }
-      set({ colourBy: name, colourKind: kind, error: null });
-      const query = runQuery(useDataset.getState().run);
-      try {
-        if (name === null || kind === null) {
-          set(NO_COLOUR);
-        } else if (kind === 'continuous') {
-          const { data } = await fetchArray('/api/obs/{name}', { path: { name }, query });
-          if (seq !== colourSeq) return;
-          set({ ...NO_COLOUR, values: data as Float32Array, zerosGrey: false });
-        } else {
-          const [codes, info] = await Promise.all([
-            fetchArray('/api/obs/{name}', { path: { name }, query }),
-            api.GET('/api/obs/{name}/categories', { params: { path: { name }, query } }),
-          ]);
-          if (seq !== colourSeq) return;
-          if (info.data === undefined) throw new Error(`no categories for ${name}`);
-          set({
-            ...NO_COLOUR,
-            codes: codes.data as Int32Array,
-            categories: info.data.categories,
-            counts: info.data.counts,
-            missing: info.data.missing,
-            hidden: info.data.categories.map(() => false),
-          });
-        }
-        await recolour();
-      } catch (error) {
-        fail(error);
-      }
-    },
-
-    setGene: async (name) => {
-      const seq = ++colourSeq;
-      set({ colourBy: name, colourKind: 'gene', error: null });
-      try {
-        const values = await expression(name, get().layer);
-        if (seq !== colourSeq) return;
-        set({ ...NO_COLOUR, values, zerosGrey: true });
-        await recolour();
-      } catch (error) {
-        fail(error);
-      }
-    },
+    setColourBy: (name) => colour({ name, gene: false, layer: chosenLayer() }),
+    setGene: (name) => colour({ name, gene: true, layer: chosenLayer() }),
 
     setLayer: async (layer) => {
-      set({ layer });
-      const { colourBy, colourKind } = get();
-      if (colourKind === 'gene' && colourBy !== null) await get().setGene(colourBy);
+      const { loading, colourBy, colourKind } = get();
+      if (loading !== null) await colour({ ...loading, layer });
+      else if (colourKind === 'gene') await colour({ name: colourBy, gene: true, layer });
+      else set({ layer });
     },
 
     setColourMap: (colourMap) => {
@@ -327,10 +344,9 @@ export const useView = create<ViewState>((set, get) => {
 
     restore: async ({ embedding, colouring, point_size, opacity }) => {
       const { kind, name, layer, value_range, zeros_grey, hidden } = colouring;
-      set({ layer, colourMap: colouring.colour_map, pointSize: point_size, opacity });
+      set({ colourMap: colouring.colour_map, pointSize: point_size, opacity });
       if (embedding.name !== null) await get().setEmbedding(embedding.name, embedding.camera);
-      if (kind === 'gene' && name !== null) await get().setGene(name);
-      else await get().setColourBy(name);
+      await colour({ name, gene: kind === 'gene', layer: layer ?? null });
       if (get().error !== null) return;
       // Choosing a colouring resets these, so they come last.
       set({
