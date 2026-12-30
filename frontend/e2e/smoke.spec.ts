@@ -45,10 +45,9 @@ test('side panels collapse and expand by keyboard', async ({ page }) => {
   await expect(page.getByTestId('cell-count')).toBeVisible();
 });
 
-test('without the token the summary explains the failure', async ({ page }) => {
+test('without the token the page says how to get back', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByText('Could not load the dataset')).toBeVisible();
-  await expect(page.getByText('missing or wrong token')).toBeVisible();
+  await expect(page.getByText('Open Tessellum again from where you started it')).toBeVisible();
 });
 
 for (const colorScheme of ['light', 'dark'] as const) {

@@ -24,4 +24,4 @@ from the machine you log in to. Then open `http://127.0.0.1:8080/?token=…`.
 | `Address already in use` | Port 8080 of your computer is taken. Use another first number, also in the browser. |
 | `Connection refused`, from the browser or the tunnel | Tessellum has stopped, or the node or port is wrong. |
 | `administratively prohibited` | The login node does not allow tunnels. If you can log in to compute nodes, try `ssh -N -L 8080:127.0.0.1:45647 -J you@login.cluster.org you@c12`; otherwise ask your site. |
-| `missing or wrong token` | The address is from an earlier start. |
+| `Open Tessellum again from where you started it` | The address is from an earlier start. |

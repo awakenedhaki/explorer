@@ -51,8 +51,9 @@ export function UmapReport({ data: { facts } }: { data: UmapData }) {
   return (
     <div className="step-report" data-testid="umap-report">
       <p className="summary-hint">
-        {number.format(facts.cells)} cells placed. Choose {facts.embedding} in the embedding view to
-        see them. {compared}
+        {number.format(facts.cells)} cells placed. Choose UMAP{' '}
+        {facts.embedding === 'X_umap_b' ? 'B' : 'A'} (this analysis) in the embedding view to see
+        them. {compared}
       </p>
       {/* With both, the button is once, under the second. */}
       {both && facts.embedding === 'X_umap_b' && (

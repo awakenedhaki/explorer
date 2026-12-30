@@ -77,7 +77,7 @@ Columns, embeddings and samples are stored under numbered keys, because their na
 
 ### HTTP interface
 
-All routes sit under `/api` and require the header `Authorization: Bearer <token>`. `launch` opens `http://127.0.0.1:<port>/?token=<token>`; the front end keeps the token in memory and removes it from the address bar.
+All routes sit under `/api` and require the header `Authorization: Bearer <token>`. `launch` opens `http://127.0.0.1:<port>/?token=<token>`; the front end removes it from the address bar. On `localhost`, `127.0.0.1` or `[::1]`, and not under a path prefix, it keeps it in the tab's `sessionStorage`, so that a reload works, and drops it when a request is refused; elsewhere it keeps it in memory only (P1E-01).
 
 | Route | Returns |
 | --- | --- |
@@ -228,7 +228,7 @@ Branch `p1/06-frontend-scaffold`. Depends on P1-05. Covers P1-N7, P1-N13.
 - Layout: a header with dataset name and cell count; a left panel for controls; a main area split into two view panes; a right panel for summaries. Side panels collapse.
 - A dataset summary panel showing counts, columns, embeddings and samples from `GET /api/dataset`.
 - `npm run gen:api` runs `openapi-typescript` on `backend/openapi.json` into `src/api/schema.ts`. `src/api/client.ts` wraps `openapi-fetch`, adds the bearer token, and decodes binary responses into typed arrays using the `X-Dtype` and `X-Shape` headers.
-- Token handling: read `token` from the URL on load, keep it in memory, and remove it from the address bar with `history.replaceState`.
+- Token handling: read `token` from the URL on load, keep it in memory (and in `sessionStorage` where P1E-01 allows), and remove it from the address bar with `history.replaceState`.
 - Relative paths everywhere: Vite `base: './'`, and the API base taken from `new URL('api/', document.baseURI)`. This lets the app run under a path prefix, which Phase 2 needs.
 - Build output goes to `backend/src/tessellum/server/static/` (git-ignored). The server serves it at `/`, with `index.html` as fallback. Hatch includes it in the wheel and sdist, and the build fails if `index.html` is missing.
 - Dev mode: `tessellum launch <path> --dev` uses a fixed token from `TESSELLUM_DEV_TOKEN` and opens no browser; the Vite dev server proxies `/api` to it.

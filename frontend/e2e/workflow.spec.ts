@@ -112,7 +112,7 @@ test('outputs appear in the pickers, and follow a rerun', async ({ page }) => {
 
   await choose(page, '#colour-by', 'noop_group');
   const fitted = await page.evaluateHandle(() => window.__tessellum!.view().camera);
-  await choose(page, '#embedding-picker', 'X_noop');
+  await choose(page, '#embedding-picker', 'noop (this analysis)');
   // Once its cells are loaded, the camera is fitted to them.
   await page.waitForFunction((old) => window.__tessellum!.view().camera !== old, fitted);
   await expect(page.locator('.legend')).toContainText('g2');

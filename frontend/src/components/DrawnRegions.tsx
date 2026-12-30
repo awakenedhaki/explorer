@@ -39,13 +39,17 @@ export function DrawnRegions({ id, value, disabled, onChange }: Props) {
   const { tool, problem, setTool } = useRegions();
   const sample = useSpatial((s) => s.sample);
   const samples = useDataset((s) => s.info?.samples.length ?? 0);
+  const loaded = useDataset((s) => s.info !== null);
   useEffect(() => {
     if (disabled) void setTool(null);
     else void loadDrawing().catch(() => undefined); // choosing a tool tries again
     return () => void setTool(null);
   }, [disabled, setTool]);
   if (sample === null) {
-    return <p className="summary-hint">This dataset has no spatial coordinates.</p>;
+    // Without samples only once the dataset says so; else the sample is still loading.
+    return loaded && samples === 0 ? (
+      <p className="summary-hint">This dataset has no spatial coordinates.</p>
+    ) : null;
   }
   const chosen = TOOLS.find((option) => option.tool === tool);
   const shown = toCollection(value, sample);

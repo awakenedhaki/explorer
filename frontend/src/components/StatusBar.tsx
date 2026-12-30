@@ -34,12 +34,12 @@ function useRunning(): string | null {
 
 /** The engine, the running job, and whether changes are saved. */
 export function StatusBar() {
-  const engine = useEngine((s) => s.status);
+  const { status: engine, refused } = useEngine();
   const running = useRunning();
   const { savedAt, unsaved } = useSession();
   return (
     <footer className="status-bar" aria-label="Status">
-      <span role="status">{ENGINE[engine]}</span>
+      <span role="status">{!refused && ENGINE[engine]}</span>
       {running && <span data-testid="running-job">{running}</span>}
       <span className="status-saved" role="status" data-testid="session-saved">
         {unsaved
