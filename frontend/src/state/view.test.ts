@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
-import { api, fetchArray, type DatasetInfo } from '../api/client';
+import { api, fetchArray, type DatasetInfo, type Session } from '../api/client';
 import { computeColours } from '../lib/colourer';
 import { useDataset } from './dataset';
 import { useView } from './view';
@@ -74,6 +74,11 @@ const shown = () => {
   const { colourBy, colourKind, layer, codes, values, categories, counts, colours, shownRange } =
     useView.getState();
   return { colourBy, colourKind, layer, codes, values, categories, counts, colours, shownRange };
+};
+/** All that says which embedding is drawn, and where. */
+const placement = () => {
+  const { embedding, coords, positions, embedded, camera } = useView.getState();
+  return { embedding, coords, positions, embedded, camera };
 };
 /** Let everything that can go on do so. */
 const settle = () => new Promise((resolve) => setTimeout(resolve));
@@ -172,4 +177,105 @@ test('a setting changed while colours are computed does not lose the choice', as
   await loading;
   expect(shown()).toMatchObject({ colourBy: 'batch', categories: ['x', 'y', 'z'] });
   expect(vi.mocked(computeColours).mock.lastCall?.[0]).toMatchObject({ opacity: 0.5 });
+});
+
+const UMAP = Float32Array.of(0, 1, 2, 3, 4, 5);
+const PCA = Float32Array.of(9, 8, 7, 6, NaN, NaN);
+/** A dataset with two embeddings, the first of them shown. */
+async function withEmbeddings() {
+  const info = useDataset.getState().info as DatasetInfo;
+  useDataset.setState({ info: { ...info, embeddings: ['X_umap', 'X_pca'] } });
+  const columns = vi.mocked(fetchArray).getMockImplementation() as typeof fetchArray;
+  vi.mocked(fetchArray).mockImplementation(((path: string, options: never) => {
+    if (path !== '/api/embeddings/{name}') return columns(path as never, options);
+    const { name } = (options as { path: { name: string } }).path;
+    return new Promise((resolve, reject) => {
+      requests[name] = {
+        answer: () => resolve({ data: name === 'X_umap' ? UMAP : PCA }),
+        refuse: () => reject(new Error(`no ${name}`)),
+      };
+      if (!held) answer(name);
+    });
+  }) as never);
+  await useView.getState().setEmbedding('X_umap', { target: [1, 1, 0], zoom: 2 });
+}
+
+test('an embedding that fails to load leaves the one before, and its name', async () => {
+  await withEmbeddings();
+  const before = placement();
+  expect(before).toMatchObject({ embedding: 'X_umap', coords: UMAP, positions: UMAP });
+
+  held = true;
+  const loading = useView.getState().setEmbedding('X_pca');
+  expect(placement()).toEqual(before);
+  refuse('X_pca');
+  await loading;
+  expect(placement()).toEqual(before);
+  expect(useView.getState()).toMatchObject({ error: 'no X_pca', loadingEmbedding: null });
+});
+
+test('the name, coordinates and positions of an embedding change together', async () => {
+  await withEmbeddings();
+  // Drawn in another order, as by a gene's values.
+  useView.setState({
+    order: Uint32Array.of(2, 0, 1),
+    positions: Float32Array.of(4, 5, 0, 1, 2, 3),
+  });
+  const seen = new Set<string>();
+  const stop = useView.subscribe(({ embedding, coords, positions, embedded }) =>
+    seen.add([embedding, coords?.[0], positions?.[2], embedded].join('|')),
+  );
+  await useView.getState().setEmbedding('X_pca');
+  stop();
+  // The cell without a position is drawn first, then third once the order is dropped.
+  expect([...seen]).toEqual(['X_umap|0|0|', 'X_pca|9|9|0,1,1', 'X_pca|9|7|1,1,0']);
+});
+
+test('the latest embedding wins, and an earlier one that fails says nothing', async () => {
+  await withEmbeddings();
+  held = true;
+  const { setEmbedding } = useView.getState();
+  const first = setEmbedding('X_pca');
+  const second = setEmbedding('X_umap');
+  refuse('X_pca');
+  await first;
+  answer('X_umap');
+  await second;
+  expect(useView.getState()).toMatchObject({ embedding: 'X_umap', coords: UMAP, error: null });
+});
+
+test('an embedding loaded while a column is coloured keeps both', async () => {
+  await withEmbeddings();
+  let finish = () => {};
+  vi.mocked(computeColours).mockImplementationOnce(
+    () => new Promise((resolve) => (finish = () => resolve({} as never))),
+  );
+  const colouring = useView.getState().setColourBy('batch');
+  await settle();
+  await useView.getState().setEmbedding('X_pca');
+  finish();
+  await colouring;
+  expect(placement()).toMatchObject({ embedding: 'X_pca', coords: PCA, positions: PCA });
+  expect(shown()).toMatchObject({ colourBy: 'batch', categories: ['x', 'y', 'z'] });
+});
+
+test('a session whose embedding fails to load says so, and brings back the rest', async () => {
+  await withEmbeddings();
+  held = true;
+  const restoring = useView.getState().restore({
+    embedding: { name: 'X_pca', camera: null },
+    colouring: { kind: 'categorical', name: 'cluster', hidden: ['b'], colour_map: 'viridis' },
+    point_size: 3,
+    opacity: 0.5,
+  } as unknown as Session);
+  held = false;
+  refuse('X_pca');
+  await restoring;
+  expect(useView.getState()).toMatchObject({
+    embedding: 'X_umap',
+    coords: UMAP,
+    colourBy: 'cluster',
+    hidden: [false, true],
+    error: 'no X_pca',
+  });
 });
