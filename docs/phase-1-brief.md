@@ -122,7 +122,7 @@ The repository, its checks on three operating systems, the test data every later
 
 - Colours are computed in a Web Worker and passed as buffers, never copied.
 - Categories: Okabe–Ito for the first 8, a fixed list to 24, then a repeat with a visible warning. Missing values are grey.
-- Bins are drawn as circles in Phase 1; squares are deferred. Cell outlines are out of scope.
+- Bins are drawn as circles in Phase 1; squares are deferred. Cell outlines come with P1D-14.
 
 **Checks to assert:** legend counts equal the backend's; a hovered cell's value equals `/api/expression` at that index; on the L-shaped fixture, the spot with the largest y is drawn lowest; screenshots per operating system.
 
@@ -327,8 +327,8 @@ Recommended option first; the brief builds (a) until decided.
 - [x] **Differential expression engine.** Decided 2026-12-25: (a). (a) PyDESeq2. (b) edgeR or limma through R, which adds an R runtime to every install. Changes WP10.
 - [ ] **Reference-based labels.** (a) CellTypist as an optional extra. (b) Manual labels only in Phase 1. Changes WP9.
 - [ ] **Steps left out.** (a) No doublet detection, ambient RNA correction or batch integration in Phase 1. (b) Add doublet detection as a quality-control step. Changes WP8.
-- [ ] **R users.** (a) Conversion notes in the user guide. (b) A converter command for Seurat and SingleCellExperiment objects. Changes WP6.
-- [ ] **Look.** (a) Keep Carbon, as in the mock-up. (b) Another design system. Changes WP3 onward.
+- [x] **R users.** Decided 2026-12-30: (a). (a) Conversion notes in the user guide. (b) A converter command for Seurat and SingleCellExperiment objects. Changes WP6.
+- [x] **Look.** Decided 2026-12-30: (a), restyled as in `docs/design/ui-redesign/design.md`. (a) Keep Carbon, as in the mock-up. (b) Another design system. Changes WP3 onward.
 
 ## Out of scope for this phase
 
@@ -337,7 +337,7 @@ Recommended option first; the brief builds (a) until decided.
 - Doublet detection, ambient RNA correction, batch integration, deconvolution and trajectories, unless the owner chooses (b) above
 - P-values for cluster markers, and any test that treats cells as replicates
 - Automatic or deformable image registration, and automatic detection of tissue microarray cores
-- Transcript-level rendering and cell outlines for imaging platforms
+- Transcript-level rendering and cell outlines for imaging platforms, until P1D-14 (in scope since 2026-12-30, owner)
 - Reading Seurat or SingleCellExperiment objects directly
 - User accounts, shared sessions and cloud hosting
 

@@ -15,7 +15,7 @@ The project delivers one Python backend and one web interface for fast explorati
 
 Each phase wraps the same interface and server; the server reads the data on disk and never writes to it.
 
-The work is built by Claude Code in 67 steps, one branch each, merged to `main` in order. The branch plan is at the end.
+The work is built by Claude Code in 93 steps, one branch each, merged to `main` in order. The branch plan is at the end.
 
 Several decisions were not settled in our discussion. The table lists what this document assumes; each is repeated under Open questions.
 
@@ -63,7 +63,7 @@ The project succeeds if a researcher can open a one-million-cell dataset on the 
 - P-values for cluster markers. Clusters are defined from the same data, so markers are reported as effect sizes only.
 - Differential expression that treats cells as replicates. Tests between conditions use pseudobulk by sample.
 - Automatic or deformable image registration, and automatic detection of tissue microarray cores.
-- Transcript-level (molecule) rendering for imaging platforms. The app renders cells, spots and bins. *Proposed: goes into scope with Phase 1D (draft); see its open questions.*
+- Transcript-level (molecule) rendering for imaging platforms. The app renders cells, spots and bins. *In scope since 2026-12-30 (owner), with cell outlines: see P1D-14 to P1D-17.*
 - Reading Seurat or SingleCellExperiment objects directly. The documentation points to conversion tools.
 - User accounts, multi-user permissions and cloud hosting.
 - Editing source data. Results go to a separate analysis store; the source is never changed.
@@ -350,6 +350,41 @@ Draft (2026-12-28), for the owner's review. Phase 1D puts the interface into one
 
 Phase 1D is complete when every Must requirement has a passing test, two or three bench biologists have taken a dataset from opening to labelled clusters, and you have looked at one real Xenium section with its transcripts.
 
+## Phase 1E software requirements: the new interface
+
+Accepted by the owner on 2026-12-30, with the design in `docs/design/ui-redesign/design.md` and the order of building in `docs/specs/phase-1e.md`. Phase 1E replaces the window of WB-F1 by two places. The other WB requirements stay, unless that spec says otherwise.
+
+### Functional requirements
+
+UI-F1 to UI-F14 are the owner's requests R1 to R14.
+
+| ID | Requirement | Priority |
+| --- | --- | --- |
+| UI-F1 | A start window lists projects and opens new data | Must |
+| UI-F2 | A project that cannot be found says so, and that it was removed or its path changed, and can be located | Must |
+| UI-F3 | New data says what it holds; counts that were not processed offer the workflow | Must |
+| UI-F4 | Each step of the workflow is a view of its own, and its place in the path is visible | Must |
+| UI-F5 | Basic settings are in view; advanced ones are folded, with their values readable | Must |
+| UI-F6 | Exploration opens once there is an embedding; clusters and cell types are optional | Must |
+| UI-F7 | Exploration has up to four panes, and what each shows and is coloured by can be changed | Must |
+| UI-F8 | Xenium images, outlines and transcripts are layers that are read in part, and the view says which part | Must |
+| UI-F9 | Cells are highlighted by any stored column. Files made in R are converted first | Must |
+| UI-F10 | A table is added to the cells by a chosen key, after a preview of the merge | Must |
+| UI-F11 | Source files are never changed; every edit writes a new object | Must |
+| UI-F12 | Regions from GeoJSON or shape files become samples, and are joined to their metadata | Must |
+| UI-F13 | Selection by lasso, box and polygon, shown in every view | Must |
+| UI-F14 | An embedding can be in a window of its own, resizable, beside the tissue | Must |
+| UI-F15 | A comparison shows its samples before it is run, and the value of each sample for a gene | Must |
+
+### Non-functional requirements
+
+| ID | Requirement |
+| --- | --- |
+| UI-N1 | The ten checks of the design hold on every screen at 1280 by 800 |
+| UI-N2 | Every control works by keyboard and meets WCAG 2.2 AA in light and dark |
+| UI-N3 | A path is opened only from the data folder, or in the desktop app from the system's dialog |
+| UI-N4 | Access to the app is kept in the tab only on this computer, and never given to another window |
+
 ## Phase 2 software requirements: container image
 
 Phase 2 delivers an image that runs the Phase 1 package on a lab server or a cluster node, with the interface viewed from a laptop browser. It adds a server mode to the package and no new analysis or interface features.
@@ -473,7 +508,7 @@ Each step in the branch plan is one branch and one pull request, merged to `main
 
 ## Branch plan
 
-The build is 67 steps: 15 in Phase 1A, 15 in Phase 1B, 8 in Phase 1C (draft), 18 in Phase 1D (draft), 4 in Phase 2 and 7 in Phase 3. Steps run in the order listed unless noted, and each ends with a merge to `main`. Steps marked high-risk get the second-opinion review described above.
+The build is 93 steps: 15 in Phase 1A, 15 in Phase 1B, 8 in Phase 1C (draft), 18 in Phase 1D (draft), 26 in Phase 1E, 4 in Phase 2 and 7 in Phase 3. Steps run in the order listed unless noted, and each ends with a merge to `main`. Steps marked high-risk get the second-opinion review described above.
 
 ### Phase 1A: explorer package
 
@@ -557,7 +592,40 @@ These steps can run in parallel with P3-04 to P3-06, and are merged before P3-07
 | P1D-17 | `p1d/17-transcript-plots` | Numbers, densest squares and selection (WB-F23) | Every number equals pandas on the fixture |
 | P1D-18 | `p1d/18-start-screen` | Start screen and native menu (WB-F24) | A dataset is opened without a terminal |
 
-P1D-01 starts after P1C-07, and P1D-18 after P3-04. P1D-05, P1D-07 and P1D-09 depend on nothing. P1D-14 to P1D-17 wait for the decision on scope. Whether P3-07 waits for Phase 1D is open.
+P1D-01 starts after P1C-07, and P1D-18 after P3-04. P1D-05, P1D-07 and P1D-09 depend on nothing. P1D-14 to P1D-17 are in scope, and wait for P1E-15 and P1E-26. Whether P3-07 waits for Phase 1D is open.
+
+### Phase 1E: the new interface
+
+| Step | Branch | Delivers | Done when |
+| --- | --- | --- | --- |
+| P1E-01 | `p1e/01-keep-from-p1d-19` | What P1D-19 solved apart from layout is in `main`, and its branch can go (UI-N4) | The full test suite passes, and the pull request lists every changed file of P1D-19 as kept or dropped, with the reason. The worktree and its branch are deleted only when the owner says so |
+| P1E-02 | `p1e/02-pane-stores` | The state can hold several views. Nothing looks different (UI-F7) | Screenshots before and after are the same, and S2 and S3 are met |
+| P1E-03 | `p1e/03-look` | The type, spacing and colours of the design, through Carbon's theme tokens (UI-N1, UI-N2) | The tests pass, with screenshots of today's screens in the new look |
+| P1E-04 | `p1e/04-two-places` | Workflow and Explore are separate, with a switch in the header (UI-F6, WB-N1) | Every end-to-end test passes, changed only in how it finds a control, and the pull request lists where each control went |
+| P1E-05 | `p1e/05-step-view` | One step, one view: the evidence, a few settings, one button (UI-F4, UI-F5, WB-F2, WB-F3) | The ten checks pass on every step, with a table of controls per view in the pull request |
+| P1E-06 | `p1e/06-explore-frame` | One large view, one colour field, one legend. The old side panels are gone (UI-F6, UI-F9, WB-F18) | `LeftPanel`, `RightPanel` and `Toolbar` are gone from the code, the ten checks pass, and the owner has tried the app |
+| P1E-07 | `p1e/07-panes` | One, two or four views, each showing what the user picks (UI-F7) | S2 holds with two panes, and the numbers for four are reported. If four miss it, stop and ask |
+| P1E-08 | `p1e/08-polygon` | Select by points, and highlight a category with one click (UI-F9, UI-F13) | The tests pass |
+| P1E-09 | `p1e/09-projects` | The app remembers what was opened, and knows when it is gone (UI-F1, UI-F2, UI-N3) | The tests pass, and a second session has reviewed the handling of paths |
+| P1E-10 | `p1e/10-start-window` | Start from a project, not from a command (UI-F1, UI-F2) | The tests pass, with screenshots |
+| P1E-11 | `p1e/11-what-was-found` | New data says what it holds, and the user decides whether to process it (UI-F3) | The facts are right for every fixture |
+| P1E-12 | `p1e/12-file-dialog` | Open a file from anywhere on disk in the desktop app (UI-F1, P3-F5, WB-F24) | A dataset is opened without a terminal, and is byte-identical afterwards |
+| P1E-13 | `p1e/13-other-files` | A 10x counts matrix opens. An RDS file is told what to do (UI-F3, UI-F9) | The owner has run the R script once |
+| P1E-14 | `p1e/14-viewer-window` | The embedding in a window of its own, resizable, for a second screen, while the tissue fills the main one (UI-F14) | The tests pass, with frame rates at 1 million cells |
+| P1E-15 | `p1e/15-desktop-window` | The same window in Electron (UI-F14) | Tried by hand on each system the project ships for, on two screens where there are two |
+| P1E-16 | `p1e/16-joins` (high-risk) | Add any table to the cells by any key, and see the result before it is written (UI-F10, UI-F11, WB-N1) | The tests pass, and a second session has reviewed it |
+| P1E-17 | `p1e/17-merge-preview` | Nothing is merged before the user has looked at it (UI-F10) | The tests pass, with screenshots of each |
+| P1E-18 | `p1e/18-regions` | Cores of a tissue microarray become samples, with their own metadata (UI-F12) | The tests pass, and the owner has loaded one real array |
+| P1E-19 | `p1e/19-run-to-umap` | An expert reaches the UMAP in two clicks, and can try other settings without losing a result (UI-F4, UI-F6) | The tests pass |
+| P1E-20 | `p1e/20-exact-neighbours` | A choice of how neighbours are found (UI-F5) | The tests pass, with the times of both at 100 thousand cells |
+| P1E-21 | `p1e/21-cell-types` | Name each cluster with its evidence in view (WB-F17, UI-F6) | The ten checks pass, with a screenshot of a cluster with only weak markers |
+| P1E-22 | `p1e/22-file-clusters` | Markers and names for clusters that came with a file, without changing which cells they hold (UI-F6, UI-F9) | The tests pass |
+| P1E-23 | `p1e/23-compare-plan` (high-risk) | The backend can say what a comparison will test, and keeps the counts behind each result (UI-F15) | The tests pass, and a second session has reviewed it |
+| P1E-24 | `p1e/24-compare-setup` | The user sees the replicates before the test (UI-F15) | The ten checks pass |
+| P1E-25 | `p1e/25-compare-result` | Effect sizes first, with the samples behind them (UI-F15) | The ten checks pass, with screenshots of a plain, a paired and an untested group |
+| P1E-26 | `p1e/26-xenium-import` (high-risk) | Open a raw Xenium folder from the interface, without reading it whole into memory (UI-F8, WB-N5) | The example opens from the start window, with time, disk and peak memory in the pull request. If a part cannot be read within S4, stop and report |
+
+P1E-01 to P1E-06 come first, and the owner tries the app after them. P1E-09, P1E-16, P1E-20, P1E-22 and P1E-23 can start at once. The spec says which open steps of Phase 1D these replace.
 
 ### Phase 2: container image
 

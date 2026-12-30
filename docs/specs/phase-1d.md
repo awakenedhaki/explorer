@@ -1,6 +1,6 @@
 # Phase 1D: workbench and transcripts
 
-Draft for the owner's review, 2026-12-28. P1D-01 is built; the rest is a proposal until accepted.
+Draft for the owner's review, 2026-12-28. P1D-01 to P1D-03 are built. **On 2026-12-30 the owner accepted a new interface, which replaces the window described here.** See [phase-1e.md](phase-1e.md) for which of the open steps stay, wait or are replaced.
 
 ## Context for every Phase 1D step
 
@@ -159,7 +159,7 @@ Each step is one branch and one pull request. P1D-01 starts after P1C-07 is merg
 | P1D-11 UMAP distances | P1D-10 | |
 | P1D-12 Markers, labels and comparison | P1D-03 | |
 | P1D-13 Image and summaries | P1D-02 | |
-| P1D-14 Reading transcripts (high-risk) | Scope decision | Change the scope |
+| P1D-14 Reading transcripts (high-risk) | P1E-15, P1E-26 | |
 | P1D-15 Transcript points | P1D-13, P1D-14 | |
 | P1D-16 Transcript density | P1D-15 | |
 | P1D-17 Transcript plots and selection | P1D-16 | |
@@ -666,7 +666,7 @@ Branch `p1d/18-start-screen`. Depends on P1D-02 and P3-04. Covers WB-F24.
 
 The recommended answer is first. The step named waits for it, unless it says otherwise.
 
-- [ ] **Transcripts in scope?** (a) Yes. `docs/requirements.md` and `docs/phase-1-brief.md` leave out transcripts and cell outlines, and change with this spec. (b) No, and P1D-14 to P1D-17 are dropped. Blocks P1D-14.
+- [x] **Transcripts in scope?** (a) Yes. `docs/requirements.md` and `docs/phase-1-brief.md` leave out transcripts and cell outlines, and change with this spec. (b) No, and P1D-14 to P1D-17 are dropped. *Decided on 2026-12-30: (a), with outlines.*
 - [ ] **Release.** (a) 1.0.0 waits for P1D-01 to P1D-13 and P1D-18, because its users are the bench scientists this layout is for. Transcripts follow in 1.1.0. (b) 1.0.0 ships with the present layout, and all of Phase 1D follows. Changes what P3-07 waits for.
 - [ ] **SNN graph as the default?** (a) For new analyses. Their clusters then differ from scanpy's defaults, and the guide says so. (b) Offered, with the weighted graph as the default. Needed by P1D-09.
 - [x] **Panel divider.** (a) Allow one more control that is not Carbon's, because it exports none. (b) Panels that only open and close. *Decided on 2026-12-29: (a).*
