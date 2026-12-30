@@ -6,6 +6,7 @@ import { lruCache } from '../lib/cache';
 import { computeColours } from '../lib/colourer';
 import type { ColourMap } from '../lib/colourmaps';
 import type { Range } from '../lib/continuous';
+import { reorder } from '../lib/gather';
 import { useDataset } from './dataset';
 
 export interface Camera {
@@ -34,6 +35,8 @@ interface Colouring {
 
 interface ViewState {
   embedding: string | null;
+  /** The embedding being loaded, and its camera; `embedding` is the one drawn until then. */
+  loadingEmbedding: { name: string; camera: Camera | null } | null;
   coords: Float32Array | null;
   /** A column name or a gene symbol, as `colourKind` says. */
   colourBy: string | null;
@@ -186,6 +189,12 @@ export const useView = create<ViewState>((set, get) => {
     return data as Float32Array;
   }
 
+  async function embeddingCoords(name: string): Promise<Float32Array> {
+    const query = runQuery(useDataset.getState().run);
+    const { data } = await fetchArray('/api/embeddings/{name}', { path: { name }, query });
+    return data as Float32Array;
+  }
+
   function fail(error: unknown) {
     set({ error: error instanceof Error ? error.message : String(error) });
   }
@@ -236,6 +245,7 @@ export const useView = create<ViewState>((set, get) => {
 
   return {
     embedding: null,
+    loadingEmbedding: null,
     coords: null,
     colourBy: null,
     colourKind: null,
@@ -268,24 +278,27 @@ export const useView = create<ViewState>((set, get) => {
 
     setEmbedding: async (name, camera = null) => {
       const seq = ++embeddingSeq;
-      set({ embedding: name, error: null });
-      if (name === null) {
-        set({ coords: null, positions: null, hover: null });
-        await recolour();
-        return;
-      }
+      set({ loadingEmbedding: name === null ? null : { name, camera }, error: null });
       try {
-        const query = runQuery(useDataset.getState().run);
-        const { data } = await fetchArray('/api/embeddings/{name}', { path: { name }, query });
+        const coords = name === null ? null : await embeddingCoords(name);
         if (seq !== embeddingSeq) return;
+        const { order, visible } = get();
+        const positions = coords && order ? reorder(coords, order) : coords;
         set({
-          coords: data as Float32Array,
+          embedding: name,
+          loadingEmbedding: null,
+          coords,
+          positions,
+          embedded: placed(positions, visible),
           hover: null,
           fit: camera === null,
           ...(camera && { camera }),
         });
+        // Also replaces colours under way, which come with the positions before.
         await recolour();
       } catch (error) {
+        if (seq !== embeddingSeq) return;
+        set({ loadingEmbedding: null });
         fail(error);
       }
     },
@@ -345,7 +358,11 @@ export const useView = create<ViewState>((set, get) => {
     restore: async ({ embedding, colouring, point_size, opacity }) => {
       const { kind, name, layer, value_range, zeros_grey, hidden } = colouring;
       set({ colourMap: colouring.colour_map, pointSize: point_size, opacity });
-      if (embedding.name !== null) await get().setEmbedding(embedding.name, embedding.camera);
+      let error: string | null = null;
+      if (embedding.name !== null) {
+        await get().setEmbedding(embedding.name, embedding.camera);
+        error = get().error; // choosing a colouring clears it
+      }
       await colour({ name, gene: kind === 'gene', layer: layer ?? null });
       if (get().error !== null) return;
       // Choosing a colouring resets these, so they come last.
@@ -353,6 +370,7 @@ export const useView = create<ViewState>((set, get) => {
         range: value_range && { min: value_range[0], max: value_range[1] },
         zerosGrey: zeros_grey,
         hidden: get().categories.map((label) => hidden.includes(label)),
+        error,
       });
       await recolour();
     },
