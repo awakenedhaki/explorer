@@ -102,3 +102,24 @@ test('the small fixture coloured by cluster matches its baseline', async ({ page
     maxDiffPixelRatio: 0.01,
   });
 });
+
+test('an embedding that fails to load leaves the name of the one drawn', async ({ page }) => {
+  await openEmbedding(page);
+  const picker = page.locator('#embedding-picker');
+  const choose = async (name: string) => {
+    await picker.click();
+    await page.getByRole('option', { name, exact: true }).click();
+  };
+  const drawn = () => page.evaluate(() => [...window.__tessellum!.view().positions!]);
+  const before = await drawn();
+  await page.route('**/api/embeddings/X_pca*', (route) => route.abort(), { times: 1 });
+  const failed = page.waitForEvent('requestfailed');
+  await choose('PCA (from the file)');
+  await failed;
+  await expect(picker).toContainText('UMAP (from the file)');
+  expect(await drawn()).toEqual(before);
+
+  await choose('PCA (from the file)');
+  await expect(picker).toContainText('PCA (from the file)');
+  expect(await drawn()).not.toEqual(before);
+});

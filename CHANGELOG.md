@@ -75,6 +75,12 @@ All notable changes to this project are recorded here. The format follows
 
 - While a dataset is loading, or if it could not be loaded, no view says that it has no
   coordinates.
+- When an embedding cannot be loaded, its picker, sessions and exported figures keep the name of
+  the one drawn. They named the new one over the positions of the one before, and could do so
+  briefly while loading. A session whose embedding cannot be loaded says so when restored.
+- When a cell column, a gene or a layer cannot be loaded, the legend keeps the name of what the
+  colours show. It named the new one over the colours, categories and counts of the one before,
+  and could do so briefly while loading.
 - A slider no longer blanks the whole page when its value changes twice in quick succession
   from elsewhere, such as by a session.
 - Images with fluorescent stains are no longer drawn in false colour. Of an image

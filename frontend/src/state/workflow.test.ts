@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import * as client from '../api/client';
 import type { RunState, StepInfo } from '../api/client';
 import { useDataset } from './dataset';
+import { useView } from './view';
 import { settingsChanged, useWorkflow } from './workflow';
 
 vi.mock('../api/client', async (original) => ({
@@ -40,6 +41,7 @@ const state = (): RunState =>
   }) as unknown as RunState;
 
 const initial = useWorkflow.getState();
+const initialView = useView.getState();
 beforeEach(() => {
   vi.useFakeTimers();
   vi.stubGlobal('window', globalThis);
@@ -57,6 +59,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   useWorkflow.setState(initial, true);
+  useView.setState(initialView, true);
   vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.clearAllMocks();
@@ -121,4 +124,40 @@ test('a changed setting is seen, and can be taken back', async () => {
   expect(changed()).toBe(false);
   useWorkflow.getState().setForm('a', { params: { l: 1, k: 5 }, seed: 4 });
   expect(changed()).toBe(true);
+});
+
+/** Open a run that writes `made`, with `chosen` loading over X_umap; what is loaded for it. */
+async function openWhileLoading(chosen: string, made: string[]) {
+  const info = (steps: Record<string, string>) =>
+    ({
+      embeddings: ['X_umap', ...made],
+      embedding_steps: steps,
+      columns: [],
+    }) as unknown as client.DatasetInfo;
+  useDataset.setState({
+    info: info({}),
+    showRun: () => {
+      useDataset.setState({ info: info(Object.fromEntries(made.map((name) => [name, 'a']))) });
+      return Promise.resolve();
+    },
+  });
+  const camera = { target: [0, 0, 0] as [number, number, number], zoom: 1 };
+  const setEmbedding = vi.fn(() => Promise.resolve());
+  const loadingEmbedding = { name: chosen, camera: null };
+  useView.setState({ embedding: 'X_umap', camera, loadingEmbedding, setEmbedding });
+  useWorkflow.setState({ steps: [] });
+  await useWorkflow.getState().open(null);
+  return setEmbedding.mock.calls;
+}
+
+test('an embedding still loading when a run opens is loaded from that run, and fitted', async () => {
+  expect(await openWhileLoading('X_pca', ['X_pca'])).toEqual([['X_pca', null]]);
+});
+
+test('an embedding still loading that the run does not have gives way to the default', async () => {
+  expect(await openWhileLoading('X_gone', [])).toEqual([['X_umap']]);
+});
+
+test('an embedding still loading that the run did not make is left to load', async () => {
+  expect(await openWhileLoading('X_umap', ['X_pca'])).toEqual([]);
 });

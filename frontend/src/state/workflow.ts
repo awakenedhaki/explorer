@@ -98,12 +98,16 @@ async function showOutputs(run: string | null, changed: readonly string[]): Prom
     old !== now || (now !== null && changed.includes(now));
 
   const view = useView.getState();
-  const embedding = view.embedding;
+  // A choice still loading was asked of the run before, so it is the one to load again.
+  const { name: embedding, camera } = view.loadingEmbedding ?? {
+    name: view.embedding,
+    camera: view.camera,
+  };
   if (embedding === null || !info.embeddings.includes(embedding)) {
     await view.setEmbedding(defaultEmbedding(info));
   } else {
     const step = (of: typeof info | null) => of?.embedding_steps[embedding] ?? null;
-    if (isNew(step(before), step(info))) await view.setEmbedding(embedding, view.camera);
+    if (isNew(step(before), step(info))) await view.setEmbedding(embedding, camera);
   }
 
   /** The column to load instead of `name`; undefined to leave it as it is. */
@@ -112,8 +116,10 @@ async function showOutputs(run: string | null, changed: readonly string[]): Prom
     if (!info.columns.some((c) => c.name === name)) return otherwise;
     return isNew(columnStep(before, name), columnStep(info, name)) ? name : undefined;
   };
-  if (view.colourKind !== 'gene') {
-    const column = reload(view.colourBy, defaultColumn(info));
+  // The same for a colouring still loading.
+  const { name, gene } = view.loading ?? { name: view.colourBy, gene: view.colourKind === 'gene' };
+  if (!gene) {
+    const column = reload(name, defaultColumn(info));
     if (column !== undefined) await view.setColourBy(column);
   }
   const summaries = useSummaries.getState();
