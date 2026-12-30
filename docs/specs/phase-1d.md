@@ -22,7 +22,13 @@ The [design brief](https://claude.ai/artifact/QE76bzNm7Fj4JZSqGg4RiW) describes 
 | UMAP | The user sets its distance (owner, 2026-12-28) |
 | Markers | How genes are ranked, and their effect sizes, are visible. The list can be made longer (owner, 2026-12-28) |
 | Code | Stays visible while the user works (owner, 2026-12-28) |
+| Map | Shows the result of the step the user just ran, unless they changed the view meanwhile (owner, 2026-12-29) |
+| Reload | Access is kept in the tab when the app runs on this computer; elsewhere a message says how to open it again (owner, 2026-12-29) |
+| Opening a step | Shows its plots alone, except where the result is on the map (owner, 2026-12-29) |
+| Summaries of a selection | Opened from the bar of the selection, whichever tab is open (owner, 2026-12-29) |
 | Transcripts | Points at their positions, or a density grid with an adjustable square. Making it fast is a separate agent's task (owner, 2026-12-28) |
+
+Steps P1D-19 to P1D-22 were added on 2026-12-29, after a review of the interface as it was built up to the first part of P1D-03. It walked from opening the small fixture to labelled clusters, and found forms that are too long, too little room for results, and a map that does not follow the analysis.
 
 Everything else in this file is a proposal until the owner accepts it. The questions that need an answer are at the end.
 
@@ -151,9 +157,9 @@ Each step is one branch and one pull request. P1D-01 starts after P1C-07 is merg
 | P1D-03 Checks and reviews | P1D-02 | Accept the limits in its table |
 | P1D-04 Code | P1D-02 | |
 | P1D-05 QC limits (high-risk) | none | |
-| P1D-06 QC screen | P1D-03, P1D-05 | |
+| P1D-06 QC screen | P1D-03, P1D-05, P1D-21, P1D-22 | |
 | P1D-07 Residuals and scaling | none | |
-| P1D-08 Normalisation and PCA screens | P1D-03, P1D-07 | |
+| P1D-08 Normalisation and PCA screens | P1D-03, P1D-07, P1D-21, P1D-22 | |
 | P1D-09 SNN graph and stability (high-risk) | none | Run the R reference script |
 | P1D-10 Cluster screen | P1D-03, P1D-09 | |
 | P1D-11 UMAP distances | P1D-10 | |
@@ -164,6 +170,12 @@ Each step is one branch and one pull request. P1D-01 starts after P1C-07 is merg
 | P1D-16 Transcript density | P1D-15 | |
 | P1D-17 Transcript plots and selection | P1D-16 | |
 | P1D-18 Opening data | P1D-02, P3-04 | |
+| P1D-19 What is on screen | P1D-03 | |
+| P1D-20 What a step needs | P1D-03 | |
+| P1D-21 Short forms and plain names | P1D-03 | |
+| P1D-22 Room for the results | P1D-19 | |
+
+P1D-19 to P1D-22 are numbered last but come before P1D-06, because every later screen is built on the forms and the room they give.
 
 ### P1D-01 The window
 
@@ -348,7 +360,7 @@ Branch `p1d/05-qc-limits`. Depends on nothing. Covers WB-F5, WB-F6, WB-F7, WB-N1
 
 ### P1D-06 Quality control screen
 
-Branch `p1d/06-qc-screen`. Depends on P1D-03 and P1D-05. Covers WB-F7, WB-F8.
+Branch `p1d/06-qc-screen`. Depends on P1D-03, P1D-05, P1D-21 and P1D-22. Covers WB-F7, WB-F8.
 
 **Goal.** Set a limit by looking at the cells it removes.
 
@@ -392,7 +404,7 @@ Branch `p1d/07-residuals`. Depends on nothing. Covers WB-F9, WB-F10, WB-F11, WB-
 
 ### P1D-08 Normalisation, variable genes and PCA screens
 
-Branch `p1d/08-normalise-pca-screens`. Depends on P1D-03 and P1D-07. Covers WB-F9 to WB-F12.
+Branch `p1d/08-normalise-pca-screens`. Depends on P1D-03, P1D-07, P1D-21 and P1D-22. Covers WB-F9 to WB-F12.
 
 **Goal.** The user can say which values each step uses, and how many components are worth keeping.
 
@@ -502,11 +514,11 @@ Branch `p1d/13-image-summaries`. Depends on P1D-02. Covers WB-F18.
 **Build.**
 
 - **Tissue image** in the Analyse menu and the Project tab (frame 10): section, images, channels or stains, and cells, in the right dock. The controls of Phase 1C are moved, not changed.
-- **Summaries of selected cells** (composition, violins, dot plot and gene ranking) are in the plots area when the Cell sets tab is open. The banner that calls the ranking exploratory stays.
+- **Summaries of selected cells** (composition, violins, dot plot and gene ranking) open in the plots area from **Summarise**, in the bar of a selection, whichever tab is open. **Back to** and the name of the step closes them. This replaces the rule of P1D-02, by which the Cell sets tab decided. The banner that calls the ranking exploratory stays.
 - Both work without an analysis, as today.
 - The landmark tool, drawn regions and labels of selections keep their screens, inside the frame.
 
-**Tests.** The tests of Phase 1C and of the summaries pass, changed only in how they find a control.
+**Tests.** The tests of Phase 1C and of the summaries pass, changed only in how they find a control. Playwright: **Summarise** with a step open, and back to it.
 
 **Done when.** The side panels of the old layout are gone from the code.
 
@@ -645,6 +657,104 @@ Branch `p1d/18-start-screen`. Depends on P1D-02 and P3-04. Covers WB-F24.
 
 **Done when.** A user who has installed the app opens a dataset without a terminal, and the source is byte-identical afterwards.
 
+### P1D-19 What is on screen
+
+Branch `p1d/19-results-in-view`. Depends on P1D-03. Covers WB-F25, WB-F26, WB-F27.
+
+**Goal.** The map shows what was just made, says what its colours mean, and survives a reload.
+
+**Build.**
+
+- When a step that the user started finishes, the map shows its result:
+
+  | Step | The map shows |
+  | --- | --- |
+  | UMAP A, UMAP B | That layout |
+  | Clustering | Colours by the resolution that its report has open. This shows a resolution and does not choose one |
+  | Cell labels | Colours by the labels |
+
+- It does not, if the user changed the embedding or the colours after starting the step. `showOutputs` in `state/workflow.ts` knows today which outputs changed, but shows a new one only if the old is gone.
+- Pickers say where an embedding is from: "UMAP A (this analysis)", "UMAP (from the file)". The text "Choose X_umap_a in the embedding view" goes.
+- A small legend on the map gives the name of the column or gene, and for a gene its layer and range. Up to 8 categories are listed; for more, it gives their number and opens the **View** tab, which keeps the full legend. It can be folded away.
+- The **Gene** box shows the gene that colours the map, wherever it was chosen. Today `GeneSearch` knows only its own choices.
+- After a reload the page works as before, if it is on this computer (`localhost`, `127.0.0.1` or `[::1]`) and not under a path prefix: `api/token.ts` then keeps the token in the tab's `sessionStorage`. It is still taken out of the address, and is dropped when the backend refuses it. `phase-1a.md` changes with this step, because it says that the token is only in memory.
+- Elsewhere the token stays in memory. Wherever access was lost, the page says "Open Tessellum again from where you started it".
+- While the dataset is loading, or could not be loaded, no view says that it has no coordinates, columns or genes.
+
+**Tests.** Playwright: run UMAP, and the map shows it; change the embedding while it runs, and it stays; the same for clusters and labels. A gene chosen in the marker table is in the Gene box and the legend, with the range that the backend gives. A reload keeps the dataset and the analysis. Vitest: under a path prefix, or on another host, nothing is written to `sessionStorage`. With a refused request, the message is shown and no view says that data is absent. Axe finds no fault in the legend, in light and dark.
+
+**Done when.** The tests pass, with screenshots before and after a UMAP, and of a gene.
+
+### P1D-20 What a step needs
+
+Branch `p1d/20-step-needs`. Depends on P1D-03. Covers WB-F28, WB-F29, WB-N1.
+
+**Goal.** A button that can be pressed works, and a change to an early step does not mean six visits.
+
+**Build.**
+
+- The backend suggests a value for a setting where the data leaves one candidate, and says why. The form is filled with it, and shows the reason: "Filled in: the file has a column *sample*". It is a setting like any other: it can be changed, is recorded, and is in the script.
+
+  | Setting | Suggested | Not suggested when |
+  | --- | --- | --- |
+  | Sample column, in every step | What quality control ran with. Before that, the column behind the samples of the tissue, or a categorical column named `sample` or `sample_id` | More than one column fits |
+  | Groups, in Markers and Compare conditions | The labels, in Compare conditions. Otherwise the clusters, if there is one resolution | There are several resolutions, because the user chooses among them. P1D-10 offers the row that was chosen |
+  | Condition, reference, and the batch column of Variable genes | Never. They are decisions about the design | |
+
+- In Compare conditions, samples are the replicates. There a sample column is suggested only if it is not `library_id`, which can name a section and not a biological sample, and the reason asks the user to check it.
+- Defaults of the parameters stay as they are, so that scripts and old analyses give the same results. A suggestion fills only the form of a step that was not run.
+- A parameter that a step cannot run without is marked so in its schema, and the step refuses by the same mark. If one is missing, the button is disabled and says "Choose the groups first". Today `markers` can be started without groups, and then fails.
+- An empty choice says what it means: "Main matrix" and not "(none)" for the counts, "All cells as one sample" for the sample column.
+- **Bring up to date** is beside "Run Principal components first", when every step that is needed was run before. It lists those steps, and runs them in order and then the open row, through the queue of P1D-02.
+  - Each earlier step runs with the settings and seed of its record. If a form has changes that were not run, the list names it and says that they are not used.
+  - It stops at the first failure. If a step was never run, it is not offered, because its settings were never looked at.
+  - Flags do not stop it. They are counted in the list as after any run.
+
+**Tests.** Backend: each suggestion, and each case without one; a record made from a suggestion and one made by hand are the same. Every step that refuses a missing value has it marked. Playwright: quality control on the small fixture uses its samples without a choice being made; Markers cannot be started without groups; after a change to quality control, one press brings Graph and clusters up to date, with the parameters it had. S10 passes.
+
+**Done when.** On the small fixture, no enabled button leads to a failure for want of a choice.
+
+### P1D-21 Short forms and plain names
+
+Branch `p1d/21-short-forms`. Depends on P1D-03. Covers WB-F30, WB-F31.
+
+**Goal.** A form shows what matters now, in words that a biologist knows.
+
+**Build.**
+
+- A parameter can say in its schema when it applies, such as `bounds` only for fixed limits. The form leaves out the others. The rule is in Python, beside the parameter; `ParamForm` only follows it. P1D-06 and P1D-08 use it for their own fields.
+- A parameter can name a group. Those that are rarely changed are in folds, closed at first. The heading of a closed fold gives its values: "Gene patterns: ^MT-, ribosomal off". A value that is not the default is marked there.
+- Help is one line under the field. The rest opens from a button beside its title, by keyboard too. No text is lost.
+- Choices, columns and embeddings have a title from the backend: "Leiden, resolution 0.25" for `leiden_r0.25`, "Low counts" for `qc_fail_low_counts`, "Adaptive" for `mad`. The code name is beside it in smaller text, because the script and exported files use it.
+- **Colour by** lists first the clusters and labels, then the file's own columns, then quality measures. If Carbon's list cannot have headings that a screen reader reads, the group is part of the smaller text.
+- Columns of the file keep the names the user gave them.
+- Names in records, scripts, exports and routes do not change.
+
+**Tests.** Vitest: a field appears and goes with the value it depends on; a hidden one keeps its value. Backend: every parameter, choice and output of every step has a title, and every rule names a parameter that exists. For every step, a value that has an effect is shown, or is in the heading of its fold. Playwright: help by keyboard. Axe finds no fault.
+
+**Done when.** At 1280 by 800, the form of each step except Regions and Sample metadata is at most two screens tall when it is opened, with a table of the heights before and after in the pull request.
+
+### P1D-22 Room for the results
+
+Branch `p1d/22-room`. Depends on P1D-19. Covers WB-F32, WB-N2, WB-N3.
+
+**Goal.** The results of a step are the largest thing on the screen, and nothing is said twice.
+
+**Build.**
+
+- Opening a row shows **Plots**, at full width. For Graph and clusters, UMAP, and Markers and labels it shows **Both**, because their result is on the map. This replaces the rule of P1D-02, which gives **Both** for every row. Once the user has pressed Plots, Both or Map, that stays for every row until the analysis is closed.
+- Tables of results fit at 1280 by 800 with the panels at their first widths. "Scroll the table sideways" goes.
+- Said once: the title of the row, in the dock; the time it finished; and that it is out of date, though two steps are behind the row. If the two differ, each is named in the one notice.
+- "Uses: …" is shown only if one of those steps is missing or out of date.
+- In the list, a finished row has no label. Its state is there for screen readers. Not run, out of date, running and failed keep theirs.
+- The note that distances in a UMAP mean nothing is text under the layout. It is always raised, so it is not counted among what there is to look at. Records keep it.
+- In the **Project** tab, storage, embeddings and columns are in one closed fold, **About this file**.
+- F6 and Shift+F6 go to the next and the last part of the window: list, plots, map, dock and code. They are in `state/commands.ts`.
+
+**Tests.** Playwright: what each row opens with, and that a choice made by hand stays; no table of the small fixture scrolls sideways at 1280 by 800; from a row to its button by keyboard in at most four presses. The end-to-end tests pass, changed only in how they find a control.
+
+**Done when.** The tests pass, with screenshots of every step at 1280 by 800 in light and dark, before and after.
+
 ## Acceptance
 
 - Two or three bench biologists take a dataset from opening to labelled clusters in the mock-up, starting at frame 1, **before P1D-06 is built**, and in the app after P1D-12. What stopped them is written up in `docs/validation/`.
@@ -667,9 +777,13 @@ Branch `p1d/18-start-screen`. Depends on P1D-02 and P3-04. Covers WB-F24.
 The recommended answer is first. The step named waits for it, unless it says otherwise.
 
 - [ ] **Transcripts in scope?** (a) Yes. `docs/requirements.md` and `docs/phase-1-brief.md` leave out transcripts and cell outlines, and change with this spec. (b) No, and P1D-14 to P1D-17 are dropped. Blocks P1D-14.
-- [ ] **Release.** (a) 1.0.0 waits for P1D-01 to P1D-13 and P1D-18, because its users are the bench scientists this layout is for. Transcripts follow in 1.1.0. (b) 1.0.0 ships with the present layout, and all of Phase 1D follows. Changes what P3-07 waits for.
+- [ ] **Release.** (a) 1.0.0 waits for P1D-01 to P1D-13 and P1D-18 to P1D-22, because its users are the bench scientists this layout is for. Transcripts follow in 1.1.0. (b) 1.0.0 ships with the present layout, and all of Phase 1D follows. Changes what P3-07 waits for.
 - [ ] **SNN graph as the default?** (a) For new analyses. Their clusters then differ from scanpy's defaults, and the guide says so. (b) Offered, with the weighted graph as the default. Needed by P1D-09.
 - [x] **Panel divider.** (a) Allow one more control that is not Carbon's, because it exports none. (b) Panels that only open and close. *Decided on 2026-12-29: (a).*
 - [ ] **Limits of the new checks.** (a) Those in P1D-03, marked provisional, and revisited on real data. (b) Others. Needed by P1D-05, P1D-07 and P1D-09.
 - [ ] **Spike-ins after quality control.** (a) Leave them in, as today, with a check that says so. (b) Leave them out of size factors, variable genes and markers, because they are not the cell's own RNA. This changes results, so it needs its own step. Does not block.
 - [ ] **Target for transcripts.** (a) 30 frames per second, as in S2, on a section of a size you name. (b) A target set after the first measurements. Needed by P1D-14.
+- [x] **May a run change the map?** (a) Yes, to the result of the step the user started, unless they changed the view meanwhile. (b) No; a button beside the result shows it. *Decided on 2026-12-29: (a).*
+- [x] **What may a reload keep?** The token is only in memory today, so a reload loses access. (a) Keep it in the tab's `sessionStorage` when the page is on this computer and not under a path prefix, and only give the message elsewhere. It goes when the tab is closed, but scripts of the same origin can read it, and behind a shared proxy that can be another user's app. (b) Keep it in memory, and only give the message. *Decided on 2026-12-29: (a).*
+- [x] **Do steps open in Plots?** (a) Yes, except those whose result is on the map. (b) In **Both**, as P1D-02 built it. *Decided on 2026-12-29: (a).*
+- [x] **When do summaries of a selection show?** (a) From **Summarise** in the bar of a selection, whichever tab is open, and back to the step from there. (b) While the Cell sets tab is open, as today. *Decided on 2026-12-29: (a).*

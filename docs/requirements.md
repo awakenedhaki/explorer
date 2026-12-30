@@ -15,7 +15,7 @@ The project delivers one Python backend and one web interface for fast explorati
 
 Each phase wraps the same interface and server; the server reads the data on disk and never writes to it.
 
-The work is built by Claude Code in 67 steps, one branch each, merged to `main` in order. The branch plan is at the end.
+The work is built by Claude Code in 71 steps, one branch each, merged to `main` in order. The branch plan is at the end.
 
 Several decisions were not settled in our discussion. The table lists what this document assumes; each is repeated under Open questions.
 
@@ -333,6 +333,14 @@ Draft (2026-12-28), for the owner's review. Phase 1D puts the interface into one
 | WB-F22 | The view says how many transcripts are drawn of how many; density counts them all | Must |
 | WB-F23 | Numbers for each gene, the densest squares, and transcripts in selected cells | Should |
 | WB-F24 | A start screen to open data by dropping, choosing or from a recent list | Must |
+| WB-F25 | The map shows the result of the step that the user just ran, unless they chose another view meanwhile | Must |
+| WB-F26 | The map always says what its colours mean | Must |
+| WB-F27 | After a reload the page works, or says how to open it again; it never says that data is absent when it was not loaded | Must |
+| WB-F28 | A setting with one likely value is filled in, visibly; a missing one is named before a step is run | Must |
+| WB-F29 | Earlier steps that are out of date can be run again together, with the settings they had | Should |
+| WB-F30 | A form shows the settings that apply; those folded away show their values | Must |
+| WB-F31 | Settings, choices and outputs have plain names, with the code name beside them | Must |
+| WB-F32 | The results of a step have the most room, and are not cut off | Must |
 
 ### Non-functional requirements
 
@@ -473,7 +481,7 @@ Each step in the branch plan is one branch and one pull request, merged to `main
 
 ## Branch plan
 
-The build is 67 steps: 15 in Phase 1A, 15 in Phase 1B, 8 in Phase 1C (draft), 18 in Phase 1D (draft), 4 in Phase 2 and 7 in Phase 3. Steps run in the order listed unless noted, and each ends with a merge to `main`. Steps marked high-risk get the second-opinion review described above.
+The build is 71 steps: 15 in Phase 1A, 15 in Phase 1B, 8 in Phase 1C (draft), 22 in Phase 1D (draft), 4 in Phase 2 and 7 in Phase 3. Steps run in the order listed unless noted, and each ends with a merge to `main`. Steps marked high-risk get the second-opinion review described above.
 
 ### Phase 1A: explorer package
 
@@ -556,8 +564,12 @@ These steps can run in parallel with P3-04 to P3-06, and are merged before P3-07
 | P1D-16 | `p1d/16-transcript-density` | Density grid (WB-F20, F22) | Counts equal the backend's at every square size |
 | P1D-17 | `p1d/17-transcript-plots` | Numbers, densest squares and selection (WB-F23) | Every number equals pandas on the fixture |
 | P1D-18 | `p1d/18-start-screen` | Start screen and native menu (WB-F24) | A dataset is opened without a terminal |
+| P1D-19 | `p1d/19-results-in-view` | A map that follows the analysis, its legend, and reloads (WB-F25 to F27) | Tests pass, with screenshots of a UMAP and a gene |
+| P1D-20 | `p1d/20-step-needs` | Suggested settings, missing ones named, and steps brought up to date together (WB-F28, F29, N1) | No enabled button fails for want of a choice |
+| P1D-21 | `p1d/21-short-forms` | Forms with only what applies, and plain names (WB-F30, F31) | Forms are at most two screens tall |
+| P1D-22 | `p1d/22-room` | Room for results, and nothing said twice (WB-F32, N2, N3) | Tests pass, with screenshots of every step |
 
-P1D-01 starts after P1C-07, and P1D-18 after P3-04. P1D-05, P1D-07 and P1D-09 depend on nothing. P1D-14 to P1D-17 wait for the decision on scope. Whether P3-07 waits for Phase 1D is open.
+P1D-01 starts after P1C-07, and P1D-18 after P3-04. P1D-05, P1D-07 and P1D-09 depend on nothing. P1D-19 to P1D-22 come before P1D-06 and P1D-08. P1D-14 to P1D-17 wait for the decision on scope. Whether P3-07 waits for Phase 1D is open.
 
 ### Phase 2: container image
 
