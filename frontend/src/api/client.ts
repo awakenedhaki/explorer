@@ -10,7 +10,7 @@ import createClient, { type Middleware } from 'openapi-fetch';
 
 import { decodeArray, type DecodedArray } from './binary';
 import type { components, paths } from './schema';
-import { getToken } from './token';
+import { forgetToken, getToken } from './token';
 
 export type DatasetInfo = components['schemas']['DatasetInfo'];
 
@@ -31,16 +31,24 @@ const auth: Middleware = {
   },
 };
 
-/** Told after every request whether it was answered, whatever the answer. */
-let heard: (answered: boolean) => void = () => {};
+/** What the user is told once the backend refuses this page. */
+export const ACCESS_LOST = 'Open Tessellum again from where you started it';
 
-export function onContact(listener: (answered: boolean) => void): void {
+/** Told after every request whether it was answered, and whether it was refused. */
+let heard: (answered: boolean, refused?: boolean) => void = () => {};
+
+export function onContact(listener: (answered: boolean, refused?: boolean) => void): void {
   heard = listener;
 }
 
 const contact: Middleware = {
-  onResponse() {
-    heard(true);
+  onResponse({ response }) {
+    const refused = response.status === 401;
+    heard(true, refused);
+    if (!refused) return undefined;
+    forgetToken();
+    // Wherever this error is shown, it says what the user can do.
+    return Response.json({ detail: ACCESS_LOST }, { status: 401 });
   },
   onError({ error }) {
     if (!(error instanceof DOMException && error.name === 'AbortError')) heard(false);

@@ -1,5 +1,6 @@
 import { InlineNotification, Modal } from '@carbon/react';
 
+import { useEngine } from '../state/engine';
 import { useSession } from '../state/session';
 
 const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
@@ -7,7 +8,9 @@ const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeS
 /** Why the last save, restore or export failed. */
 export function SessionError() {
   const error = useSession((s) => s.error);
-  if (error === null) return null;
+  const refused = useEngine((s) => s.refused);
+  // A refused page says so once, in the same place.
+  if (error === null || refused) return null;
   return (
     <InlineNotification
       className="session-error"

@@ -1,6 +1,7 @@
-import { Theme } from '@carbon/react';
+import { InlineNotification, Theme } from '@carbon/react';
 import { useEffect, useSyncExternalStore } from 'react';
 
+import { ACCESS_LOST } from './api/client';
 import { CodeDock } from './components/CodeDock';
 import { DatasetPicker } from './components/DatasetPicker';
 import { Dock } from './components/Dock';
@@ -12,6 +13,7 @@ import { Toolbar } from './components/Toolbar';
 import { defaultColumn, defaultEmbedding } from './lib/outputs';
 import { useShortcuts } from './state/commands';
 import { useDataset } from './state/dataset';
+import { useEngine } from './state/engine';
 import { useLayout } from './state/layout';
 import { useSession } from './state/session';
 import { useSpatial } from './state/spatial';
@@ -39,6 +41,9 @@ export function App() {
   const dark = theme === 'system' ? prefersDark : theme === 'dark';
   const { status, info, load } = useDataset();
   useShortcuts();
+  const refused = useEngine((s) => s.refused);
+  // Refused before anything was loaded: there is nothing to show behind the message.
+  const shut = refused && info === null;
   const checksum = info?.checksum;
   useEffect(() => {
     void load();
@@ -67,7 +72,17 @@ export function App() {
       <SessionError />
       <SessionPrompt />
       <ShortcutsDialog />
-      {status === 'choosing' ? (
+      {refused && (
+        <InlineNotification
+          className={shut ? 'access-lost' : 'session-error'}
+          kind="error"
+          lowContrast
+          hideCloseButton
+          title={ACCESS_LOST}
+          subtitle="This page no longer has access to your data."
+        />
+      )}
+      {shut ? null : status === 'choosing' ? (
         <DatasetPicker />
       ) : (
         <div className="workbench">

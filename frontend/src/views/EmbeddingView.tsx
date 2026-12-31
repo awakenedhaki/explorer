@@ -9,6 +9,7 @@ import { LodBadge } from '../components/LodBadge';
 import { MaximiseButton, type Maximising } from '../components/MaximiseButton';
 import { SelectionOverlay } from '../components/SelectionOverlay';
 import { Tooltip } from '../components/Tooltip';
+import { ViewWaiting } from '../components/ViewWaiting';
 import { useDataset } from '../state/dataset';
 import { useOutputLabels } from '../state/outputLabels';
 import { useView, type Camera } from '../state/view';
@@ -20,6 +21,7 @@ import { useLevelOfDetail } from './useLevelOfDetail';
 export function EmbeddingView(maximising: Maximising) {
   const labels = useOutputLabels();
   const info = useDataset((s) => s.info);
+  const failed = useDataset((s) => s.status === 'error');
   const { embedding, coords, positions, order, colours, embedded, pointSize, camera, setCamera } =
     useView();
   const { fit, setEmbedding, setHover, markFrame } = useView();
@@ -51,7 +53,7 @@ export function EmbeddingView(maximising: Maximising) {
     <section className="view-pane" data-pane="embedding" aria-label="Embedding view">
       <div className="view-pane-header">
         <h2>Embedding</h2>
-        {info?.embeddings.length !== 0 && (
+        {info !== null && info.embeddings.length > 0 && (
           <>
             <Dropdown
               id="embedding-picker"
@@ -72,7 +74,9 @@ export function EmbeddingView(maximising: Maximising) {
         )}
         <MaximiseButton view="embedding" {...maximising} />
       </div>
-      {info?.embeddings.length === 0 ? (
+      {info === null ? (
+        <ViewWaiting failed={failed} />
+      ) : info.embeddings.length === 0 ? (
         <div className="view-placeholder">This dataset has no embeddings.</div>
       ) : (
         <div className="view-canvas" ref={ref} data-testid="embedding-canvas">

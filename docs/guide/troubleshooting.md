@@ -7,10 +7,15 @@ come up most.
 
 Copy the address from the terminal, including everything after `?token=`.
 
-## The page says "missing or wrong token"
+## The page says "Open Tessellum again from where you started it"
 
-Each launch has its own token, so a bookmark or a tab from an earlier launch
+Each launch gives new access, so a bookmark or a tab from an earlier launch
 stops working. Use the address from the current launch.
+
+A reload keeps working when the page's address is on your own computer
+(`localhost` or `127.0.0.1`). Behind a server's proxy, or at another computer's
+address, a reload loses access: open the printed address, or the link that
+brought you there, again.
 
 ## Colouring by a gene is slow
 

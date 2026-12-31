@@ -16,7 +16,7 @@ tutorials also limit scaled values to 10; this step does not.
   one of the first 5 follows any of these closely (above 0.5): it may reflect
   sequencing depth or damaged cells as well as biology.
 
-The first two components appear in the embedding view as `X_pca`. Cells that
+The first two components appear in the embedding view as **PCA (this analysis)**. Cells that
 failed quality control have no position there, so they are not drawn; the spatial
 view still shows them.
 
