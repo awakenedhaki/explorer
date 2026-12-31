@@ -75,7 +75,6 @@ function ExpressionTab() {
       <GeneComboBox
         id="summary-genes"
         titleText={`Genes (${genes.length} of at most ${MAX_GENES})`}
-        keepChoice={false}
         onChoose={(gene) => {
           if (!genes.includes(gene.name) && genes.length < MAX_GENES) {
             void setGenes([...genes, gene.name]);
