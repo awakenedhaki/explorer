@@ -48,8 +48,13 @@ function message(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+/** Latest-wins guards: another run may have a column of the same name. */
+let compositionSeq = 0;
+let expressionSeq = 0;
+
 export const useSummaries = create<SummaryState>((set, get) => {
   async function loadComposition() {
+    const seq = ++compositionSeq;
     const column = get().compositionColumn;
     const cells = useSelection.getState().cells;
     if (column === null || cells === null) {
@@ -60,11 +65,12 @@ export const useSummaries = create<SummaryState>((set, get) => {
       params: { query: runQuery(useDataset.getState().run) },
       body: { column, cells: [...cells] },
     });
-    if (get().compositionColumn !== column) return;
+    if (seq !== compositionSeq) return;
     set(data ? { composition: data } : { error: message(error) });
   }
 
   async function loadExpression() {
+    const seq = ++expressionSeq;
     const { genes, groupColumn, onlySelected } = get();
     if (genes.length === 0 || groupColumn === null) {
       set({ expression: null });
@@ -82,7 +88,7 @@ export const useSummaries = create<SummaryState>((set, get) => {
         bins: BINS,
       },
     });
-    if (get().genes !== genes || get().groupColumn !== groupColumn) return;
+    if (seq !== expressionSeq) return;
     set(data ? { expression: data } : { error: message(error) });
   }
 

@@ -73,6 +73,8 @@ All notable changes to this project are recorded here. The format follows
 
 ### Fixed
 
+- Switching from one analysis to another loads its embedding, clusters and summaries, even
+  where both analyses use the same names. The ones of the analysis before stayed on screen.
 - While a dataset is loading, or if it could not be loaded, no view says that it has no
   coordinates.
 - When an embedding cannot be loaded, its picker, sessions and exported figures keep the name of
