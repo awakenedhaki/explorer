@@ -86,7 +86,7 @@ interface GroupProps {
 function Tested({ data, group }: GroupProps) {
   const { facts } = data;
   const run = useWorkflow((s) => s.run?.name);
-  const setGene = useView((s) => s.setGene);
+  const pickGene = useView((s) => s.pickGene);
   const [rows, setRows] = useState<DeRow[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
@@ -119,7 +119,7 @@ function Tested({ data, group }: GroupProps) {
       <DeTable
         rows={rows}
         caption={`The ${rows.length} lowest p-values. Choose a gene to colour the cells.`}
-        onChoose={(gene) => void setGene(gene)}
+        onChoose={(gene) => void pickGene(gene)}
       />
       <div className="report-actions">
         <Button size="sm" kind="tertiary" onClick={download}>

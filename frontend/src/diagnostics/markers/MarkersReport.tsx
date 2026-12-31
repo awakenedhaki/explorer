@@ -120,7 +120,7 @@ function MarkerTable({ rows, effect, heading, caption, onChoose }: TableProps) {
 function MarkerPicker({ data }: { data: MarkersData }) {
   const { groups, cells, column } = data.facts;
   const run = useWorkflow((s) => s.run?.name);
-  const setGene = useView((s) => s.setGene);
+  const pickGene = useView((s) => s.pickGene);
   const labels = useOutputLabels();
   const [group, setGroup] = useState(groups[0] ?? '');
   const [effect, setEffect] = useState<MarkerEffect>('auc');
@@ -195,7 +195,7 @@ function MarkerPicker({ data }: { data: MarkersData }) {
         effect={effect}
         heading={summary === 'rank' ? 'Rank' : HEADINGS[effect]}
         caption={`Top ${rows.length} genes. Choose one to colour the cells.`}
-        onChoose={(gene) => void setGene(gene)}
+        onChoose={(gene) => void pickGene(gene)}
       />
       <p className="summary-hint">{EXPLAINED}</p>
       <div className="report-actions">

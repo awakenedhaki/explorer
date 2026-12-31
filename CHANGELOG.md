@@ -8,6 +8,9 @@ All notable changes to this project are recorded here. The format follows
 
 ### Added
 
+- The map shows what a step that you started has made: the layout of a UMAP, the clusters at
+  the resolution that their report has open, or the cell labels. A choice of embedding or of
+  colours made while it runs stays.
 - The window has a new layout: menus, a toolbar, a left panel for the project, the workflow and
   cell sets, the views or plots in the centre, view settings on the right, and a status bar.
   Panels resize by dragging or by keyboard, and the layout is saved with the session. Themes

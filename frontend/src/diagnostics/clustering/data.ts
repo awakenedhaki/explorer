@@ -31,6 +31,16 @@ export interface ClusteringData {
   };
 }
 
+/** The resolution a report has open: the one chosen in it, or else 1, or else the first. */
+export function openResolution(
+  results: readonly Clustering[],
+  chosen: string | undefined,
+): Clustering | undefined {
+  return (
+    results.find((r) => r.name === chosen) ?? results.find((r) => r.resolution === 1) ?? results[0]
+  );
+}
+
 /** The outline of a violin in a box `width` wide and `height` high; purity 1 is at the top. */
 export function violinPath(histogram: readonly number[], width: number, height: number): string {
   const most = Math.max(...histogram);

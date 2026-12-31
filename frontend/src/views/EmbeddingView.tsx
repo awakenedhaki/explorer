@@ -24,7 +24,7 @@ export function EmbeddingView(maximising: Maximising) {
   const failed = useDataset((s) => s.status === 'error');
   const { embedding, coords, positions, order, colours, embedded, pointSize, camera, setCamera } =
     useView();
-  const { fit, setEmbedding, setHover, markFrame } = useView();
+  const { fit, pickEmbedding, setHover, markFrame } = useView();
   const { ref, size, reset } = useFittedCamera(coords, fit, setCamera);
   const deck = useRef<DeckGLRef>(null);
 
@@ -64,7 +64,7 @@ export function EmbeddingView(maximising: Maximising) {
               items={info?.embeddings ?? []}
               itemToString={labels.embedding}
               selectedItem={embedding}
-              onChange={({ selectedItem }) => selectedItem && void setEmbedding(selectedItem)}
+              onChange={({ selectedItem }) => selectedItem && void pickEmbedding(selectedItem)}
             />
             <IconButton kind="ghost" size="sm" label="Reset view" align="left" onClick={reset}>
               <Reset />

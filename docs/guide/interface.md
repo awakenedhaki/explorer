@@ -38,6 +38,11 @@ when the file says how large a unit is, and in the file's own units otherwise.
 
 Both views share the same colours, filters and selection.
 
+When a step that you started is done, the map shows what it made: the layout of a
+UMAP, the clusters at the resolution that their report has open under **Look closer
+at**, or the cell labels. If you choose another embedding or other colours while it
+runs, your choice stays.
+
 ## Colouring
 
 In the toolbar, **Colour by** uses any column of the file, and **Gene** finds

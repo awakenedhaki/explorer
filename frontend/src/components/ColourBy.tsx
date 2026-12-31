@@ -10,7 +10,7 @@ const NONE = '(none)';
 export function ColourBy() {
   const info = useDataset((s) => s.info);
   const labels = useOutputLabels();
-  const { colourBy, colourKind, setColourBy } = useView();
+  const { colourBy, colourKind, pickColumn } = useView();
   const columns = (info?.columns ?? []).filter((c) => c.kind !== 'unsupported').map((c) => c.name);
   return (
     <Dropdown
@@ -22,7 +22,7 @@ export function ColourBy() {
       itemToString={labels.column}
       selectedItem={colourKind === 'gene' ? null : (colourBy ?? NONE)}
       onChange={({ selectedItem }) =>
-        void setColourBy(selectedItem === NONE || !selectedItem ? null : selectedItem)
+        void pickColumn(selectedItem === NONE || !selectedItem ? null : selectedItem)
       }
     />
   );

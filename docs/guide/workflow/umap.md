@@ -4,9 +4,9 @@ UMAP places cells in two dimensions so that linked cells are close. There are tw
 UMAP steps, **A** and **B**, so that you can try two settings on the same graph.
 A runs with the settings as they are, and B once you change one of its own. With both
 done, press **Compare A and B** to see them side by side in the same
-colours. The embedding view lists the results as **UMAP A (this analysis)** and
-**UMAP B (this analysis)**. In the file of the analysis they are `X_umap_a` and
-`X_umap_b`.
+colours. The embedding view shows a layout when its run is done, and lists both as
+**UMAP A (this analysis)** and **UMAP B (this analysis)**. In the file of the analysis
+they are `X_umap_a` and `X_umap_b`.
 
 - **Minimum distance**: lower values draw tighter groups.
 - **Spread**: how far apart cells are drawn overall.

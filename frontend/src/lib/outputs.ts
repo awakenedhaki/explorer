@@ -60,6 +60,26 @@ export function columnStep(info: DatasetInfo | null, name: string | null): strin
   return info?.columns.find((c) => c.name === name)?.step ?? null;
 }
 
+/**
+ * The column a step wrote, by the step the backend reports. With `name`, the one
+ * of that name, which is shown with the step when the source has the same.
+ */
+export function stepColumn(
+  info: Pick<DatasetInfo, 'columns'>,
+  step: string,
+  name?: string,
+): string | undefined {
+  return info.columns.find(
+    (c) =>
+      c.step === step && (name === undefined || c.name === name || c.name === `${name} (${step})`),
+  )?.name;
+}
+
+/** The embedding a step wrote, by the step the backend reports. */
+export function stepEmbedding(info: DatasetInfo, step: string): string | undefined {
+  return Object.entries(info.embedding_steps).find(([, by]) => by === step)?.[0];
+}
+
 /** An output's name for a picker, saying so when it is out of date. */
 export function outputLabel(name: string, step: string | null, run: RunState | null): string {
   return isStale(step, run) ? `${name} (out of date)` : name;
