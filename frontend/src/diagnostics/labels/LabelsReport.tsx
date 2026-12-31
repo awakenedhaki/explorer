@@ -33,7 +33,7 @@ export const LabelsReport = memo(function LabelsReport({ data }: { data: LabelsD
   const { facts, history } = data;
   const report = useReport();
   const [open, setOpen] = useState(false);
-  const setColourBy = useView((s) => s.setColourBy);
+  const pickColumn = useView((s) => s.pickColumn);
   // Its name may show the step, when the source has a column of the same name.
   const column = useDataset((s) => s.info?.columns.find((c) => c.step === 'labels_manual')?.name);
   return (
@@ -67,7 +67,7 @@ export const LabelsReport = memo(function LabelsReport({ data }: { data: LabelsD
             size="sm"
             kind="tertiary"
             disabled={!column}
-            onClick={() => column && void setColourBy(column)}
+            onClick={() => column && void pickColumn(column)}
           >
             Colour cells
           </Button>

@@ -2,7 +2,9 @@
 
 This step groups cells that are closely linked in the neighbour graph. It does so
 at several resolutions at once; each gives a cell column, such as `leiden_r1`,
-that you can colour by. Higher resolutions give more, smaller clusters.
+that you can colour by. Higher resolutions give more, smaller clusters. When the step
+is done, the map is coloured by the resolution open under **Look closer at**, which is 1
+at first if you ran it. That shows one resolution; it does not choose it.
 
 **Leiden** gives the same clusters as scanpy's igraph version. **Louvain** is the
 older method, and slower.

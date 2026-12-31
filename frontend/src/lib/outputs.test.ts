@@ -8,6 +8,8 @@ import {
   defaultEmbedding,
   embeddingLabels,
   outputLabel,
+  stepColumn,
+  stepEmbedding,
 } from './outputs';
 
 const column = (name: string, kind: 'categorical' | 'continuous', step: string | null = null) => ({
@@ -105,5 +107,24 @@ describe('embeddings', () => {
     expect(embeddingLabels(info(['X_constructor']), null)).toEqual({
       X_constructor: 'constructor (from the file)',
     });
+  });
+});
+
+describe('what a step wrote', () => {
+  const found = {
+    columns: [
+      { name: 'leiden_r1', step: null },
+      { name: 'leiden_r1 (clustering)', step: 'clustering' },
+      { name: 'leiden_r2', step: 'clustering' },
+    ],
+    embedding_steps: { 'X_umap_a (umap_a)': 'umap_a' },
+  } as unknown as DatasetInfo;
+
+  it('is found by the step, not by its name', () => {
+    expect(stepColumn(found, 'clustering', 'leiden_r1')).toBe('leiden_r1 (clustering)');
+    expect(stepColumn(found, 'clustering', 'leiden_r2')).toBe('leiden_r2');
+    expect(stepColumn(found, 'labels_manual')).toBeUndefined();
+    expect(stepEmbedding(found, 'umap_a')).toBe('X_umap_a (umap_a)');
+    expect(stepEmbedding(found, 'umap_b')).toBeUndefined();
   });
 });

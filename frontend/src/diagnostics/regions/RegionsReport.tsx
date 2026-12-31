@@ -26,7 +26,7 @@ export const RegionsReport = memo(function RegionsReport({ data }: { data: Regio
   const { regions, samples, overlaps, overlap_count: overlapping, joins } = data;
   const report = useReport();
   const dark = useView((s) => s.dark);
-  const setColourBy = useView((s) => s.setColourBy);
+  const pickColumn = useView((s) => s.pickColumn);
   const showOutlines = useRegions((s) => s.showOutlines);
   // Its name may show the step, when the source has a column of the same name.
   const column = useDataset(
@@ -68,7 +68,7 @@ export const RegionsReport = memo(function RegionsReport({ data }: { data: Regio
             size="sm"
             kind="tertiary"
             disabled={!column}
-            onClick={() => column && void setColourBy(column)}
+            onClick={() => column && void pickColumn(column)}
           >
             Colour cells
           </Button>

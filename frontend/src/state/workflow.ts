@@ -25,7 +25,16 @@ import {
   type StepInfo,
   type TableInfo,
 } from '../api/client';
-import { changedSteps, columnStep, defaultColumn, defaultEmbedding } from '../lib/outputs';
+import { openResolution, type ClusteringData } from '../diagnostics/clustering/data';
+import { askDiagnostic } from '../diagnostics/useDiagnostic';
+import {
+  changedSteps,
+  columnStep,
+  defaultColumn,
+  defaultEmbedding,
+  stepColumn,
+  stepEmbedding,
+} from '../lib/outputs';
 import { formFields, initialValues } from '../lib/schema';
 import { sameValue } from '../lib/stepRows';
 import { useDataset } from './dataset';
@@ -59,6 +68,10 @@ interface WorkflowState {
   error: string | null;
   /** Reminders about reviews that the user has put away. */
   dismissed: string[];
+  /** The resolution chosen in the clustering report of each analysis. */
+  resolutions: Record<string, string>;
+  /** Open a resolution in an analysis's clustering report. */
+  lookAt: (run: string, resolution: string) => void;
   /** Read the steps and the dataset's runs. */
   load: () => Promise<void>;
   create: (name: string) => Promise<void>;
@@ -102,7 +115,9 @@ async function showOutputs(run: string | null, changed: readonly string[]): Prom
 
   const view = useView.getState();
   // A choice still loading was asked of the run before, so it is the one to load again.
-  const { name: embedding, camera } = view.loadingEmbedding ?? {
+  // Not one the app was loading by itself: that is dropped if no longer wanted.
+  const chosen = view.loadingEmbedding?.wanted ? null : view.loadingEmbedding;
+  const { name: embedding, camera } = chosen ?? {
     name: view.embedding,
     camera: view.camera,
   };
@@ -122,7 +137,8 @@ async function showOutputs(run: string | null, changed: readonly string[]): Prom
     return isNew(columnStep(before, name), columnStep(info, name)) ? name : undefined;
   };
   // The same for a colouring still loading.
-  const { name, gene } = view.loading ?? { name: view.colourBy, gene: view.colourKind === 'gene' };
+  const loading = view.loading?.wanted ? null : view.loading;
+  const { name, gene } = loading ?? { name: view.colourBy, gene: view.colourKind === 'gene' };
   if (!gene) {
     const column = reload(name, defaultColumn(info));
     if (column !== undefined) await view.setColourBy(column);
@@ -132,6 +148,39 @@ async function showOutputs(run: string | null, changed: readonly string[]): Prom
   if (composition !== undefined) await summaries.setCompositionColumn(composition);
   const groups = reload(summaries.groupColumn, null);
   if (groups !== undefined) await summaries.setGroupColumn(groups);
+}
+
+/**
+ * Show on the map what a step made: a UMAP's layout, or the colours of the
+ * clusters or labels. `wanted` is asked again once everything has been loaded.
+ * Throws if it cannot be shown; the view before then stays.
+ */
+async function showResult(run: RunState, step: string, wanted: () => boolean): Promise<void> {
+  const info = useDataset.getState().info;
+  if (info === null || !wanted()) return;
+  if (step.startsWith('umap_')) {
+    const name = stepEmbedding(info, step);
+    const { embedding, loadingEmbedding, setEmbedding } = useView.getState();
+    if (name === undefined || name === (loadingEmbedding?.name ?? embedding)) return;
+    await setEmbedding(name, null, wanted);
+  } else {
+    let column: string | undefined;
+    if (step === 'clustering') {
+      const finished = run.steps.find((s) => s.name === step)?.finished ?? '';
+      const { data } = await askDiagnostic(run.name, step, finished);
+      const { results } = data as unknown as ClusteringData;
+      const open = openResolution(results, useWorkflow.getState().resolutions[run.name]);
+      column = open && stepColumn(info, step, open.name);
+    } else if (step === 'labels_manual') {
+      column = stepColumn(info, step);
+    }
+    const { loading, colourBy, colourKind, setColourBy } = useView.getState();
+    const next = loading ?? { name: colourBy, gene: colourKind === 'gene' };
+    if (column === undefined || !wanted() || (column === next.name && !next.gene)) return;
+    await setColourBy(column, wanted);
+  }
+  const { error } = useView.getState();
+  if (error !== null) throw new Error(error);
 }
 
 const defaults = (step: StepInfo): StepForm => ({
@@ -162,6 +211,8 @@ export const useWorkflow = create<WorkflowState>((set, get) => {
   let starting = false;
   /** Counts started steps, for the same reason. */
   let submitted = 0;
+  /** The user's choices of view when the queue was started; a later one holds. */
+  let picks = 0;
 
   async function refresh(): Promise<void> {
     window.clearTimeout(timer);
@@ -187,12 +238,26 @@ export const useWorkflow = create<WorkflowState>((set, get) => {
     if (seq === opened) follow(get().run ?? now);
   }
 
+  /** Show a step's result, unless the user has chosen another view or run meanwhile. */
+  async function showOnMap(run: RunState, step: string): Promise<void> {
+    const [seq, since] = [opened, picks];
+    const wanted = () => seq === opened && useView.getState().picks === since;
+    try {
+      await showResult(run, step, wanted);
+    } catch (error) {
+      if (wanted()) set({ error: `The result could not be shown: ${message(error)}` });
+    }
+  }
+
   /** Start the next step in the queue once the one before it is done. */
   async function goOn(run: RunState): Promise<void> {
     const [current, ...rest] = get().queue;
     const job = run.steps.find((s) => s.name === current)?.job?.state;
     if (current === undefined || job === 'queued' || job === 'running') return;
     set({ queue: job === 'done' ? rest : [] });
+    // Not awaited: the next step does not wait for the map. Shown once the job is
+    // done; its outputs may have appeared a poll before.
+    if (job === 'done') void showOnMap(run, current);
     const [next] = get().queue;
     if (next === undefined) return;
     try {
@@ -270,8 +335,10 @@ export const useWorkflow = create<WorkflowState>((set, get) => {
     memory: 4,
     error: null,
     dismissed: [],
+    resolutions: {},
     attempt,
     refresh,
+    lookAt: (run, resolution) => set({ resolutions: { ...get().resolutions, [run]: resolution } }),
 
     load: async () => {
       const steps = await fetchSteps();
@@ -342,6 +409,7 @@ export const useWorkflow = create<WorkflowState>((set, get) => {
       const [first] = steps;
       if (run === null || first === undefined || queue.length > 0) return;
       set({ queue: steps });
+      picks = useView.getState().picks;
       try {
         await submit(run.name, first);
       } catch (error) {

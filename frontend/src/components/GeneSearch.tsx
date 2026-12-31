@@ -75,7 +75,7 @@ export function GeneComboBox({
 
 /** Colour cells by a gene. */
 export function GeneSearch() {
-  const { colourBy, colourKind, loading, setGene } = useView();
+  const { colourBy, colourKind, loading, pickGene } = useView();
   // The field keeps a gene while it loads, rather than going blank.
   const current = loading ?? { name: colourBy, gene: colourKind === 'gene' };
   return (
@@ -85,7 +85,7 @@ export function GeneSearch() {
       titleText="Gene"
       keepChoice
       isCurrent={(gene) => current.gene && gene.name === current.name}
-      onChoose={(gene) => void setGene(gene.name)}
+      onChoose={(gene) => void pickGene(gene.name)}
     />
   );
 }

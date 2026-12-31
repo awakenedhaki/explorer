@@ -1,11 +1,13 @@
 import { Button, Dropdown } from '@carbon/react';
 import { memo, useState } from 'react';
 
+import { stepColumn } from '../../lib/outputs';
 import { useReport } from '../../report/context';
 import { useDataset } from '../../state/dataset';
 import { useView } from '../../state/view';
+import { useWorkflow } from '../../state/workflow';
 import { ClusterDetails, ClusterPlots } from './ClusterDetails';
-import type { Clustering, ClusteringData } from './data';
+import { openResolution, type Clustering, type ClusteringData } from './data';
 
 const number = new Intl.NumberFormat();
 const three = new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 });
@@ -14,16 +16,15 @@ const three = new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 });
 export const ClusteringReport = memo(function ClusteringReport({ data }: { data: ClusteringData }) {
   const { results } = data;
   const report = useReport();
-  const [name, setName] = useState((results.find((r) => r.resolution === 1) ?? results[0])?.name);
+  const run = useWorkflow((s) => s.run?.name ?? '');
+  const picked = useWorkflow((s) => s.resolutions[run]);
+  const lookAt = useWorkflow((s) => s.lookAt);
   const [open, setOpen] = useState(false);
   const columns = useDataset((s) => s.info?.columns);
-  const setColourBy = useView((s) => s.setColourBy);
-  const chosen = results.find((r) => r.name === name);
+  const pickColumn = useView((s) => s.pickColumn);
+  const chosen = openResolution(results, picked);
   if (chosen === undefined) return null;
-  // The name shown differs from the one stored when the source has the same.
-  const column = columns?.find(
-    (c) => c.step === 'clustering' && (c.name === name || c.name === `${name} (clustering)`),
-  );
+  const column = columns && stepColumn({ columns }, 'clustering', chosen.name);
   return (
     <div className="step-report" data-testid="clustering-report">
       <table className="chart-table">
@@ -65,8 +66,8 @@ export const ClusteringReport = memo(function ClusteringReport({ data }: { data:
             titleText="Look closer at"
             label="Choose a clustering"
             items={results.map((r) => r.name)}
-            selectedItem={name ?? null}
-            onChange={({ selectedItem }) => selectedItem && setName(selectedItem)}
+            selectedItem={chosen.name}
+            onChange={({ selectedItem }) => selectedItem && lookAt(run, selectedItem)}
           />
           <Sizes sizes={chosen.sizes} />
           <Closest closest={chosen.closest} />
@@ -75,7 +76,7 @@ export const ClusteringReport = memo(function ClusteringReport({ data }: { data:
               size="sm"
               kind="tertiary"
               disabled={!column}
-              onClick={() => column && void setColourBy(column.name)}
+              onClick={() => column && void pickColumn(column)}
             >
               Colour cells
             </Button>

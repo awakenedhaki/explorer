@@ -5,7 +5,7 @@ import { fetchDiagnostic, type Diagnostic } from '../api/client';
 /** The last diagnostic asked for of each step; its plots and its checks are in two places. */
 const latest = new Map<string, { finished: string; found: Promise<Diagnostic> }>();
 
-function ask(run: string, step: string, finished: string): Promise<Diagnostic> {
+export function askDiagnostic(run: string, step: string, finished: string): Promise<Diagnostic> {
   const key = `${run}/${step}`;
   const known = latest.get(key);
   if (known?.finished === finished) return known.found;
@@ -26,7 +26,7 @@ export function useDiagnostic(run: string, step: string, finished: string) {
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     let current = true;
-    ask(run, step, finished).then(
+    askDiagnostic(run, step, finished).then(
       (found) => current && setDiagnostic(found),
       (problem: unknown) =>
         current && setError(problem instanceof Error ? problem.message : String(problem)),

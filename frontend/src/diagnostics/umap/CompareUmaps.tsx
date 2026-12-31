@@ -26,7 +26,7 @@ const NONE = '(none)';
 export function CompareUmaps({ run, onClose }: { run: RunState; onClose: () => void }) {
   const info = useDataset((s) => s.info);
   const labels = useOutputLabels();
-  const { colourBy, colourKind, categories, hidden, dark, setColourBy } = useView();
+  const { colourBy, colourKind, categories, hidden, dark, pickColumn } = useView();
   const columns = (info?.columns ?? []).filter((c) => c.kind !== 'unsupported').map((c) => c.name);
   return (
     <Modal
@@ -47,7 +47,7 @@ export function CompareUmaps({ run, onClose }: { run: RunState; onClose: () => v
         itemToString={labels.column}
         selectedItem={colourKind === 'gene' ? null : (colourBy ?? NONE)}
         onChange={({ selectedItem }) =>
-          void setColourBy(selectedItem === NONE || !selectedItem ? null : selectedItem)
+          void pickColumn(selectedItem === NONE || !selectedItem ? null : selectedItem)
         }
       />
       <div className="compare-panes">

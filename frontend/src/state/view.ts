@@ -31,12 +31,14 @@ interface Colouring {
   name: string | null;
   gene: boolean;
   layer: string | null;
+  /** Set for a choice the app makes itself: asked once loaded, and false drops it. */
+  wanted?: () => boolean;
 }
 
 interface ViewState {
   embedding: string | null;
   /** The embedding being loaded, and its camera; `embedding` is the one drawn until then. */
-  loadingEmbedding: { name: string; camera: Camera | null } | null;
+  loadingEmbedding: { name: string; camera: Camera | null; wanted?: () => boolean } | null;
   coords: Float32Array | null;
   /** A column name or a gene symbol, as `colourKind` says. */
   colourBy: string | null;
@@ -81,10 +83,20 @@ interface ViewState {
   /** Whether the camera should be fitted to `coords`, rather than kept. */
   fit: boolean;
   error: string | null;
+  /** How often the user has chosen what the map shows; the app's own changes do not count. */
+  picks: number;
+  /** As the three setters below, for a choice the user made. */
+  pickEmbedding: (name: string) => Promise<void>;
+  pickColumn: (name: string | null) => Promise<void>;
+  pickGene: (name: string) => Promise<void>;
   /** Show an embedding, fitted to the view unless a camera is given; null for none. */
-  setEmbedding: (name: string | null, camera?: Camera | null) => Promise<void>;
+  setEmbedding: (
+    name: string | null,
+    camera?: Camera | null,
+    wanted?: () => boolean,
+  ) => Promise<void>;
   /** Colour by a cell column, or by nothing when `name` is null. */
-  setColourBy: (name: string | null) => Promise<void>;
+  setColourBy: (name: string | null, wanted?: () => boolean) => Promise<void>;
   setGene: (name: string) => Promise<void>;
   setLayer: (layer: string | null) => Promise<void>;
   setColourMap: (map: ColourMap) => void;
@@ -221,7 +233,7 @@ export const useView = create<ViewState>((set, get) => {
 
   /** Load a choice and show it whole; if that fails, the one before stays. */
   async function colour(choice: Colouring): Promise<void> {
-    const { name, gene, layer } = choice;
+    const { name, gene, layer, wanted = () => true } = choice;
     const seq = ++colourSeq;
     set({ loading: choice, error: null });
     try {
@@ -232,9 +244,9 @@ export const useView = create<ViewState>((set, get) => {
       } else if (name !== null) {
         next = await column(name);
       }
-      if (seq === colourSeq) await recolour({ ...next, layer });
+      if (seq === colourSeq && wanted()) await recolour({ ...next, layer });
     } catch (error) {
-      if (seq === colourSeq) fail(error);
+      if (seq === colourSeq && wanted()) fail(error);
     } finally {
       if (seq === colourSeq) set({ loading: null });
     }
@@ -242,6 +254,8 @@ export const useView = create<ViewState>((set, get) => {
 
   /** The layer chosen last, whether or not it has loaded. */
   const chosenLayer = () => (get().loading ?? get()).layer;
+
+  const picked = () => set({ picks: get().picks + 1 });
 
   return {
     embedding: null,
@@ -275,13 +289,29 @@ export const useView = create<ViewState>((set, get) => {
     camera: null,
     fit: true,
     error: null,
+    picks: 0,
 
-    setEmbedding: async (name, camera = null) => {
+    pickEmbedding: (name) => {
+      picked();
+      return get().setEmbedding(name);
+    },
+    pickColumn: (name) => {
+      picked();
+      return get().setColourBy(name);
+    },
+    pickGene: (name) => {
+      picked();
+      return get().setGene(name);
+    },
+
+    setEmbedding: async (name, camera = null, wanted) => {
       const seq = ++embeddingSeq;
-      set({ loadingEmbedding: name === null ? null : { name, camera }, error: null });
+      const loading = name === null ? null : { name, camera, wanted };
+      set({ loadingEmbedding: loading, error: null });
       try {
         const coords = name === null ? null : await embeddingCoords(name);
         if (seq !== embeddingSeq) return;
+        if (wanted?.() === false) return set({ loadingEmbedding: null });
         const { order, visible } = get();
         const positions = coords && order ? reorder(coords, order) : coords;
         set({
@@ -299,16 +329,20 @@ export const useView = create<ViewState>((set, get) => {
       } catch (error) {
         if (seq !== embeddingSeq) return;
         set({ loadingEmbedding: null });
-        fail(error);
+        if (wanted?.() !== false) fail(error);
       }
     },
 
-    setColourBy: (name) => colour({ name, gene: false, layer: chosenLayer() }),
+    setColourBy: (name, wanted) => colour({ name, gene: false, layer: chosenLayer(), wanted }),
     setGene: (name) => colour({ name, gene: true, layer: chosenLayer() }),
 
     setLayer: async (layer) => {
       const { loading, colourBy, colourKind } = get();
-      if (loading !== null) await colour({ ...loading, layer });
+      // The layer of a gene is part of what the user has chosen to see.
+      if (colourKind === 'gene' || loading?.gene) picked();
+      // A gene that is drawn stays, over colours the app is loading by itself.
+      const pending = loading?.wanted && colourKind === 'gene' ? null : loading;
+      if (pending !== null) await colour({ ...pending, layer });
       else if (colourKind === 'gene') await colour({ name: colourBy, gene: true, layer });
       else set({ layer });
     },
