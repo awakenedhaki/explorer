@@ -68,6 +68,8 @@ All notable changes to this project are recorded here. The format follows
 
 ### Fixed
 
+- Switching from one analysis to another loads its embedding, clusters and summaries, even
+  where both analyses use the same names. The ones of the analysis before stayed on screen.
 - When an embedding cannot be loaded, its picker, sessions and exported figures keep the name of
   the one drawn. They named the new one over the positions of the one before, and could do so
   briefly while loading. A session whose embedding cannot be loaded says so when restored.

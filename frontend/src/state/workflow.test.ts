@@ -3,6 +3,8 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import * as client from '../api/client';
 import type { RunState, StepInfo } from '../api/client';
 import { useDataset } from './dataset';
+import { useSelection } from './selection';
+import { useSummaries } from './summaries';
 import { useView } from './view';
 import { settingsChanged, useWorkflow } from './workflow';
 
@@ -12,6 +14,8 @@ vi.mock('../api/client', async (original) => ({
   fetchRecord: vi.fn(),
   startStep: vi.fn(),
   cancelJob: vi.fn(),
+  fetchTables: vi.fn(() => Promise.resolve([])),
+  fetchRegionFiles: vi.fn(() => Promise.resolve([])),
 }));
 
 const parameters = { properties: { k: { type: 'integer', default: 10 } } };
@@ -42,6 +46,8 @@ const state = (): RunState =>
 
 const initial = useWorkflow.getState();
 const initialView = useView.getState();
+const initialSummaries = useSummaries.getState();
+const initialDataset = useDataset.getState();
 beforeEach(() => {
   vi.useFakeTimers();
   vi.stubGlobal('window', globalThis);
@@ -60,6 +66,8 @@ beforeEach(() => {
 afterEach(() => {
   useWorkflow.setState(initial, true);
   useView.setState(initialView, true);
+  useSummaries.setState(initialSummaries, true);
+  useDataset.setState(initialDataset, true);
   vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.clearAllMocks();
@@ -160,4 +168,90 @@ test('an embedding still loading that the run does not have gives way to the def
 
 test('an embedding still loading that the run did not make is left to load', async () => {
   expect(await openWhileLoading('X_umap', ['X_pca'])).toEqual([]);
+});
+
+/**
+ * Switch from run `one` to `to` while every view shows `embedding` and `column`;
+ * what is loaded again. Both runs have the same steps, which wrote X_umap and cluster.
+ */
+async function switchRun(embedding: string, column: string, to: string | null = 'two') {
+  const info = {
+    embeddings: ['X_umap', 'X_source'],
+    embedding_steps: { X_umap: 'a' },
+    columns: [
+      { name: 'cluster', kind: 'categorical', step: 'b' },
+      { name: 'sample', kind: 'categorical', step: null },
+    ],
+  } as unknown as client.DatasetInfo;
+  useDataset.setState({
+    info,
+    run: 'one',
+    showRun: (run) => {
+      useDataset.setState({ info: { ...info }, run });
+      return Promise.resolve();
+    },
+  });
+  const load = () => vi.fn(() => Promise.resolve());
+  const [setEmbedding, setColourBy] = [load(), load()];
+  const [setCompositionColumn, setGroupColumn] = [load(), load()];
+  const camera = { target: [5, 5, 0] as [number, number, number], zoom: 9 };
+  useView.setState({ embedding, camera, colourBy: column, colourKind: 'categorical' });
+  useView.setState({ setEmbedding, setColourBy });
+  useSummaries.setState({ compositionColumn: column, groupColumn: column });
+  useSummaries.setState({ setCompositionColumn, setGroupColumn });
+  useWorkflow.setState({ steps: [], run: { ...state(), name: 'one' } });
+  vi.mocked(client.fetchRun).mockResolvedValue({ ...state(), name: to ?? '' });
+  await useWorkflow.getState().open(to);
+  return {
+    embedding: setEmbedding.mock.calls,
+    colouring: setColourBy.mock.calls,
+    composition: setCompositionColumn.mock.calls,
+    groups: setGroupColumn.mock.calls,
+  };
+}
+
+test('outputs that two runs share by name are loaded again, and the embedding fitted', async () => {
+  expect(await switchRun('X_umap', 'cluster')).toEqual({
+    embedding: [['X_umap', null]],
+    colouring: [['cluster']],
+    composition: [['cluster']],
+    groups: [['cluster']],
+  });
+});
+
+test('what comes from the source is not loaded again when the run changes', async () => {
+  expect(await switchRun('X_source', 'sample')).toEqual({
+    embedding: [],
+    colouring: [],
+    composition: [],
+    groups: [],
+  });
+});
+
+test('a gene stays when the run changes: expression is read from the source', async () => {
+  useView.setState({ loading: { name: 'CD3E', gene: true, layer: 'counts' } });
+  expect((await switchRun('X_umap', 'cluster')).colouring).toEqual([]);
+});
+
+test('a summary asked of the run before does not replace that of the open run', async () => {
+  const answers: ((composition: unknown) => void)[] = [];
+  const post = vi
+    .spyOn(client.api, 'POST')
+    .mockImplementation(
+      () => new Promise((resolve) => answers.push((data) => resolve({ data } as never))) as never,
+    );
+  useSelection.setState({ cells: new Uint32Array([0]) });
+  const { setCompositionColumn, setGenes, setGroupColumn } = useSummaries.getState();
+  useDataset.setState({ run: 'one' });
+  await setGenes(['CD3E']);
+  const early = [setCompositionColumn('cluster'), setGroupColumn('cluster')];
+  useDataset.setState({ run: 'two' });
+  const late = [setCompositionColumn('cluster'), setGroupColumn('cluster')];
+  answers.slice(2).forEach((answer) => answer('two'));
+  await Promise.all(late);
+  answers.slice(0, 2).forEach((answer) => answer('one'));
+  await Promise.all(early);
+  expect(useSummaries.getState()).toMatchObject({ composition: 'two', expression: 'two' });
+  post.mockRestore();
+  useSelection.setState({ cells: null });
 });

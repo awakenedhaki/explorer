@@ -195,3 +195,31 @@ test('outputs that are out of date are labelled, and errors are explained', asyn
   await expect(page.locator('.side-panel.left')).toContainText('already an analysis of that name');
   expect(sha256(dataset)).toBe(digest);
 });
+
+test('switching between analyses shows the outputs of the one open', async ({ page }) => {
+  await open(page);
+  const dismiss = page.getByRole('button', { name: 'Start fresh' });
+  if (await dismiss.isVisible()) await dismiss.click();
+  await openTab(page, 'Project');
+  await page.getByLabel('New analysis').fill('second');
+  await page.getByRole('button', { name: 'Create' }).click();
+  await step(page).click();
+  await choose(page, '#step-noop-groups', '2');
+  await page.getByRole('button', { name: 'Run', exact: true }).click();
+  await expect(step(page)).toContainText('done', { timeout: 20_000 });
+  await choose(page, '#colour-by', 'noop_group');
+  await choose(page, '#embedding-picker', 'X_noop');
+  await page.waitForFunction(() => {
+    const { embedding, categories } = window.__tessellum!.view();
+    return embedding === 'X_noop' && categories.length === 2;
+  });
+  const drawn = () => page.evaluate(() => [...window.__tessellum!.view().positions!]);
+  const second = await drawn();
+
+  // Both analyses wrote the same names, by the same step.
+  await openTab(page, 'Project');
+  await choose(page, '#run-picker', 'first');
+  await page.waitForFunction(() => window.__tessellum!.view().categories.length === 4);
+  expect(await view(page)).toMatchObject({ embedding: 'X_noop', colourBy: 'noop_group' });
+  expect(await drawn()).not.toEqual(second);
+});

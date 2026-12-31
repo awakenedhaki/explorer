@@ -87,15 +87,18 @@ interface WorkflowState {
 /**
  * Load the dataset again with a run's outputs. A view that shows an output of
  * a changed step loads it again, keeping its camera; one that shows an output
- * that is gone returns to the default.
+ * that is gone returns to the default. Another run's outputs are other data,
+ * even under the same names, so they are all loaded and the embedding is fitted:
+ * where the camera was says nothing about the new positions.
  */
 async function showOutputs(run: string | null, changed: readonly string[]): Promise<void> {
-  const before = useDataset.getState().info;
+  const { info: before, run: runBefore } = useDataset.getState();
+  const switched = run !== runBefore;
   await useDataset.getState().showRun(run);
   const info = useDataset.getState().info;
   if (info === null) return;
   const isNew = (old: string | null, now: string | null) =>
-    old !== now || (now !== null && changed.includes(now));
+    old !== now || (now !== null && (switched || changed.includes(now)));
 
   const view = useView.getState();
   // A choice still loading was asked of the run before, so it is the one to load again.
@@ -107,7 +110,9 @@ async function showOutputs(run: string | null, changed: readonly string[]): Prom
     await view.setEmbedding(defaultEmbedding(info));
   } else {
     const step = (of: typeof info | null) => of?.embedding_steps[embedding] ?? null;
-    if (isNew(step(before), step(info))) await view.setEmbedding(embedding, camera);
+    if (isNew(step(before), step(info))) {
+      await view.setEmbedding(embedding, switched ? null : camera);
+    }
   }
 
   /** The column to load instead of `name`; undefined to leave it as it is. */
