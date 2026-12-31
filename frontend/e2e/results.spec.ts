@@ -126,3 +126,39 @@ test('a choice of embedding made while a step runs stays', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Compare A and B' })).toBeVisible();
   expect((await view(page)).embedding).toContain('X_pca');
 });
+
+test('the Gene box shows the gene that colours the map', async ({ page }) => {
+  test.setTimeout(300_000);
+  await made('markers', { group_column: 'leiden_r1' });
+  await open(page);
+  await row(page, 'Markers and labels').click();
+  const first = page.getByTestId('markers-report').locator('tbody button').first();
+  const gene = (await first.innerText()).trim();
+  await first.click();
+  const box = page.locator('#gene-search');
+  await expect(box).toHaveValue(gene);
+  await page.waitForFunction(() => window.__tessellum!.view().values !== null);
+  await picture(page, 'gene');
+
+  // Shown in the box, a gene chosen elsewhere is not chosen again: its range stays.
+  await page.evaluate(async () => {
+    await window.__tessellum!.view().setGene('MT-CO1');
+    window.__tessellum!.view().setRange({ min: 0.5, max: 3 });
+  });
+  await expect(box).toHaveValue('MT-CO1');
+  await page.waitForTimeout(500);
+  expect(await page.evaluate(() => window.__tessellum!.view().shownRange?.max)).toBe(3);
+
+  // Another colouring empties the box, and editing its text leaves the gene.
+  await choose(page, '#colour-by', 'cluster');
+  await expect(box).toHaveValue('');
+  await first.click();
+  await expect(box).toHaveValue(gene);
+  await box.fill('GENE');
+  await box.blur();
+  expect((await view(page)).colourBy).toBe(gene);
+
+  // Emptying it by its button takes the gene off the map.
+  await page.getByRole('button', { name: 'Clear selected item' }).click();
+  await expect.poll(async () => (await view(page)).colourBy).toBeNull();
+});

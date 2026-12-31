@@ -46,8 +46,9 @@ runs, your choice stays.
 ## Colouring
 
 In the toolbar, **Colour by** uses any column of the file, and **Gene** finds
-genes by symbol or identifier. If the file has layers, **Expression layer**
-chooses which one gene values come from.
+genes by symbol or identifier. It shows the gene that colours the map, also when you
+chose it in a table. If the file has layers, **Expression layer** chooses which one gene
+values come from.
 
 The list of embeddings says where each one is from: the file, or this analysis.
 
